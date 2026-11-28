@@ -584,7 +584,7 @@ namespace WOTBO
         {
             #region получаем инфу о видеодырке
             gpu = AppServices.Gpu.GetName();
-            if (AppServices.Gpu.IsNvidia(gpu))
+            if (AppServices.Gpu.IsNvidiaPresent())
             {
                 nvidia = true;
                 Log.Info("GPU", $"GPU IS NVIDIA? - {nvidia}, gpu is - {gpu}");

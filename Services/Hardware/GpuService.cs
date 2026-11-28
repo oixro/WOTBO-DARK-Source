@@ -15,6 +15,9 @@ namespace WOTBO.Services.Hardware
 
         bool IsNvidia(string name);
 
+        /// <summary>Есть ли в системе NVIDIA, даже если основным адаптером числится Intel.</summary>
+        bool IsNvidiaPresent();
+
         bool IsHdcpDisabled();
 
         bool IsNvidiaTweaksApplied();
@@ -71,6 +74,71 @@ namespace WOTBO.Services.Hardware
         {
             return !string.IsNullOrEmpty(name)
                 && name.IndexOf("NVIDIA", StringComparison.Ordinal) >= 0;
+        }
+
+        public bool IsNvidiaPresent()
+        {
+            foreach (string name in _wmi.GetStrings("Win32_VideoController", "Name"))
+            {
+                if (IsNvidia(name))
+                {
+                    return true;
+                }
+            }
+
+            // На гибридных ноутбуках WMI иногда отдаёт только «Базовый
+            // видеоадаптер», хотя дискретка установлена. Проверяем драйверы.
+            try
+            {
+                const string displayClass =
+                    @"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}";
+                using (RegistryKey key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(displayClass))
+                {
+                    if (key != null)
+                    {
+                        foreach (string name in key.GetSubKeyNames())
+                        {
+                            using (RegistryKey adapter = key.OpenSubKey(name))
+                            {
+                                if (adapter == null)
+                                {
+                                    continue;
+                                }
+
+                                foreach (string valueName in new[] { "DriverDesc", "ProviderName", "MatchingDeviceId" })
+                                {
+                                    string value = adapter.GetValue(valueName) as string;
+                                    if (IsNvidia(value))
+                                    {
+                                        return true;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            catch (Exception exception)
+            {
+                _log.Debug(Category, "NVIDIA registry: " + exception.Message);
+            }
+
+            try
+            {
+                using (RegistryKey key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(
+                    @"SYSTEM\CurrentControlSet\Services\nvlddmkm"))
+                {
+                    if (key != null)
+                    {
+                        return true;
+                    }
+                }
+            }
+            catch
+            {
+            }
+
+            return false;
         }
 
         public bool IsHdcpDisabled()
