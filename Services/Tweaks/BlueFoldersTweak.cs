@@ -65,7 +65,7 @@ namespace WOTBO.Services.Tweaks
 
         public override TweakState Detect(TweakContext context)
         {
-            string path = TargetPath(context);
+            string path = TargetPath();
 
             // Маркеры в HKCU появились в новой версии. Если иконки ставила
             // старая версия (или маркеры потерялись), остаётся _bak — по нему
@@ -140,8 +140,9 @@ namespace WOTBO.Services.Tweaks
             EnsureSu(context);
 
             bool win10 = context.WindowsVersion.Detect().IsWindows10;
-            string path = TargetPath(context);
-            string source = PrepareSource(context, win10);
+            string path = TargetPath();
+            bool munTarget = string.Equals(path, MunPath, StringComparison.OrdinalIgnoreCase);
+            string source = PrepareSource(context, win10, munTarget);
 
             // Иконки папок качаем до остановки проводника, иначе рабочий стол
             // и панель задач пропадают на всё время загрузки.
@@ -151,6 +152,14 @@ namespace WOTBO.Services.Tweaks
 
             try
             {
+                if (munTarget)
+                {
+                    // Старая версия на Windows 10 1903+ подменяла заглушку в
+                    // System32. Возвращаем оригинал, иначе он останется
+                    // чужим навсегда.
+                    RestoreLegacySystemDll(context);
+                }
+
                 if (!ReplacePrivileged(context, source, path))
                 {
                     throw new TweakApplyException(
@@ -198,7 +207,12 @@ namespace WOTBO.Services.Tweaks
 
             try
             {
-                RestoreOriginal(context, TargetPath(context));
+                RestoreOriginal(context, TargetPath());
+
+                // Если старый бэкап остался в System32 (версия до исправления
+                // пути), возвращаем и его.
+                RestoreOriginal(context, DllPath);
+
                 ClearIconCaches(context);
             }
             finally
@@ -210,13 +224,19 @@ namespace WOTBO.Services.Tweaks
         }
 
         #region подготовка архива
-        private static string TargetPath(TweakContext context)
+        /// <summary>
+        /// С Windows 10 1903 оболочка читает иконки из
+        /// <c>SystemResources\imageres.dll.mun</c>, а файл в System32 стал
+        /// заглушкой. Поэтому решает наличие .mun, а не версия Windows:
+        /// так работают и 10 1903+, и 11, и старые сборки десятки.
+        /// </summary>
+        private static string TargetPath()
         {
-            return context.WindowsVersion.Detect().IsWindows10 ? DllPath : MunPath;
+            return File.Exists(MunPath) ? MunPath : DllPath;
         }
 
         /// <summary>Скачивает и распаковывает набор иконок, возвращает путь к файлу.</summary>
-        private static string PrepareSource(TweakContext context, bool win10)
+        private static string PrepareSource(TweakContext context, bool win10, bool munTarget)
         {
             string root = context.Workspace.Root;
             Directory.CreateDirectory(root);
@@ -236,7 +256,21 @@ namespace WOTBO.Services.Tweaks
                     throw new TweakApplyException("В архиве не нашёлся imageres.dll. Скачайте заново.");
                 }
 
-                return dll;
+                if (!munTarget)
+                {
+                    return dll;
+                }
+
+                // На 1903+ тот же набор ресурсов копируется в .mun. Формат
+                // файла один и тот же, отличается только имя.
+                string munSource = Path.Combine(root, "imageres.dll.mun");
+                if (!File.Exists(munSource) ||
+                    new FileInfo(munSource).Length != new FileInfo(dll).Length)
+                {
+                    File.Copy(dll, munSource, true);
+                }
+
+                return munSource;
             }
 
             string folder = Path.Combine(root, "BlueIcon Minimal");
@@ -343,6 +377,29 @@ namespace WOTBO.Services.Tweaks
 
             RunSuper(context, "cmd.exe /c if exist \"" + target + "\" del /f /q \"" + target + "\"");
             RunSuper(context, "cmd.exe /c ren \"" + backup + "\" \"" + Path.GetFileName(target) + "\"");
+        }
+
+        /// <summary>
+        /// Восстановить System32\imageres.dll, если его подменила версия,
+        /// которая на 1903+ ещё писала в System32. Ошибка не отменяет
+        /// установку: рабочие иконки берутся из .mun.
+        /// </summary>
+        private static void RestoreLegacySystemDll(TweakContext context)
+        {
+            string backup = DllPath + "_bak";
+            if (!File.Exists(backup))
+            {
+                return;
+            }
+
+            RestoreOriginal(context, DllPath);
+
+            if (File.Exists(backup))
+            {
+                context.Log.Warn(
+                    LogName,
+                    "старый imageres.dll в System32 не восстановлен, остался " + backup);
+            }
         }
 
         private static bool VerifyCopy(string source, string target)
@@ -463,11 +520,33 @@ namespace WOTBO.Services.Tweaks
 
                 foreach (string file in Directory.GetFiles(source))
                 {
-                    string target = Path.Combine(icon.Target, Path.GetFileName(file));
+                    string name = Path.GetFileName(file);
+                    string target = Path.Combine(icon.Target, name);
                     try
                     {
                         context.BackupFile(target);
-                        RunSuper(context, "cmd.exe /c copy /y \"" + file + "\" \"" + target + "\" & attrib +h \"" + target + "\"");
+
+                        // desktop.ini в Program Files, Users и Windows уже
+                        // существует с атрибутами System+Hidden. copy /y
+                        // отказывается перезаписывать системный файл, поэтому
+                        // сначала снимаем атрибуты, затем копируем и ставим
+                        // их обратно.
+                        string attributes = string.Equals(
+                            name, "desktop.ini", StringComparison.OrdinalIgnoreCase)
+                            ? "+s +h"
+                            : "+h";
+
+                        RunSuper(
+                            context,
+                            "cmd.exe /c attrib -s -h -r \"" + target + "\"" +
+                            " & copy /y \"" + file + "\" \"" + target + "\"" +
+                            " & attrib " + attributes + " \"" + target + "\"");
+
+                        if (!File.Exists(target) ||
+                            new FileInfo(target).Length != new FileInfo(file).Length)
+                        {
+                            context.Log.Warn(LogName, "не удалось обновить " + target);
+                        }
                     }
                     catch (Exception exception)
                     {

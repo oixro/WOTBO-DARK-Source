@@ -558,6 +558,21 @@ namespace WOTBO.Services.State
                     Directory.CreateDirectory(directory);
                 }
 
+                // desktop.ini в системных папках помечен System+Hidden.
+                // File.Copy отказывается перезаписывать такой файл, поэтому
+                // перед восстановлением снимаем атрибуты. Атрибуты вернёт
+                // сама копия из бэкапа.
+                if (File.Exists(file.OriginalPath))
+                {
+                    try
+                    {
+                        File.SetAttributes(file.OriginalPath, FileAttributes.Normal);
+                    }
+                    catch
+                    {
+                    }
+                }
+
                 File.Copy(file.BackupPath, file.OriginalPath, true);
                 return;
             }

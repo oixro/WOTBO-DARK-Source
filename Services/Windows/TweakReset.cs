@@ -20,7 +20,12 @@ namespace WOTBO.Services.Windows
     public static class TweakReset
     {
         private const string Category = "Reset";
-        private const string ImageresMun = @"C:\Windows\SystemResources\imageres.dll.mun";
+
+        private static readonly string[] ImageresPaths =
+        {
+            @"C:\Windows\SystemResources\imageres.dll.mun",
+            @"C:\Windows\System32\imageres.dll",
+        };
 
         public static void Run()
         {
@@ -99,26 +104,34 @@ namespace WOTBO.Services.Windows
                 MessageBoxIcon.Information);
         }
 
-        /// <summary>Если «Синие папки» подменили imageres.dll.mun — вернуть оригинал.</summary>
+        /// <summary>
+        /// Если «Синие папки» подменили imageres, вернуть оригинал. На 11 и
+        /// Windows 10 1903+ это .mun, на старых сборках десятки — System32.
+        /// </summary>
         private static void RestoreImageres()
         {
-            try
+            foreach (string path in ImageresPaths)
             {
-                string backup = ImageresMun + "_bak";
-                if (!File.Exists(backup))
+                string name = Path.GetFileName(path);
+                try
                 {
-                    return;
+                    string backup = path + "_bak";
+                    if (!File.Exists(backup))
+                    {
+                        continue;
+                    }
+
+                    AppServices.Processes.RunSuper(
+                        "cmd.exe /c if exist \"" + path + "\" del /f /q \"" + path + "\"" +
+                        " & ren \"" + backup + "\" \"" + name + "\"",
+                        AppServices.Workspace.SuExecutable);
+
+                    Log.Info(Category, name + " восстановлен из _bak");
                 }
-
-                AppServices.Processes.RunSuper(
-                    "cmd.exe /c del /q \"" + ImageresMun + "\" & ren \"" + backup + "\" imageres.dll.mun",
-                    AppServices.Workspace.SuExecutable);
-
-                Log.Info(Category, "imageres.dll.mun восстановлен из _bak");
-            }
-            catch (Exception exception)
-            {
-                Log.Error(Category, "imageres.dll.mun не восстановлен", exception);
+                catch (Exception exception)
+                {
+                    Log.Error(Category, name + " не восстановлен", exception);
+                }
             }
         }
 

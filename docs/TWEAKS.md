@@ -61,7 +61,7 @@ public interface ITweak
 | `pro.unlocker` | `C:\Windows\unlocker`, `HKCR\*\shell\Уничтожить`, `Directory\shell\Уничтожить` | Unlocker в контекстном меню |
 | `ui.mica` | `C:\Windows\ExplorerBlurMica.dll`, `config.ini` | прозрачный проводник, latest `Maplespe/ExplorerBlurMica` |
 | `ui.wotbocontext` | `HKCR\DesktopBackground\Shell\WOTBO`, `gear.ico`, `wotbo.exe` | пункт WOTBO в меню рабочего стола |
-| `ui.bluefolders` | `imageres.dll`, `imageres.dll.mun` | синие папки; w10 — `imageres.zip`, w11 — `BlueIcon_Minimal.zip` |
+| `ui.bluefolders` | `imageres.dll`, `imageres.dll.mun` | синие папки; `.mun` при наличии (Win10 1903+, Win11), иначе System32; w10 — `imageres.zip`, w11 — `BlueIcon_Minimal.zip` |
 | `ui.animations` | `HKCU\Software\oixro\wotbo` | `animationsEnabled=0`; анимация панелей WOTBO |
 | `pro.win32priority` | `HKLM\...\PriorityControl` | значение выбирает диалог `Win32Priority`, откат → `2` |
 | `main.mmagent` | prefetcher `.reg`, `smartctl`, `*-mmagent` | RAM/SSD-детект, `ApplicationPreLaunch`, `MC`/`PC`, `MOAF` |
