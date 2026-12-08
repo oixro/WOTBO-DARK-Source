@@ -442,8 +442,9 @@ namespace WOTBO
             checkBox_flipmodel = new CheckBox
             {
                 Name = "checkBox_flipmodel",
-                Text = "DirectX flip-model в окнах",
-                AutoSize = true,
+                Text = "Оптимизация оконного режима DirectX\n(Windowed Flip-Model)",
+                AutoSize = false,
+                Size = new Size(Dpi.Px(252), Dpi.Px(32)),
                 ForeColor = Color.White,
                 BackColor = Color.Transparent,
                 Location = new Point(Dpi.Px(20), Dpi.Px(245)),

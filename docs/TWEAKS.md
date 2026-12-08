@@ -43,7 +43,7 @@ public interface ITweak
 | `main.regpack` | `.reg`-пакеты regpack | w10/w11 AIO + foldernetwork + REG_AIO через `su.exe`/`regedit` |
 | `main.defender` | службы/драйверы `Start=4`, папки `.wotbo_bak`, брандмауэр, SmartScreen, SAC | полное отключение; safe mode через службу, см. `docs/DEFENDER.md` |
 | `gpu.hdcp` | `HKLM\...\Class\{4d36e968-...}\0000` | `RMHdcpKeyglobZero=1` |
-| `gpu.flipmodel` | `HKCU\Software\Microsoft\DirectX\UserGpuPreferences` | `DirectXUserGlobalSettings`: `SwapEffectUpgradeEnable=1;`, остальные токены сохраняются; Win11 22H2+ |
+| `gpu.flipmodel` | `HKCU\Software\Microsoft\DirectX\UserGpuPreferences` | «Оптимизация оконного режима DirectX (Windowed Flip-Model)»: `DirectXUserGlobalSettings` → `SwapEffectUpgradeEnable=1;`, остальные токены сохраняются; Win11 22H2+ |
 | `gpu.nvidia` | NVIDIA/Miracast/GraphicsDrivers/FTS | `DisplayPowerSaving`, `PlatformSupportMiracast`, `EnableTiledDisplay`, `EnableRID61684` |
 | `extra.movetemp` | `HKCU\Environment` | `TEMP`/`TMP` → `%systemdrive%\Temp` |
 | `gpu.directplay` | DISM | `Enable-Feature DirectPlay` / `Disable-Feature` |
