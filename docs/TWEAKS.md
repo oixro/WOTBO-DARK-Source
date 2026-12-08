@@ -26,6 +26,7 @@ public interface ITweak
 | `extra.iconcache` | `HKLM\...\CurrentVersion\Explorer` | `Max Cached Icons=4096` |
 | `extra.stickykeys` | `HKCU\Control Panel\Accessibility\StickyKeys` | `Flags="506"` |
 | `main.mpo` | `HKLM\SOFTWARE\Microsoft\Windows\Dwm` | `OverlayTestMode=5` |
+| `main.vbs` | `HKLM\...\DeviceGuard`, BCD | `EnableVirtualizationBasedSecurity=0`, `HVCI Enabled=0`, `hypervisorlaunchtype Off`; исходный BCD хранится в `HKCU\...\oixro\wotbo` |
 | `extra.mobiletraffic` | `HKLM\...\Tcpip[6]\Parameters` | `DefaultTTL=0x41` |
 | `extra.scoobe` | `HKCU\...\UserProfileEngagement` | `ScoobeSystemSettingEnabled=0` |
 | `extra.dwmpriority` | `HKLM\...\Image File Execution Options\dwm.exe` | `CpuPriorityClass=1`, `IoPriority=0` |

@@ -554,7 +554,6 @@ namespace WOTBO
             Binder("extra.kernellatency").Detect();
             Binder("main.ipilatency").Detect();
             Binder("extra.sleepstudy").Detect();
-            Binder("main.vbs").Detect();
             Binder("main.searchindex").Detect();
             Binder("extra.telemetry").Detect();
             Binder("extra.widgets").Detect();
@@ -575,6 +574,7 @@ namespace WOTBO
         private void DetectHeavyTweaks()
         {
             Binder("main.powerscheme").DetectInBackground();
+            Binder("main.vbs").DetectInBackground();
             Binder("main.mmagent").DetectInBackground();
             Binder("pro.bufferbloat").DetectInBackground();
             Binder("extra.compactos").DetectInBackground();

@@ -2828,7 +2828,7 @@ namespace WOTBO
             this.checkBox_vbs.TabIndex = 62;
             this.checkBox_vbs.Tag = "";
             this.checkBox_vbs.Text = "Отключить виртуализацию безопасности (VBS)";
-            this.toolTip1.SetToolTip(this.checkBox_vbs, "VBS/HVCI и гипервизор: освобождает 200–500 МБ, но ослабляет защиту ядра. Полный эффект после перезагрузки.");
+            this.toolTip1.SetToolTip(this.checkBox_vbs, "VBS/HVCI и запуск гипервизора: может снизить накладные расходы, но отключает Hyper-V, WSL2, Docker, Windows Sandbox, эмуляторы Android и ослабляет защиту ядра. Совместимость с античитами проверьте отдельно. Нужна перезагрузка.");
             this.checkBox_vbs.UseVisualStyleBackColor = true;
             this.checkBox_vbs.CheckedChanged += new System.EventHandler(this.CheckBox_CheckedChanged);
             // 

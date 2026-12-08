@@ -1,19 +1,28 @@
 using System;
 using Microsoft.Win32;
+using WOTBO.Services.Processes;
+using WOTBO.Services.Registry;
 
 namespace WOTBO.Services.Tweaks
 {
     /// <summary>
-    /// Отключает виртуализацию безопасности (VBS/HVCI) и гипервизор.
+    /// Отключает виртуализацию безопасности (VBS/HVCI) и запуск гипервизора.
     ///
-    /// VBS резервирует 200–500 МБ и заметно бьёт по производительности,
-    /// но это защита уровня ядра — твик предупреждает об этом.
-    /// Полный эффект — после перезагрузки.
+    /// VBS резервирует память и даёт накладные расходы, но это защита уровня
+    /// ядра. Гипервизор нужен Hyper-V, WSL2, Docker, песочнице и эмуляторам.
+    /// Твик предупреждает об этом, сохраняет исходный режим BCD и возвращает
+    /// ровно его при откате.
     /// </summary>
     public sealed class VbsTweak : TweakBase
     {
+        private const string LogName = "Tweak:main.vbs";
         private const string DeviceGuard = @"SYSTEM\CurrentControlSet\Control\DeviceGuard";
         private const string Hvci = @"SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity";
+        private const string VbsValue = "EnableVirtualizationBasedSecurity";
+        private const string HvciValue = "Enabled";
+        private const string MarkerValue = "vbs.hypervisorlaunchtype";
+        private const string AbsentMarker = "<absent>";
+        private const int BcdTimeout = 8000;
 
         public override string Id
         {
@@ -27,32 +36,261 @@ namespace WOTBO.Services.Tweaks
 
         public override TweakState Detect(TweakContext context)
         {
-            object vbs = context.Registry.GetValue(
-                RegistryHive.LocalMachine, DeviceGuard, "EnableVirtualizationBasedSecurity");
-            object hvci = context.Registry.GetValue(RegistryHive.LocalMachine, Hvci, "Enabled");
+            if (!RegistryOff(context))
+            {
+                return TweakState.NotApplied;
+            }
 
-            bool off = vbs != null && Convert.ToInt32(vbs) == 0
-                       && hvci != null && Convert.ToInt32(hvci) == 0;
+            string launchType;
+            bool present;
+            if (!TryReadLaunchType(context, out launchType, out present))
+            {
+                // bcdedit не ответил: не выдаём твик за применённый.
+                return TweakState.NotApplied;
+            }
 
-            return off ? TweakState.Applied : TweakState.NotApplied;
+            bool bcdOff = present
+                && string.Equals(launchType, "Off", StringComparison.OrdinalIgnoreCase);
+
+            return bcdOff ? TweakState.Applied : TweakState.NotApplied;
         }
 
         public override void Apply(TweakContext context)
         {
+            string original;
+            bool present;
+            if (!TryReadLaunchType(context, out original, out present))
+            {
+                throw new TweakApplyException(
+                    "Не удалось прочитать режим запуска гипервизора (bcdedit).\n\n" +
+                    "Запустите WOTBO от администратора и повторите попытку.");
+            }
+
+            RegistryValueSnapshot vbsBefore = context.Registry.ReadValue(
+                RegistryHive.LocalMachine, DeviceGuard, VbsValue);
+            RegistryValueSnapshot hvciBefore = context.Registry.ReadValue(
+                RegistryHive.LocalMachine, Hvci, HvciValue);
+
             context.BackupRegistryKey(RegistryHive.LocalMachine, DeviceGuard);
             context.BackupRegistryKey(RegistryHive.LocalMachine, Hvci);
 
+            // Исходный режим BCD храним в HKCU: TweakScope вернёт это значение
+            // вместе с остальным бэкапом, а Rollback прочитает его до отката.
             context.Registry.WriteValue(
-                RegistryHive.LocalMachine, DeviceGuard, "EnableVirtualizationBasedSecurity", 0, RegistryValueKind.DWord);
-            context.Registry.WriteValue(
-                RegistryHive.LocalMachine, Hvci, "Enabled", 0, RegistryValueKind.DWord);
+                RegistryHive.CurrentUser,
+                RegistryPaths.AppRoot,
+                MarkerValue,
+                present ? original : AbsentMarker,
+                RegistryValueKind.String);
 
-            context.Processes.StartCaptured("bcdedit /set hypervisorlaunchtype off");
+            try
+            {
+                SetLaunchType(context, "Off");
+
+                context.Registry.WriteValue(
+                    RegistryHive.LocalMachine, DeviceGuard, VbsValue, 0, RegistryValueKind.DWord);
+                context.Registry.WriteValue(
+                    RegistryHive.LocalMachine, Hvci, HvciValue, 0, RegistryValueKind.DWord);
+            }
+            catch
+            {
+                // Частичное применение не оставляем: возвращаем реестр и BCD.
+                RestoreValue(context, RegistryHive.LocalMachine, DeviceGuard, vbsBefore);
+                RestoreValue(context, RegistryHive.LocalMachine, Hvci, hvciBefore);
+                TryRestoreLaunchType(context, present, original);
+                DeleteMarker(context);
+                throw;
+            }
+
+            context.Log.Info(LogName, "VBS/HVCI и запуск гипервизора отключены");
         }
 
         public override void Rollback(TweakContext context)
         {
-            context.Processes.StartCaptured("bcdedit /set hypervisorlaunchtype auto");
+            object markerValue = context.Registry.GetValue(
+                RegistryHive.CurrentUser, RegistryPaths.AppRoot, MarkerValue);
+
+            string marker = Convert.ToString(markerValue) ?? string.Empty;
+            bool present;
+            string original;
+
+            if (marker.Length == 0)
+            {
+                // Старая версия твика не сохраняла BCD. Возвращаем штатный Auto.
+                present = true;
+                original = "Auto";
+            }
+            else if (string.Equals(marker, AbsentMarker, StringComparison.Ordinal))
+            {
+                present = false;
+                original = null;
+            }
+            else
+            {
+                present = true;
+                original = marker;
+            }
+
+            TryRestoreLaunchType(context, present, original);
+        }
+
+        private static bool RegistryOff(TweakContext context)
+        {
+            object vbs = context.Registry.GetValue(
+                RegistryHive.LocalMachine, DeviceGuard, VbsValue);
+            object hvci = context.Registry.GetValue(
+                RegistryHive.LocalMachine, Hvci, HvciValue);
+
+            return vbs != null && Convert.ToInt32(vbs) == 0
+                   && hvci != null && Convert.ToInt32(hvci) == 0;
+        }
+
+        /// <summary>Читает hypervisorlaunchtype из BCD текущей загрузки.</summary>
+        private static bool TryReadLaunchType(
+            TweakContext context,
+            out string value,
+            out bool present)
+        {
+            value = null;
+            present = false;
+
+            ProcessOutput output = RunBcd(context, "/enum {current}");
+            if (!output.Ok)
+            {
+                context.Log.Warn(
+                    LogName,
+                    "bcdedit /enum завершился с кодом " + output.ExitCode + ": " + output.Text.Trim());
+                return false;
+            }
+
+            foreach (string line in output.Text.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                const string key = "hypervisorlaunchtype";
+                int index = line.IndexOf(key, StringComparison.OrdinalIgnoreCase);
+                if (index < 0)
+                {
+                    continue;
+                }
+
+                string rest = line.Substring(index + key.Length).Trim();
+                if (rest.Length == 0)
+                {
+                    continue;
+                }
+
+                string[] tokens = rest.Split(
+                    new[] { ' ', '\t' },
+                    StringSplitOptions.RemoveEmptyEntries);
+
+                value = tokens[tokens.Length - 1];
+                present = true;
+                return true;
+            }
+
+            // Строки нет: значение не задано, Windows использует Auto.
+            return true;
+        }
+
+        private static void SetLaunchType(TweakContext context, string value)
+        {
+            ProcessOutput output = RunBcd(context, "/set hypervisorlaunchtype " + value);
+            if (!output.Ok)
+            {
+                throw new TweakApplyException(
+                    "bcdedit не смог изменить режим гипервизора.\n\n" +
+                    "Код " + output.ExitCode + ". " + output.Text.Trim());
+            }
+        }
+
+        private static void DeleteLaunchType(TweakContext context)
+        {
+            ProcessOutput output = RunBcd(context, "/deletevalue hypervisorlaunchtype");
+            if (!output.Ok)
+            {
+                throw new TweakApplyException(
+                    "bcdedit не смог удалить настройку гипервизора.\n\n" +
+                    "Код " + output.ExitCode + ". " + output.Text.Trim());
+            }
+        }
+
+        private static ProcessOutput RunBcd(TweakContext context, string arguments)
+        {
+            return context.Processes
+                .RunAsync("bcdedit.exe", arguments, BcdTimeout, null)
+                .GetAwaiter()
+                .GetResult();
+        }
+
+        private static void TryRestoreLaunchType(
+            TweakContext context,
+            bool present,
+            string original)
+        {
+            try
+            {
+                if (present)
+                {
+                    SetLaunchType(context, NormalizeLaunchType(original));
+                }
+                else
+                {
+                    DeleteLaunchType(context);
+                }
+
+                context.Log.Info(
+                    LogName,
+                    "режим гипервизора восстановлен: " + (present ? NormalizeLaunchType(original) : "<не задан>"));
+            }
+            catch (Exception exception)
+            {
+                context.Log.Error(LogName, "не удалось восстановить режим гипервизора", exception);
+            }
+        }
+
+        private static string NormalizeLaunchType(string value)
+        {
+            if (string.Equals(value, "Off", StringComparison.OrdinalIgnoreCase))
+            {
+                return "Off";
+            }
+
+            return "Auto";
+        }
+
+        private static void RestoreValue(
+            TweakContext context,
+            RegistryHive hive,
+            string keyPath,
+            RegistryValueSnapshot snapshot)
+        {
+            try
+            {
+                if (snapshot.Exists)
+                {
+                    context.Registry.WriteValue(
+                        hive, keyPath, snapshot.Name, snapshot.Data, snapshot.Kind.Value);
+                }
+                else
+                {
+                    context.Registry.DeleteValue(hive, keyPath, snapshot.Name);
+                }
+            }
+            catch (Exception exception)
+            {
+                context.Log.Error(LogName, "не удалось вернуть " + snapshot.FullPath, exception);
+            }
+        }
+
+        private static void DeleteMarker(TweakContext context)
+        {
+            try
+            {
+                context.Registry.DeleteValue(
+                    RegistryHive.CurrentUser, RegistryPaths.AppRoot, MarkerValue);
+            }
+            catch
+            {
+            }
         }
     }
 }
