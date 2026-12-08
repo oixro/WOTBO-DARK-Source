@@ -96,6 +96,7 @@ namespace WOTBO
             Binder("gpu.nvidia").Apply();
             Binder("gpu.directplay").Apply();
             Binder("gpu.gamebar").Apply();
+            Binder("gpu.flipmodel").Apply();
             Binder("gpu.nvecc").Apply();
             Binder("gpu.nvpower").Apply();
             Binder("gpu.nvpowerhard").Apply();

@@ -59,6 +59,8 @@ namespace WOTBO
         private bool _layoutReady;
         private CheckBox checkBox_tooltips;
         private PictureBox back_ui_tooltips_desc;
+        private CheckBox checkBox_flipmodel;
+        private PictureBox back_gpu_10;
 
         public static class SysFolder
         {

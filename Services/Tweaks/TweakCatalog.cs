@@ -44,6 +44,7 @@ namespace WOTBO.Services.Tweaks
                 new IconCacheTweak(),
                 new StickyKeysTweak(),
                 new MpoTweak(),
+                new FlipModelTweak(),
                 new MobileTrafficTweak(),
                 new ScoobeTweak(),
                 new DwmPriorityTweak(),

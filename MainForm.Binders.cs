@@ -420,8 +420,54 @@ namespace WOTBO
             }
         }
 
+        /// <summary>
+        /// Строка «DirectX flip-model в окнах»: создаётся в коде, потому что
+        /// GPU-панель уже заполнена, а прокрутка сама подхватит новую строку.
+        /// </summary>
+        private void SetupFlipModelToggle()
+        {
+            back_gpu_10 = new PictureBox
+            {
+                Name = "back_gpu_10",
+                Location = new Point(Dpi.Px(0), Dpi.Px(245)),
+                Size = new Size(Dpi.Px(15), Dpi.Px(15)),
+                SizeMode = PictureBoxSizeMode.StretchImage,
+                BackgroundImage = back_gpu_9.BackgroundImage,
+                BackgroundImageLayout = ImageLayout.Stretch,
+                TabStop = false,
+                Cursor = SystemCursors.Hand,
+                Visible = false,
+            };
+
+            checkBox_flipmodel = new CheckBox
+            {
+                Name = "checkBox_flipmodel",
+                Text = "DirectX flip-model в окнах",
+                AutoSize = true,
+                ForeColor = Color.White,
+                BackColor = Color.Transparent,
+                Location = new Point(Dpi.Px(20), Dpi.Px(245)),
+                Font = panel2.Font,
+                TabIndex = 101,
+                UseVisualStyleBackColor = true,
+            };
+            checkBox_flipmodel.CheckedChanged += CheckBox_CheckedChanged;
+
+            toolTip1.SetToolTip(
+                checkBox_flipmodel,
+                "Windows 11 22H2+: переводит DX10/DX11 игры в окне и без рамки\n" +
+                "с blt-модели на flip-модель. Ниже задержка кадра, работают\n" +
+                "Auto HDR и VRR. DX12 уже использует flip, эксклюзивный полный\n" +
+                "экран не затрагивается. В играх без V-Sync возможны разрывы.");
+
+            panel2.Controls.Add(back_gpu_10);
+            panel2.Controls.Add(checkBox_flipmodel);
+        }
+
         private void SetupTweakBinders()
         {
+            SetupFlipModelToggle();
+
             checkBox_disabledefender.CheckedChanged +=
                 (sender, args) => ApplyDefenderExclusiveMode(checkBox_disabledefender.Checked);
 
@@ -494,6 +540,7 @@ namespace WOTBO
                     "Всё равно применить?",
                     "Непроверенные параметры NVIDIA", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes);
             Bind("gpu.nvtelemetry", checkBox_nvtelemetry, back_gpu_9, "телеметрия NVIDIA отключена");
+            Bind("gpu.flipmodel", checkBox_flipmodel, back_gpu_10, "flip-model для оконных игр включён");
 
             Bind("ui.buttons", checkBoxUI_Buttons_1, back_ui_1, "buttons был применён");
             Bind("ui.explorerdetails", checkBoxUI_Buttons_2, back_ui_2, "litle_explorer_things был применён");

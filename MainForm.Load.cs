@@ -539,6 +539,7 @@ namespace WOTBO
             Binder("ui.cleancontext").Detect();
             Binder("ui.shortcutsuffix").Detect();
             Binder("gpu.gamebar").Detect();
+            Binder("gpu.flipmodel").Detect();
             Binder("gpu.nvecc").Detect();
             Binder("gpu.nvpower").Detect();
             Binder("gpu.nvpowerhard").Detect();

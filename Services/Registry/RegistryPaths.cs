@@ -59,6 +59,7 @@ namespace WOTBO.Services.Registry
         public const string GalleryClsid = @"Software\Classes\CLSID\{e88865ea-0e1c-4e20-9aa6-edcd0212c87c}";
         public const string Edge = @"SOFTWARE\Policies\Microsoft\Edge";
         public const string EdgeRestoreUrls = @"SOFTWARE\Policies\Microsoft\Edge\RestoreOnStartupURLs";
+        public const string DirectXUserGpuPreferences = @"Software\Microsoft\DirectX\UserGpuPreferences";
 
         public const string HdcpPath =
             @"System\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\0000";
@@ -77,5 +78,6 @@ namespace WOTBO.Services.Registry
         public const string ScoobeSystemSettingEnabled = "ScoobeSystemSettingEnabled";
         public const string AllowHeadlessExecution = "AllowHeadlessExecution";
         public const string EnableAutoEnhanceDuringPlayback = "EnableAutoEnhanceDuringPlayback";
+        public const string DirectXUserGlobalSettings = "DirectXUserGlobalSettings";
     }
 }
