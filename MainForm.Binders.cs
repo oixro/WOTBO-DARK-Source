@@ -458,8 +458,9 @@ namespace WOTBO
                 checkBox_flipmodel,
                 "Windows 11 22H2+: переводит DX10/DX11 игры в окне и без рамки\n" +
                 "с blt-модели на flip-модель. Ниже задержка кадра, работают\n" +
-                "Auto HDR и VRR. DX12 уже использует flip, эксклюзивный полный\n" +
-                "экран не затрагивается. В играх без V-Sync возможны разрывы.");
+                "Auto HDR и VRR. DX12 уже использует flip. DX9, OpenGL и Vulkan\n" +
+                "не затрагиваются. Эксклюзивный полный экран тоже. В играх без\n" +
+                "V-Sync возможны разрывы.");
 
             panel2.Controls.Add(back_gpu_10);
             panel2.Controls.Add(checkBox_flipmodel);
