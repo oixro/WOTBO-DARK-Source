@@ -378,7 +378,7 @@ namespace WOTBO
             this.checkBox_mousefix.Size = new System.Drawing.Size(104, 17);
             this.checkBox_mousefix.TabIndex = 3;
             this.checkBox_mousefix.Text = "Исправить ускорение мыши";
-            this.toolTip1.SetToolTip(this.checkBox_mousefix, "Отключает ускорение мыши (MouseFix)\r\n(Делает движения мыши более предсказуемыми)");
+            this.toolTip1.SetToolTip(this.checkBox_mousefix, "Отключает ускорение мыши (MouseFix) и ставит кривые 1:1.\r\nРаботает при любом масштабе экрана.");
             this.checkBox_mousefix.UseVisualStyleBackColor = false;
             this.checkBox_mousefix.CheckedChanged += new System.EventHandler(this.CheckBox_CheckedChanged);
             // 

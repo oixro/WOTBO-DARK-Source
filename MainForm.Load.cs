@@ -426,35 +426,16 @@ namespace WOTBO
             {
                 if (IsMouseFixKeyPresent())
                 {
-                    // Если ключ "mousefix" существует - отключаем чекбокс
+                    // Твик уже применён: повторно не предлагаем.
                     checkBox_mousefix.Enabled = false;
                     back_main_5.Visible = true;
-                    Log.Info("Tweak:main.mousefix", "Чекбокс отключен: параметр mousefix существует в реестре.");
-                }
-                else if (IsScale100Percent())
-                {
-                    // Если ключ "mousefix" не существует и масштаб равен 100% - включаем чекбокс
-                    checkBox_mousefix.Enabled = true;
-                    Log.Info("Tweak:main.mousefix", "Чекбокс включен: параметр mousefix не существует, и масштаб равен 100%.");
+                    Log.Info("Tweak:main.mousefix", "Чекбокс отключен: твик уже применён.");
                 }
                 else
                 {
-                    // Если ключ "mousefix" не существует и масштаб не равен 100% - отключаем чекбокс
-                    checkBox_mousefix.Enabled = false;
-                    Log.Info("Tweak:main.mousefix", "Чекбокс отключен: параметр mousefix не существует, и масштаб не равен 100%.");
-                }
-            }
-            bool IsScale100Percent()
-            {
-                using (Graphics g = this.CreateGraphics())
-                {
-                    float dpiX = g.DpiX;
-
-                    // Рассчитываем масштаб в процентах
-                    float scaleX = dpiX / 96 * 100;
-
-                    // Возвращаем true, если масштаб равен 100%
-                    return Math.Abs(scaleX - 100) < 0.01;
+                    // Ускорение мыши не зависит от масштаба экрана.
+                    checkBox_mousefix.Enabled = true;
+                    Log.Info("Tweak:main.mousefix", "Чекбокс включен: твик не применён.");
                 }
             }
             bool IsMouseFixKeyPresent()

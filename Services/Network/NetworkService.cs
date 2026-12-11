@@ -15,13 +15,29 @@ namespace WOTBO.Services.Network
     public sealed class NetworkService : INetworkService
     {
         private const string Category = "Network";
-        private const int DnsTimeoutMs = 3000;
+        private const int DnsTimeoutMs = 2000;
+        private const int ProbeCacheMs = 10000;
+
+        // Проверяем несколько имён: GitHub в части сетей заблокирован,
+        // Google и Яндекс могут быть недоступны в других. Интернет считается
+        // доступным, если разрешилось хотя бы одно имя.
+        private static readonly string[] ProbeHosts =
+        {
+            "www.google.com",
+            "ya.ru",
+            "www.microsoft.com",
+            "github.com",
+        };
 
         // WebClient сам таймаутов не ставит: зависший сервер держал запрос
         // до 100 секунд (HTTP) и до 5 минут на чтение. Обновление проверяется
         // при старте, поэтому ожидание было заметно как «подвисшая» программа.
         private const int StringTimeoutMs = 20000;
         private const int FileTimeoutMs = 30000;
+
+        private static readonly object ProbeSync = new object();
+        private static bool _probeResult;
+        private static DateTime _probeTime;
 
         private readonly IAppLogger _log;
 
@@ -36,24 +52,54 @@ namespace WOTBO.Services.Network
 
         public bool IsAvailable()
         {
-            try
+            lock (ProbeSync)
             {
-                Task<IPHostEntry> lookup = Task.Run(() => Dns.GetHostEntry("github.com"));
-                if (!lookup.Wait(DnsTimeoutMs))
+                if (_probeTime != DateTime.MinValue
+                    && (DateTime.UtcNow - _probeTime).TotalMilliseconds < ProbeCacheMs)
                 {
-                    _log.Warn(Category, "проверка сети: таймаут DNS");
-                    return false;
+                    return _probeResult;
                 }
+            }
 
-                bool ok = lookup.Result != null;
-                _log.Debug(Category, "проверка сети: " + (ok ? "есть" : "нет"));
-                return ok;
-            }
-            catch (Exception ex)
+            bool ok = Probe();
+            lock (ProbeSync)
             {
-                _log.Debug(Category, "проверка сети не удалась: " + ex.Message);
-                return false;
+                _probeResult = ok;
+                _probeTime = DateTime.UtcNow;
             }
+
+            return ok;
+        }
+
+        private bool Probe()
+        {
+            foreach (string host in ProbeHosts)
+            {
+                try
+                {
+                    string probe = host;
+                    Task<IPHostEntry> lookup = Task.Run(() => Dns.GetHostEntry(probe));
+
+                    if (!lookup.Wait(DnsTimeoutMs))
+                    {
+                        _log.Debug(Category, "проверка " + probe + ": таймаут DNS");
+                        continue;
+                    }
+
+                    if (lookup.Result != null && lookup.Result.AddressList.Length > 0)
+                    {
+                        _log.Debug(Category, "проверка сети: есть (" + probe + ")");
+                        return true;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    _log.Debug(Category, "проверка " + host + ": " + ex.Message);
+                }
+            }
+
+            _log.Warn(Category, "проверка сети: нет");
+            return false;
         }
 
         public string DownloadString(string url)

@@ -170,11 +170,16 @@ namespace WOTBO
 
                 if (e.KeyValue == (char)Keys.F11)
                 {
-                    DialogResult result = MessageBox.Show("Выбрать все твики? \nОткажись если ты не знаешь что это!", "GOD MODE", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+                    DialogResult result = MessageBox.Show(
+                        "Выбрать все доступные твики?\n\n" +
+                        "Defender не входит: его нельзя применять вместе с остальными.\n" +
+                        "Откажись, если не знаешь, что это!",
+                        "GOD MODE",
+                        MessageBoxButtons.YesNo,
+                        MessageBoxIcon.Warning);
+
                     if (result == DialogResult.Yes)
                     {
-
-
                         LabelHead.Text = "BRO, TELL ME, ARE YOU INSANE?";
                         button_new.Text = "LETS GO!";
                         void ChangeLabelForeColor(Control parent, Color color)
@@ -183,76 +188,55 @@ namespace WOTBO
                             {
                                 if (control is System.Windows.Forms.Label label)
                                 {
-                                    label.ForeColor = color; // Замените на нужный цвет
+                                    label.ForeColor = color;
                                 }
                                 else if (control is CheckBox CheckBox)
                                 {
-                                    CheckBox.ForeColor = color; // Замените на нужный цвет
+                                    CheckBox.ForeColor = color;
                                 }
                                 else if (control is Button Button)
                                 {
-                                    Button.ForeColor = color; // Замените на нужный цвет
+                                    Button.ForeColor = color;
                                 }
                                 else if (control.HasChildren)
                                 {
-                                    ChangeLabelForeColor(control, color); // Рекурсивно обрабатываем вложенные элементы
+                                    ChangeLabelForeColor(control, color);
                                 }
                             }
                         }
-                        ChangeLabelForeColor(this, Color.Red); // Замените Color.Red на ваш цвет
+                        ChangeLabelForeColor(this, Color.Red);
 
                         Log.Warn("UI", "INSANE MODE!");
-                        //main
-                        checkBox_disabledefender.Checked = true;
-                        checkBox_reg.Checked = true;
-                        checkBox_dism.Checked = true;
-                        checkBox_gibernate.Checked = true;
-                        checkBox_scheme.Checked = true;
-                        checkBox_mpo.Checked = true;
-                        checkBox_usb.Checked = true;
-                        checkBox_mtiititit.Checked = true;
-                        checkBox_mmagent.Checked = true;
-                        checkBox_page.Checked = true;
-                        checkBox_mousefix.Checked = true;
-                        checkBox_audio.Checked = true;
-                        checkBox_dwninput.Checked = true;
-                        checkBox_tolerate.Checked = true;
 
-                        //gpu
-                        checkBox_directplay.Checked = true;
+                        // Defender меняет службы и брандмауэр: вместе с ним
+                        // остальные твики не применяются. Снимаем его и
+                        // возвращаем остальным строкам доступность.
+                        checkBox_disabledefender.Checked = false;
 
-
-                        //ui
-                        checkBoxUI_Buttons_1.Checked = true;
-                        checkBoxUI_Buttons_2.Checked = true;
-                        checkBoxUI_Buttons_4.Checked = true;
-                        checkBox_wotboincontex.Checked = true;
-                        checkBox_explorer.Checked = true;
-
-                        //dop
-                        checkBox_onedrive.Checked = true;
-                        checkBox_compactos.Checked = true;
-                        checkBox_picture_cache.Checked = true;
-                        checkBox_mobile_traffic.Checked = true;
-                        checkBox_nastroyka.Checked = true;
-                        checkBox_zalipanie.Checked = true;
-                        checkBox_dwm.Checked = true;
-                        checkBox_edge.Checked = true;
-                        checkBox_move_temp.Checked = true;
-
-                        //pro
-                        checkBox_pro_3.Checked = true;
-                        checkBox_CSRSS.Checked = true;
-                        checkBox_pro_11.Checked = true;
-                        checkBox_pro_13.Checked = true;
-
-
-                        if (!win10)
+                        foreach (TweakUiBinder binder in tweakBinders.Values)
                         {
-                            checkBox_shapka.Checked = true;
-                            checkBox_contex.Checked = true;
-                            checkBox_pro_1.Checked = true;
+                            if (string.Equals(
+                                binder.Id,
+                                "main.defender",
+                                StringComparison.OrdinalIgnoreCase))
+                            {
+                                continue;
+                            }
+
+                            binder.CheckIfAvailable();
                         }
+
+                        // Ansel не входит в tweakBinders: у него своя кнопка
+                        // и отдельная проверка NvCameraEnable.exe.
+                        if (checkBox_ansel.Enabled)
+                        {
+                            checkBox_ansel.Checked = true;
+                        }
+
+                        ShowNotification(
+                            "INSANE MODE",
+                            "Defender не выбран: примените его отдельно после перезагрузки.",
+                            ToolTipIcon.Info);
                     }
                 }
 

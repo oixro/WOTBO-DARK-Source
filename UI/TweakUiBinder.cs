@@ -216,6 +216,18 @@ namespace WOTBO.UI
             }
         }
 
+        /// <summary>Отметить твик для INSANE MODE, если он доступен.</summary>
+        public bool CheckIfAvailable()
+        {
+            if (_checkBox == null || _checkBox.IsDisposed || !_checkBox.Enabled)
+            {
+                return false;
+            }
+
+            _checkBox.Checked = true;
+            return true;
+        }
+
         /// <summary>Применить, если чекбокс отмечен.</summary>
         public void Apply()
         {
