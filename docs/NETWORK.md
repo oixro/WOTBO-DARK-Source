@@ -80,10 +80,14 @@ klite        codecguide.com, K-Lite_*_Mega.exe
 wiztree      diskanalyzer.com, wiztree_*_portable.zip
 rustdesk     rustdesk/rustdesk, x86_64.exe
 explorerblurmica Maplespe/ExplorerBlurMica, Release_x64.zip
+vcredist     techpowerup.com, Visual-C-Runtimes-All-in-One-*.zip
 ```
 
 Кнопки К-Lite, WizTree и .NET 6 также используют latest с fallback.
-HWiNFO, MSI Afterburner, FastStone, CentBrowser и VC++ Runtimes
+TechPowerUp отдаёт ссылку на VC++ Runtimes только после двух POST:
+id файла, затем id зеркала. `LatestVersionService` разбирает страницу,
+делает оба запроса и берёт `Location` из ответа.
+HWiNFO, MSI Afterburner, FastStone и CentBrowser
 отдают 403/404 либо не имеют стабильного машинного
 endpoint — для них остаются статические ссылки.
 

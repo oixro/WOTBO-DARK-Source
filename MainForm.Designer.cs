@@ -723,7 +723,7 @@ namespace WOTBO
             this.label_download_6.Size = new System.Drawing.Size(106, 13);
             this.label_download_6.TabIndex = 0;
             this.label_download_6.Text = "5. C++ Redists pack";
-            this.toolTip1.SetToolTip(this.label_download_6, "Необходимая библиотека для работы игр и программ");
+            this.toolTip1.SetToolTip(this.label_download_6, "Свежий AIO-пакет Visual C++ для игр и программ. Версия подтягивается с TechPowerUp автоматически.");
             this.label_download_6.MouseUp += new System.Windows.Forms.MouseEventHandler(this.Label_MouseUp);
             // 
             // label_download_5

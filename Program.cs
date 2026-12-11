@@ -26,6 +26,13 @@ namespace WOTBO
                 return;
             }
 
+            string programTestKey;
+            if (TryGetProgramTestKey(out programTestKey))
+            {
+                RunProgramTest(programTestKey);
+                return;
+            }
+
             string screenshotDirectory;
             float screenshotScale;
             if (TryGetScreenshotMode(out screenshotDirectory, out screenshotScale))
@@ -142,6 +149,50 @@ namespace WOTBO
             finally
             {
                 File.WriteAllLines(file, lines);
+            }
+        }
+
+        /// <summary>
+        /// <c>WOTBO.exe --program-test &lt;key&gt;</c> — проверить получение
+        /// свежей ссылки на программу. Пишет URL в
+        /// <c>%TEMP%\wotbo-program-test.txt</c>.
+        /// </summary>
+        private static bool TryGetProgramTestKey(out string key)
+        {
+            key = null;
+            string[] args = Environment.GetCommandLineArgs();
+
+            for (int i = 0; i < args.Length; i++)
+            {
+                if (!string.Equals(args[i], "--program-test", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                key = i + 1 < args.Length ? args[i + 1] : null;
+                return !string.IsNullOrEmpty(key);
+            }
+
+            return false;
+        }
+
+        private static void RunProgramTest(string key)
+        {
+            string file = Path.Combine(Path.GetTempPath(), "wotbo-program-test.txt");
+
+            try
+            {
+                Log.Initialize(new AppLogger(AppPaths.LogFilePath));
+                string url = AppServices.LatestVersions
+                    .GetProgramUrlAsync(key)
+                    .GetAwaiter()
+                    .GetResult();
+
+                File.WriteAllText(file, "key=" + key + "\r\nurl=" + (url ?? "<null>"));
+            }
+            catch (Exception exception)
+            {
+                File.WriteAllText(file, "key=" + key + "\r\nerror=" + exception);
             }
         }
 

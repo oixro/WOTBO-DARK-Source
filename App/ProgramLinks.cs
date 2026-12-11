@@ -25,7 +25,7 @@ namespace WOTBO.App
             Direct("label_download_3", "https://www.msi.com/Landing/afterburner/graphics-cards"),
             Latest("label_download_4", "7zip", "https://www.7-zip.org/a/7z2409-x64.exe"),
             Direct("label_download_5", "https://download.microsoft.com/download/1/7/1/1718CCC4-6315-4D8E-9543-8E28A4E18C4C/dxwebsetup.exe"),
-            Direct("label_download_6", "https://dl.comss.org/download/Visual-C-Runtimes-All-in-One-Nov-2024.zip"),
+            Latest("label_download_6", "vcredist", "https://www.techpowerup.com/download/visual-c-redistributable-runtime-package-all-in-one/"),
             Direct("label_download_7", "https://cdn.akamai.steamstatic.com/client/installer/SteamSetup.exe"),
             Latest("label_download_8", "sharex", "https://github.com/ShareX/ShareX/releases/download/v17.0.0/ShareX-17.0.0-setup.exe"),
             Direct("label_download_9", "https://telegram.org/dl/desktop/win64_portable"),

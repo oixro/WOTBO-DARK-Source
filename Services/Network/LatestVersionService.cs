@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Net;
 using System.Runtime.Serialization;
 using System.Runtime.Serialization.Json;
 using System.Text;
@@ -108,6 +109,8 @@ namespace WOTBO.Services.Network
                     return GetKLiteUrlAsync();
                 case "wiztree":
                     return GetWizTreeUrlAsync();
+                case "vcredist":
+                    return GetVCRedistUrlAsync();
                 default:
                     return Task.FromResult<string>(null);
             }
@@ -166,6 +169,115 @@ namespace WOTBO.Services.Network
 
                 return null;
             });
+        }
+
+        /// <summary>
+        /// Свежий AIO-пакет Visual C++ с TechPowerUp. Сайт отдаёт токен-
+        /// ссылку только после двух POST: id файла, затем id зеркала.
+        /// </summary>
+        private Task<string> GetVCRedistUrlAsync()
+        {
+            return Task.Run(() =>
+            {
+                const string page =
+                    "https://www.techpowerup.com/download/visual-c-redistributable-runtime-package-all-in-one/";
+
+                try
+                {
+                    string html = _network.DownloadString(page);
+
+                    Match file = Regex.Match(
+                        html,
+                        @"Visual-C-Runtimes-All-in-One-[A-Za-z]{3}-[0-9]{4}\.zip",
+                        RegexOptions.IgnoreCase);
+                    Match id = Regex.Match(
+                        html,
+                        @"name=""id""\s+value=""([0-9]+)""",
+                        RegexOptions.IgnoreCase);
+
+                    if (!file.Success || !id.Success)
+                    {
+                        _log.Warn(Category, "VC++: на странице не найден свежий архив");
+                        return null;
+                    }
+
+                    string ignored;
+                    string mirrors = Post(
+                        page,
+                        "id=" + id.Groups[1].Value,
+                        true,
+                        out ignored);
+
+                    Match server = Regex.Match(
+                        mirrors,
+                        @"name=""server_id""\s+value=""([0-9]+)""",
+                        RegexOptions.IgnoreCase);
+
+                    if (!server.Success)
+                    {
+                        _log.Warn(Category, "VC++: не найдено зеркало для скачивания");
+                        return null;
+                    }
+
+                    string location;
+                    Post(
+                        page,
+                        "id=" + id.Groups[1].Value + "&server_id=" + server.Groups[1].Value,
+                        false,
+                        out location);
+
+                    if (!string.IsNullOrEmpty(location)
+                        && location.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+                        && location.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+                    {
+                        _log.Info(Category, "VC++ -> " + location);
+                        return location;
+                    }
+
+                    _log.Warn(Category, "VC++: зеркало не вернуло ссылку на архив");
+                    return null;
+                }
+                catch (Exception ex)
+                {
+                    _log.Warn(Category, "VC++: " + ex.Message);
+                    return null;
+                }
+            });
+        }
+
+        private string Post(string url, string body, bool followRedirect, out string location)
+        {
+            var request = (HttpWebRequest)WebRequest.Create(url);
+            request.Method = "POST";
+            request.ContentType = "application/x-www-form-urlencoded";
+            request.UserAgent = "WOTBO";
+            request.Referer = url;
+            request.AllowAutoRedirect = followRedirect;
+            request.Timeout = 20000;
+            request.ReadWriteTimeout = 20000;
+
+            byte[] data = Encoding.UTF8.GetBytes(body);
+            request.ContentLength = data.Length;
+            using (Stream stream = request.GetRequestStream())
+            {
+                stream.Write(data, 0, data.Length);
+            }
+
+            using (var response = (HttpWebResponse)request.GetResponse())
+            {
+                location = response.Headers["Location"];
+
+                Stream responseStream = response.GetResponseStream();
+                if (responseStream == null)
+                {
+                    return string.Empty;
+                }
+
+                using (var reader = new StreamReader(responseStream, Encoding.UTF8))
+                {
+                    return reader.ReadToEnd();
+                }
+            }
         }
 
         private static GitHubRelease Deserialize(string json)
