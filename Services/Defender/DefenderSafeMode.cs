@@ -276,6 +276,7 @@ namespace WOTBO.Services.Defender
                 DefenderPaths.DesktopApplyScript,
                 DefenderPaths.DesktopRestoreScript,
                 DefenderPaths.DesktopUndoSafeMode,
+                DefenderPaths.UndoBat,
             })
             {
                 try
@@ -289,6 +290,31 @@ namespace WOTBO.Services.Defender
                 {
                     log.Warn(LogCategory, "не удалось удалить " + path + ": " + exception.Message);
                 }
+            }
+        }
+
+        /// <summary>
+        /// Удалить аварийный bat, если безопасный режим не взведён.
+        /// Вызывается при старте и перед подготовкой движка.
+        /// </summary>
+        public static void CleanupStaleUndoBat(IAppLogger log)
+        {
+            if (IsArmed)
+            {
+                return;
+            }
+
+            try
+            {
+                if (File.Exists(DefenderPaths.UndoBat))
+                {
+                    File.Delete(DefenderPaths.UndoBat);
+                    log.Info(LogCategory, "старый WOTBO-UNDO-SAFE-MODE.bat удалён");
+                }
+            }
+            catch (Exception exception)
+            {
+                log.Warn(LogCategory, "не удалось удалить старый undo bat: " + exception.Message);
             }
         }
 

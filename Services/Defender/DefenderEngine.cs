@@ -59,6 +59,10 @@ namespace WOTBO.Services.Defender
                 Directory.CreateDirectory(DefenderPaths.Root);
                 Directory.CreateDirectory(DefenderPaths.LogDirectory);
 
+                // Старый аварийный bat нужен только пока взведён безопасный
+                // режим. Без него он остаётся мусором на C:.
+                DefenderSafeMode.CleanupStaleUndoBat(log);
+
                 string script = LoadScript();
                 if (string.IsNullOrEmpty(script))
                 {

@@ -565,6 +565,14 @@ function Remove-ArmedHelpers {
             Write-Log 'desktop helpers removed'
         }
     } catch { }
+
+    try {
+        $undo = Join-Path $env:SystemDrive 'WOTBO-UNDO-SAFE-MODE.bat'
+        if (Test-Path -LiteralPath $undo) {
+            Remove-Item -LiteralPath $undo -Force -ErrorAction SilentlyContinue
+            Write-Log 'undo bat removed'
+        }
+    } catch { }
 }
 
 function Test-SafeModeBoot {

@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using WOTBO.App.Logging;
+using WOTBO.Services.Defender;
 using WOTBO.Services.Processes;
 using WOTBO.Services.State;
 
@@ -33,6 +34,7 @@ namespace WOTBO.Services.Windows
         public void Cleanup()
         {
             RemoveBackgroundMonitoring();
+            DefenderSafeMode.CleanupStaleUndoBat(_log);
             ResetBcdedit();
         }
 
