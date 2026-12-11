@@ -107,6 +107,27 @@ namespace WOTBO.UI
         }
 
         /// <summary>
+        /// Сбросить прокрутку после замены содержимого. В отличие от
+        /// <see cref="Refresh"/>, не сдвигает новые строки на старый offset:
+        /// иначе обновлённый список уезжает вниз.
+        /// </summary>
+        public static void ResetContent(Panel panel)
+        {
+            PanelScroller scroller;
+            if (panel != null && ByPanel.TryGetValue(panel, out scroller))
+            {
+                scroller.ResetContent();
+            }
+        }
+
+        private void ResetContent()
+        {
+            _offset = 0;
+            UpdateThumb();
+            _panel.Invalidate(true);
+        }
+
+        /// <summary>
         /// Запретить прокрутку на время анимации появления: строки в этот
         /// момент рисуются из снимка панели, и сдвиг сбил бы их с кадра.
         /// </summary>

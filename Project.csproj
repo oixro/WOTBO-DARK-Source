@@ -85,6 +85,7 @@
     <Compile Include="App\AppPaths.cs" />
     <Compile Include="App\AppServices.cs" />
     <Compile Include="App\AppBootstrap.cs" />
+    <Compile Include="App\AppDiagnostics.cs" />
     <Compile Include="App\StartupWorkflow.cs" />
     <Compile Include="App\ProgramLinks.cs" />
     <Compile Include="App\AppSettings.cs" />

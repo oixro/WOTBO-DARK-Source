@@ -105,6 +105,7 @@ namespace WOTBO.App.Logging
         public void Abort()
         {
             _aborted = true;
+            Log.Warn(_category, "выполнение прервано, бэкап не сохраняется");
         }
 
         public void Dispose()

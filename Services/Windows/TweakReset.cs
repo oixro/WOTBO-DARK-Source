@@ -32,6 +32,7 @@ namespace WOTBO.Services.Windows
             try
             {
                 Log.Initialize(new AppLogger(AppPaths.LogFilePath));
+                AppDiagnostics.WriteSessionHeader("reset-all");
                 Log.Info(Category, "=== аварийный сброс твиков ===");
             }
             catch

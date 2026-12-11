@@ -93,10 +93,9 @@ namespace WOTBO.UI
             TweakState state = Tweak().Detect(AppServices.TweakContext);
             watch.Stop();
 
-            if (watch.ElapsedMilliseconds >= 8)
-            {
-                Log.Debug("Tweak:" + _id, $"detect {watch.ElapsedMilliseconds} мс");
-            }
+            Log.Debug(
+                "Tweak:" + _id,
+                "detect=" + state + " за " + watch.ElapsedMilliseconds + " мс");
 
             if (state == TweakState.Unavailable)
             {
@@ -138,10 +137,9 @@ namespace WOTBO.UI
 
                 watch.Stop();
 
-                if (watch.ElapsedMilliseconds >= 8)
-                {
-                    Log.Debug("Tweak:" + _id, $"detect {watch.ElapsedMilliseconds} мс");
-                }
+                Log.Debug(
+                    "Tweak:" + _id,
+                    "detect=" + state + " за " + watch.ElapsedMilliseconds + " мс");
 
                 if (state == TweakState.Unavailable)
                 {

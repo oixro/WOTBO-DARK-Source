@@ -50,12 +50,6 @@ namespace WOTBO.Services.Network
             {
                 var info = new UpdateInfo { LocalVersion = localVersion };
 
-                if (!_network.IsAvailable())
-                {
-                    info.Status = UpdateStatus.NoInternet;
-                    return info;
-                }
-
                 try
                 {
                     info.RemoteVersion = ReadRemoteVersion(out bool fromMirror);

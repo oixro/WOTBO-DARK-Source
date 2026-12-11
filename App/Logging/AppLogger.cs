@@ -23,6 +23,8 @@ namespace WOTBO.App.Logging
         private readonly string _filePath;
         private LogLevel _minimumLevel;
 
+        private const long MaxLogBytes = 5L * 1024L * 1024L;
+
         public AppLogger(string filePath)
         {
             if (string.IsNullOrWhiteSpace(filePath))
@@ -31,9 +33,34 @@ namespace WOTBO.App.Logging
             }
 
             _filePath = filePath;
+            RotateIfNeeded(filePath);
+
             // DEBUG включён всегда: приложение диагностируется по логу,
             // поэтому отдельный переключатель не нужен.
             _minimumLevel = LogLevel.Debug;
+        }
+
+        /// <summary>
+        /// Не даём логу расти бесконечно: старый файл уезжает в .1,
+        /// текущий начинается заново. Если файл занят (F12), пропускаем.
+        /// </summary>
+        private static void RotateIfNeeded(string filePath)
+        {
+            try
+            {
+                var info = new FileInfo(filePath);
+                if (!info.Exists || info.Length < MaxLogBytes)
+                {
+                    return;
+                }
+
+                File.Copy(filePath, filePath + ".1", true);
+                File.WriteAllText(filePath, string.Empty, Encoding.UTF8);
+            }
+            catch
+            {
+                // ротация не должна мешать запуску
+            }
         }
 
         public string FilePath

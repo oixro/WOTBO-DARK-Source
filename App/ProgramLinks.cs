@@ -80,9 +80,11 @@ namespace WOTBO.App
                 if (string.IsNullOrEmpty(url))
                 {
                     url = link.Fallback;
+                    Log.Debug(Category, link.Control + ": запасная ссылка " + url);
                 }
             }
 
+            Log.Info(Category, link.Control + " -> " + url);
             openUrl(url);
         }
 

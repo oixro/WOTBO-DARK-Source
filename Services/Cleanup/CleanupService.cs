@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -140,6 +141,11 @@ namespace WOTBO.Services.Cleanup
         {
             return Task.Run(() =>
             {
+                var watch = Stopwatch.StartNew();
+                _log.Debug(
+                    Category,
+                    "считаем размер: " + item.Name + ", действие " + item.Action);
+
                 try
                 {
                     if (item.PathProvider != null)
@@ -191,9 +197,14 @@ namespace WOTBO.Services.Cleanup
                 }
                 catch (Exception exception)
                 {
-                    _log.Warn(Category, "размер " + item.Name + ": " + exception.Message);
+                    _log.Warn(Category, "размер " + item.Name + ": " + exception);
                     item.Size = 0;
                 }
+
+                _log.Debug(
+                    Category,
+                    "размер: " + item.Name + " = " + item.Size + " байт, файлов "
+                    + item.Files + " за " + watch.ElapsedMilliseconds + " мс");
 
                 return item;
             });
@@ -203,36 +214,54 @@ namespace WOTBO.Services.Cleanup
         {
             return Task.Run(() =>
             {
+                var watch = Stopwatch.StartNew();
+                _log.Info(
+                    Category,
+                    "очистка: " + item.Name + ", действие " + item.Action
+                    + ", ожидается " + item.Size + " байт");
+
+                long freed = 0;
+
                 try
                 {
                     switch (item.Action)
                     {
                         case CleanupAction.EmptyRecycleBin:
-                            return EmptyRecycleBin() ? Math.Max(0, item.Size) : 0L;
+                            freed = EmptyRecycleBin() ? Math.Max(0, item.Size) : 0L;
+                            break;
 
                         case CleanupAction.Dism:
-                            return CleanupWinSxs();
+                            freed = CleanupWinSxs();
+                            break;
 
                         case CleanupAction.HibernateOff:
-                            return DisableHibernation() ? Math.Max(0, item.Size) : 0L;
+                            freed = DisableHibernation() ? Math.Max(0, item.Size) : 0L;
+                            break;
 
                         case CleanupAction.SteamUninstall:
                             OpenSteamUninstall(item.AppId);
-                            return 0L;
+                            break;
 
                         case CleanupAction.OpenWindowsCleanup:
                             OpenWindowsCleanup();
-                            return 0L;
+                            break;
 
                         default:
-                            return DeleteItem(item);
+                            freed = DeleteItem(item);
+                            break;
                     }
                 }
                 catch (Exception exception)
                 {
-                    _log.Warn(Category, "очистка " + item.Name + ": " + exception.Message);
-                    return 0L;
+                    _log.Warn(Category, "очистка " + item.Name + ": " + exception);
                 }
+
+                _log.Info(
+                    Category,
+                    "очистка: " + item.Name + " = " + freed + " байт за "
+                    + watch.ElapsedMilliseconds + " мс");
+
+                return freed;
             });
         }
 
@@ -268,10 +297,15 @@ namespace WOTBO.Services.Cleanup
         private long DeleteItem(CleanupItem item)
         {
             long freed = 0;
+            int files = 0;
+            int skipped = 0;
+
             foreach (string path in item.Paths.ToList())
             {
                 CleanupDeleteResult result = CleanupFileOps.Delete(path, item.MinAge);
                 freed += result.Freed;
+                files += result.Files;
+                skipped += result.Skipped;
 
                 if (item.WholeFolder)
                 {
@@ -279,7 +313,11 @@ namespace WOTBO.Services.Cleanup
                 }
             }
 
-            _log.Info(Category, "очищено " + FormatSize(freed) + " (" + item.Name + ")");
+            _log.Info(
+                Category,
+                "очищено " + FormatSize(freed) + " (" + item.Name + ")"
+                + ", файлов " + files + ", пропущено " + skipped);
+
             return freed;
         }
 

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Drawing;
 using System.Linq;
 using System.Threading;
@@ -506,7 +507,7 @@ namespace WOTBO
                         delegate { UpdateAppsButtons(); });
                 }
 
-                PanelScroller.Refresh(appsContent);
+                PanelScroller.ResetContent(appsContent);
                 appsStatus.Text = "Приложений: " + packages.Count;
 
                 if (packages.Count > 0)
@@ -537,10 +538,14 @@ namespace WOTBO
             var thread = new Thread((ThreadStart)delegate
             {
                 Dictionary<string, Bitmap> icons = null;
+                var watch = Stopwatch.StartNew();
 
                 try
                 {
                     icons = appsIcons.Load(packages, size);
+                    Log.Debug(
+                        "Apps",
+                        "иконки: " + icons.Count + " за " + watch.ElapsedMilliseconds + " мс");
                 }
                 catch (Exception exception)
                 {
@@ -725,7 +730,7 @@ namespace WOTBO
                         delegate { UpdateCleanupButtons(); });
                 }
 
-                PanelScroller.Refresh(cleanupContent);
+                PanelScroller.ResetContent(cleanupContent);
 
                 long total = items.Sum(item => item.Size);
                 cleanupStatus.Text = "Всего можно освободить: " + CleanupService.FormatSize(total);

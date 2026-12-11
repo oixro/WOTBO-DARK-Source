@@ -81,7 +81,7 @@ namespace WOTBO
                 ClearStartupRows();
                 int top = AddStartupEntries(apps, Dpi.Px(2));
                 startupTasksToggle = AddTasksToggle(top);
-                PanelScroller.Refresh(startupContent);
+                PanelScroller.ResetContent(startupContent);
                 UpdateStartupStatus();
 
                 if (panel_startup.Visible && !ScreenshotMode)
@@ -107,7 +107,7 @@ namespace WOTBO
                 startupSuppressEvents = false;
                 startupTasksToggle.Top = labelTop;
 
-                PanelScroller.Refresh(startupContent);
+                PanelScroller.ResetContent(startupContent);
                 UpdateStartupStatus();
             }
             catch (Exception exception)
@@ -169,7 +169,7 @@ namespace WOTBO
                 startupTasksVisible = false;
                 RemoveTaskRows();
                 label.Text = "Показать задачи из планировщика задач";
-                PanelScroller.Refresh(startupContent);
+                PanelScroller.ResetContent(startupContent);
                 UpdateStartupStatus();
                 return;
             }
@@ -199,7 +199,7 @@ namespace WOTBO
                 startupTasksVisible = true;
                 label.Text = "Скрыть задачи из планировщика задач";
                 label.Enabled = true;
-                PanelScroller.Refresh(startupContent);
+                PanelScroller.ResetContent(startupContent);
                 UpdateStartupStatus();
             }
             catch (Exception exception)

@@ -15,6 +15,7 @@ namespace WOTBO.Services.Cleanup
     {
         public long Freed;
         public int Files;
+        public int Skipped;
 
         public static CleanupDeleteResult Empty
         {
@@ -162,6 +163,10 @@ namespace WOTBO.Services.Cleanup
                         result.Freed = length;
                         result.Files = 1;
                     }
+                    else
+                    {
+                        result.Skipped++;
+                    }
 
                     return result;
                 }
@@ -187,10 +192,15 @@ namespace WOTBO.Services.Cleanup
                             result.Freed += length;
                             result.Files++;
                         }
+                        else
+                        {
+                            result.Skipped++;
+                        }
                     }
                     catch
                     {
                         // файл занят — пропускаем
+                        result.Skipped++;
                     }
                 }
 
@@ -205,6 +215,7 @@ namespace WOTBO.Services.Cleanup
             catch
             {
                 // best-effort
+                result.Skipped++;
             }
 
             return result;

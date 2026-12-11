@@ -119,6 +119,7 @@ namespace WOTBO
             try
             {
                 Log.Initialize(new AppLogger(AppPaths.LogFilePath));
+                AppDiagnostics.WriteSessionHeader("tweak-test");
 
                 TweakContext context = AppServices.TweakContext;
                 ITweak tweak = AppServices.TweakCatalog.Get(id);
@@ -183,6 +184,7 @@ namespace WOTBO
             try
             {
                 Log.Initialize(new AppLogger(AppPaths.LogFilePath));
+                AppDiagnostics.WriteSessionHeader("program-test");
                 string url = AppServices.LatestVersions
                     .GetProgramUrlAsync(key)
                     .GetAwaiter()

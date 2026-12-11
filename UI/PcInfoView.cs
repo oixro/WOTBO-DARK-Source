@@ -53,7 +53,7 @@ namespace WOTBO.UI
             _report = null;
             _text = string.Empty;
             AddLabel(message, BodyColor, _host.Font, Dpi.Scale(_host, Top));
-            PanelScroller.Refresh(_host);
+            PanelScroller.ResetContent(_host);
         }
 
         public void ShowError(string message)
@@ -89,7 +89,7 @@ namespace WOTBO.UI
             }
 
             AddCopyLink(y + Dpi.Scale(_host, 4));
-            PanelScroller.Refresh(_host);
+            PanelScroller.ResetContent(_host);
         }
 
         private int AddLabel(string text, Color color, Font font, int y)

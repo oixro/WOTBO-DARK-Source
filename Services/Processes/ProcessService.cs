@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Text;
 using System.Threading.Tasks;
 using WOTBO.App.Logging;
 
@@ -47,6 +48,7 @@ namespace WOTBO.Services.Processes
                     CreateNoWindow = true,
                 };
 
+                var watch = Stopwatch.StartNew();
                 var process = new Process
                 {
                     StartInfo = psi,
@@ -76,6 +78,11 @@ namespace WOTBO.Services.Processes
                         // Дожидаемся окончания асинхронного чтения, чтобы
                         // последние строки попали в лог.
                         process.WaitForExit();
+                        _log.Info(
+                            Category,
+                            "[CMD] exited pid=" + process.Id
+                            + " code=" + process.ExitCode
+                            + " за " + watch.ElapsedMilliseconds + " мс");
                     }
                     catch
                     {
@@ -97,6 +104,10 @@ namespace WOTBO.Services.Processes
                 }
 
                 process.Start();
+                _log.Info(
+                    Category,
+                    "[CMD] started pid=" + process.Id + ": " + command);
+
                 process.BeginOutputReadLine();
                 process.BeginErrorReadLine();
             }
@@ -126,7 +137,15 @@ namespace WOTBO.Services.Processes
                     psi.WindowStyle = ProcessWindowStyle.Hidden;
                 }
 
-                Process.Start(psi);
+                Process process = Process.Start(psi);
+                _log.Info(
+                    Category,
+                    "[CMD] detached pid=" + (process == null ? "?" : process.Id.ToString())
+                    + " hidden=" + hidden + ": " + command);
+                if (process != null)
+                {
+                    process.Dispose();
+                }
             }
             catch (Exception ex)
             {
@@ -138,12 +157,21 @@ namespace WOTBO.Services.Processes
         {
             try
             {
-                Process.Start(new ProcessStartInfo
+                Process process = Process.Start(new ProcessStartInfo
                 {
                     FileName = "powershell",
                     Arguments = $"/command {command}",
                     WindowStyle = ProcessWindowStyle.Hidden,
                 });
+
+                _log.Info(
+                    Category,
+                    "[PowerShell] started pid=" + (process == null ? "?" : process.Id.ToString())
+                    + ": " + command);
+                if (process != null)
+                {
+                    process.Dispose();
+                }
             }
             catch (Exception ex)
             {
@@ -156,6 +184,7 @@ namespace WOTBO.Services.Processes
             try
             {
                 _log.Info(Category, "[SUPER] Command: " + command);
+                var watch = Stopwatch.StartNew();
 
                 var psi = new ProcessStartInfo
                 {
@@ -171,6 +200,7 @@ namespace WOTBO.Services.Processes
                 {
                     process.StartInfo = psi;
                     process.Start();
+                    _log.Info(Category, "[SUPER] started pid=" + process.Id);
 
                     string output = process.StandardOutput.ReadToEnd();
                     string error = process.StandardError.ReadToEnd();
@@ -181,11 +211,25 @@ namespace WOTBO.Services.Processes
                     {
                         _log.Debug(Category, "[SUPER] " + result);
                     }
+
+                    if (process.ExitCode == 0)
+                    {
+                        _log.Info(
+                            Category,
+                            "[SUPER] exit=0 за " + watch.ElapsedMilliseconds + " мс");
+                    }
+                    else
+                    {
+                        _log.Warn(
+                            Category,
+                            "[SUPER] exit=" + process.ExitCode
+                            + " за " + watch.ElapsedMilliseconds + " мс: " + command);
+                    }
                 }
             }
             catch (Exception ex)
             {
-                _log.Error(Category, "[CMD] Произошла ошибка: " + ex.Message, ex);
+                _log.Error(Category, "[SUPER] Произошла ошибка: " + ex.Message, ex);
             }
         }
 
@@ -193,6 +237,7 @@ namespace WOTBO.Services.Processes
         {
             try
             {
+                _log.Debug(Category, "[URL] открываю " + url);
                 Process.Start(new ProcessStartInfo(url));
                 return true;
             }
@@ -224,161 +269,145 @@ namespace WOTBO.Services.Processes
         /// </param>
         public Task<string> ReadOutputAsync(string fileName, string arguments, int timeoutMs, System.Text.Encoding encoding)
         {
-            return Task.Run(() =>
-            {
-                try
-                {
-                    var psi = new ProcessStartInfo
-                    {
-                        FileName = fileName,
-                        Arguments = arguments ?? string.Empty,
-                        UseShellExecute = false,
-                        CreateNoWindow = true,
-                        RedirectStandardOutput = true,
-                        RedirectStandardError = true,
-                    };
-
-                    if (encoding != null)
-                    {
-                        psi.StandardOutputEncoding = encoding;
-                        psi.StandardErrorEncoding = encoding;
-                    }
-
-                    using (var process = new Process())
-                    {
-                        process.StartInfo = psi;
-                        process.Start();
-
-                        // Читаем асинхронно: ReadToEnd() заблокировался бы навсегда,
-                        // если процесс не закрывает stdout.
-                        Task<string> output = process.StandardOutput.ReadToEndAsync();
-                        Task<string> error = process.StandardError.ReadToEndAsync();
-
-                        if (timeoutMs > 0 && !process.WaitForExit(timeoutMs))
-                        {
-                            _log.Warn(Category, "не ответил за " + timeoutMs + " мс, завершаем: " + fileName);
-
-                            try
-                            {
-                                process.Kill();
-                            }
-                            catch
-                            {
-                                // процесс мог успеть выйти сам
-                            }
-
-                            process.WaitForExit(2000);
-                        }
-                        else
-                        {
-                            process.WaitForExit();
-                        }
-
-                        string text = Finish(output);
-                        string err = Finish(error);
-
-                        if (!string.IsNullOrEmpty(err))
-                        {
-                            _log.Debug(Category, "[OUTPUT] " + err.Trim());
-                        }
-
-                        return text + err;
-                    }
-                }
-                catch (Exception ex)
-                {
-                    _log.Error(Category, "не удалось прочитать вывод: " + fileName + " " + arguments, ex);
-                    return string.Empty;
-                }
-            });
+            return Task.Run(() => RunProcess(fileName, arguments, timeoutMs, encoding).Text);
         }
 
         public Task<ProcessOutput> RunAsync(string fileName, string arguments, int timeoutMs, System.Text.Encoding encoding)
         {
-            return Task.Run(() =>
+            return Task.Run(() => RunProcess(fileName, arguments, timeoutMs, encoding));
+        }
+
+        /// <summary>
+        /// Запуск процесса с чтением stdout/stderr через события. Старый
+        /// ReadToEndAsync иногда не получал вывод bcdedit/netsh: процесс уже
+        /// завершился, а задача чтения ждала закрытия потока. События
+        /// дочитывают хвост после второго WaitForExit.
+        /// </summary>
+        private ProcessOutput RunProcess(
+            string fileName,
+            string arguments,
+            int timeoutMs,
+            Encoding encoding)
+        {
+            var watch = Stopwatch.StartNew();
+            _log.Debug(
+                Category,
+                "[RUN] start: " + fileName + " " + arguments
+                + " (timeout=" + timeoutMs + " мс)");
+
+            try
             {
-                try
+                var psi = new ProcessStartInfo
                 {
-                    var psi = new ProcessStartInfo
+                    FileName = fileName,
+                    Arguments = arguments ?? string.Empty,
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                };
+
+                if (encoding != null)
+                {
+                    psi.StandardOutputEncoding = encoding;
+                    psi.StandardErrorEncoding = encoding;
+                }
+
+                var stdout = new StringBuilder();
+                var stderr = new StringBuilder();
+
+                using (var process = new Process())
+                {
+                    process.StartInfo = psi;
+                    process.OutputDataReceived += delegate(object sender, DataReceivedEventArgs e)
                     {
-                        FileName = fileName,
-                        Arguments = arguments ?? string.Empty,
-                        UseShellExecute = false,
-                        CreateNoWindow = true,
-                        RedirectStandardOutput = true,
-                        RedirectStandardError = true,
+                        if (e.Data != null) stdout.AppendLine(e.Data);
+                    };
+                    process.ErrorDataReceived += delegate(object sender, DataReceivedEventArgs e)
+                    {
+                        if (e.Data != null) stderr.AppendLine(e.Data);
                     };
 
-                    if (encoding != null)
+                    process.Start();
+                    _log.Debug(Category, "[RUN] started pid=" + process.Id + ": " + fileName);
+
+                    process.BeginOutputReadLine();
+                    process.BeginErrorReadLine();
+
+                    bool exited = true;
+                    if (timeoutMs > 0 && !process.WaitForExit(timeoutMs))
                     {
-                        psi.StandardOutputEncoding = encoding;
-                        psi.StandardErrorEncoding = encoding;
-                    }
+                        exited = false;
+                        _log.Warn(Category, "не ответил за " + timeoutMs + " мс, завершаем: " + fileName);
 
-                    using (var process = new Process())
-                    {
-                        process.StartInfo = psi;
-                        process.Start();
-
-                        Task<string> output = process.StandardOutput.ReadToEndAsync();
-                        Task<string> error = process.StandardError.ReadToEndAsync();
-
-                        if (timeoutMs > 0 && !process.WaitForExit(timeoutMs))
-                        {
-                            _log.Warn(Category, "не ответил за " + timeoutMs + " мс, завершаем: " + fileName);
-
-                            try
-                            {
-                                process.Kill();
-                            }
-                            catch
-                            {
-                            }
-
-                            process.WaitForExit(2000);
-                        }
-                        else
-                        {
-                            process.WaitForExit();
-                        }
-
-                        string text = Finish(output);
-                        string err = Finish(error);
-
-                        if (!string.IsNullOrEmpty(err))
-                        {
-                            _log.Debug(Category, "[OUTPUT] " + err.Trim());
-                        }
-
-                        int code = -1;
                         try
                         {
-                            code = process.ExitCode;
+                            process.Kill();
                         }
                         catch
                         {
+                            // процесс мог успеть выйти сам
                         }
-
-                        return new ProcessOutput(text + err, code);
                     }
-                }
-                catch (Exception ex)
-                {
-                    _log.Error(Category, "не удалось выполнить: " + fileName + " " + arguments, ex);
-                    return new ProcessOutput(string.Empty, -1);
-                }
-            });
-        }
 
-        private static string Finish(Task<string> read)
-        {
-            try
-            {
-                return read.Wait(2000) ? read.Result : string.Empty;
+                    // Второй WaitForExit нужен, чтобы события чтения успели
+                    // получить последние строки. Для убитого процесса ждём
+                    // ограниченно: Kill мог не сработать.
+                    try
+                    {
+                        if (exited)
+                        {
+                            process.WaitForExit();
+                        }
+                        else
+                        {
+                            process.WaitForExit(2000);
+                        }
+                    }
+                    catch
+                    {
+                    }
+
+                    string text = stdout.ToString();
+                    string err = stderr.ToString();
+
+                    if (!string.IsNullOrEmpty(err))
+                    {
+                        _log.Debug(Category, "[OUTPUT] " + err.Trim());
+                    }
+
+                    int code = -1;
+                    try
+                    {
+                        code = process.ExitCode;
+                    }
+                    catch
+                    {
+                    }
+
+                    if (code == 0 && exited)
+                    {
+                        _log.Debug(
+                            Category,
+                            "[RUN] exit=0 за " + watch.ElapsedMilliseconds + " мс, "
+                            + (text.Length + err.Length) + " символов: " + fileName);
+                    }
+                    else
+                    {
+                        _log.Warn(
+                            Category,
+                            "[RUN] exit=" + code + " за " + watch.ElapsedMilliseconds + " мс, "
+                            + (text.Length + err.Length) + " символов: " + fileName
+                            + " " + arguments + (exited ? string.Empty : " (таймаут)"));
+                    }
+
+                    return new ProcessOutput(text + err, code);
+                }
             }
-            catch
+            catch (Exception ex)
             {
-                return string.Empty;
+                _log.Error(Category, "не удалось выполнить: " + fileName + " " + arguments, ex);
+                return new ProcessOutput(string.Empty, -1);
             }
         }
     }

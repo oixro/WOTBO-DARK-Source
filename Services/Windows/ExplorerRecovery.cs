@@ -38,6 +38,7 @@ namespace WOTBO.Services.Windows
             try
             {
                 Log.Initialize(new AppLogger(AppPaths.LogFilePath));
+                AppDiagnostics.WriteSessionHeader("fix-explorer");
                 Log.Info(Category, "=== аварийное восстановление проводника ===");
             }
             catch

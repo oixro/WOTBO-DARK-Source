@@ -1,5 +1,9 @@
 using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
 using System.Net;
+using System.Net.Sockets;
 using System.Text;
 using System.Threading.Tasks;
 using WOTBO.App.Logging;
@@ -73,37 +77,126 @@ namespace WOTBO.Services.Network
 
         private bool Probe()
         {
-            foreach (string host in ProbeHosts)
+            if (ProbeDns())
             {
-                try
-                {
-                    string probe = host;
-                    Task<IPHostEntry> lookup = Task.Run(() => Dns.GetHostEntry(probe));
+                return true;
+            }
 
-                    if (!lookup.Wait(DnsTimeoutMs))
-                    {
-                        _log.Debug(Category, "проверка " + probe + ": таймаут DNS");
-                        continue;
-                    }
-
-                    if (lookup.Result != null && lookup.Result.AddressList.Length > 0)
-                    {
-                        _log.Debug(Category, "проверка сети: есть (" + probe + ")");
-                        return true;
-                    }
-                }
-                catch (Exception ex)
-                {
-                    _log.Debug(Category, "проверка " + host + ": " + ex.Message);
-                }
+            // DNS может тормозить даже при рабочем интернете (особенно на
+            // ноутбуках после сна). Проверяем TCP по IP, без DNS.
+            if (ProbeTcp("1.1.1.1", 443) || ProbeTcp("8.8.8.8", 53))
+            {
+                _log.Debug(Category, "проверка сети: есть (TCP)");
+                return true;
             }
 
             _log.Warn(Category, "проверка сети: нет");
             return false;
         }
 
+        private bool ProbeDns()
+        {
+            var pending = new List<Task<HostProbe>>();
+
+            foreach (string host in ProbeHosts)
+            {
+                string probe = host;
+                pending.Add(Task.Run(delegate
+                {
+                    try
+                    {
+                        return new HostProbe(probe, Dns.GetHostEntry(probe), null);
+                    }
+                    catch (Exception exception)
+                    {
+                        return new HostProbe(probe, null, exception.Message);
+                    }
+                }));
+            }
+
+            DateTime deadline = DateTime.UtcNow.AddMilliseconds(DnsTimeoutMs * 2);
+
+            while (pending.Count > 0)
+            {
+                int remaining = (int)(deadline - DateTime.UtcNow).TotalMilliseconds;
+                if (remaining <= 0)
+                {
+                    break;
+                }
+
+                Task<Task<HostProbe>> any = Task.WhenAny(pending);
+                if (!any.Wait(remaining))
+                {
+                    break;
+                }
+
+                Task<HostProbe> done = any.Result;
+                pending.Remove(done);
+
+                if (done.Status == TaskStatus.RanToCompletion
+                    && done.Result.Entry != null
+                    && done.Result.Entry.AddressList.Length > 0)
+                {
+                    _log.Debug(Category, "проверка сети: есть (" + done.Result.Host + ")");
+                    return true;
+                }
+
+                if (done.Status == TaskStatus.RanToCompletion)
+                {
+                    _log.Debug(
+                        Category,
+                        "проверка " + done.Result.Host + ": "
+                        + (done.Result.Error ?? "нет адресов"));
+                }
+            }
+
+            _log.Debug(Category, "проверка DNS: нет ответа");
+            return false;
+        }
+
+        private bool ProbeTcp(string host, int port)
+        {
+            try
+            {
+                using (var client = new TcpClient())
+                {
+                    Task connect = client.ConnectAsync(host, port);
+                    if (!connect.Wait(2000))
+                    {
+                        return false;
+                    }
+
+                    return client.Connected;
+                }
+            }
+            catch (Exception ex)
+            {
+                _log.Debug(Category, "проверка TCP " + host + ":" + port + ": " + ex.Message);
+                return false;
+            }
+        }
+
+        private sealed class HostProbe
+        {
+            public HostProbe(string host, IPHostEntry entry, string error)
+            {
+                Host = host;
+                Entry = entry;
+                Error = error;
+            }
+
+            public string Host { get; private set; }
+
+            public IPHostEntry Entry { get; private set; }
+
+            public string Error { get; private set; }
+        }
+
         public string DownloadString(string url)
         {
+            var watch = Stopwatch.StartNew();
+            _log.Debug(Category, "запрос строки: " + url);
+
             try
             {
                 using (var client = new TimeoutWebClient(StringTimeoutMs))
@@ -117,48 +210,85 @@ namespace WOTBO.Services.Network
 
                     string text = client.DownloadString(url);
 
+                    _log.Debug(
+                        Category,
+                        "получено " + text.Length + " символов за "
+                        + watch.ElapsedMilliseconds + " мс: " + url);
+
                     // Иногда файл приходит с BOM — Version.TryParse на нём падает.
                     return text.TrimStart('\uFEFF');
                 }
             }
             catch (Exception ex)
             {
-                _log.Error(Category, "не удалось скачать строку: " + url, ex);
+                _log.Error(
+                    Category,
+                    "не удалось скачать строку за " + watch.ElapsedMilliseconds + " мс: " + url,
+                    ex);
                 throw;
             }
         }
 
         public void DownloadFile(string url, string path)
         {
+            var watch = Stopwatch.StartNew();
             try
             {
-                _log.Info(Category, "скачивание: " + url);
+                _log.Info(Category, "скачивание: " + url + " -> " + path);
                 using (var client = new TimeoutWebClient(FileTimeoutMs))
                 {
                     client.DownloadFile(url, path);
                 }
+
+                _log.Info(
+                    Category,
+                    "скачано " + SizeOf(path) + " за " + watch.ElapsedMilliseconds + " мс: " + url);
             }
             catch (Exception ex)
             {
-                _log.Error(Category, "не удалось скачать файл: " + url, ex);
+                _log.Error(
+                    Category,
+                    "не удалось скачать файл за " + watch.ElapsedMilliseconds + " мс: " + url,
+                    ex);
                 throw;
             }
         }
 
         public async Task DownloadFileAsync(string url, string path)
         {
+            var watch = Stopwatch.StartNew();
             try
             {
-                _log.Info(Category, "скачивание: " + url);
+                _log.Info(Category, "скачивание: " + url + " -> " + path);
                 using (var client = new TimeoutWebClient(FileTimeoutMs))
                 {
                     await client.DownloadFileTaskAsync(new Uri(url), path);
                 }
+
+                _log.Info(
+                    Category,
+                    "скачано " + SizeOf(path) + " за " + watch.ElapsedMilliseconds + " мс: " + url);
             }
             catch (Exception ex)
             {
-                _log.Error(Category, "не удалось скачать файл: " + url, ex);
+                _log.Error(
+                    Category,
+                    "не удалось скачать файл за " + watch.ElapsedMilliseconds + " мс: " + url,
+                    ex);
                 throw;
+            }
+        }
+
+        private static string SizeOf(string path)
+        {
+            try
+            {
+                var info = new FileInfo(path);
+                return info.Exists ? info.Length + " байт" : "? байт";
+            }
+            catch
+            {
+                return "? байт";
             }
         }
         /// <summary>WebClient с явными таймаутами: иначе запрос может висеть минутами.</summary>

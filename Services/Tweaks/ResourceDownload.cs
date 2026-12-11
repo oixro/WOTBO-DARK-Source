@@ -20,7 +20,13 @@ namespace WOTBO.Services.Tweaks
             {
                 if (!File.Exists(path))
                 {
+                    context.Log.Info("Resource", "нужен файл: " + title + " -> " + path);
                     Download(context, url, path, title);
+                    context.Log.Info("Resource", "готово: " + title + " (" + SizeOf(path) + ")");
+                }
+                else
+                {
+                    context.Log.Debug("Resource", "используем кэш: " + path);
                 }
             }
             catch (TweakApplyException)
@@ -70,6 +76,19 @@ namespace WOTBO.Services.Tweaks
                 {
                     throw form.Error;
                 }
+            }
+        }
+
+        private static string SizeOf(string path)
+        {
+            try
+            {
+                var info = new FileInfo(path);
+                return info.Exists ? info.Length + " байт" : "? байт";
+            }
+            catch
+            {
+                return "? байт";
             }
         }
 

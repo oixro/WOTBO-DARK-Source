@@ -311,7 +311,7 @@ namespace WOTBO
                 SetupSimpleTweaks();
                 foreach (Panel panel in new[] { panel1, panel_ui_1, panel2, panel_dop })
                 {
-                    PanelScroller.Refresh(panel);
+                    PanelScroller.ResetContent(panel);
                 }
 
                 AppServices.Startup.MigrateState();
@@ -722,26 +722,14 @@ namespace WOTBO
 
             if (!online)
             {
-                Log.Warn("Network", "инета нету");
-                checkBox_bluefolders.Enabled = false;
-                label_nvcleaninstall.Enabled = false;
-                label_activate.Enabled = false;
-                label_ddu.Enabled = false;
-                label_progs.Enabled = false;
-                checkBox_mmagent.Enabled = false;
-                checkBox_pro_13.Enabled = false;
-                checkBox_ffmpeg.Enabled = false;
-                checkBox_mica.Enabled = false;
-                checkBox_cursors.Enabled = false;
-                label_inspector.Enabled = false;
-                label_site.Enabled = false;
-
-                MessageBox.Show(
-                    "Нет доступа в интернет!\nПроверка обновлений и некоторые функции недоступны.",
-                    "Windows optimization tool by oixro (WOTBO)",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Warning);
-                return;
+                // Проверка DNS/TCP может ошибиться: интернет работает, а
+                // отдельный хост не ответил. Не отключаем функции и всё равно
+                // пробуем проверить обновление по его источникам.
+                Log.Warn("Network", "проверка интернета не прошла, функции не отключаем");
+                ShowNotification(
+                    "Интернет",
+                    "Не удалось проверить доступ в интернет. Функции с загрузкой могут не работать.",
+                    ToolTipIcon.Warning);
             }
 
             try

@@ -112,6 +112,7 @@ namespace WOTBO.Services.Network
                 case "vcredist":
                     return GetVCRedistUrlAsync();
                 default:
+                    _log.Warn(Category, "неизвестный ключ программы: " + programKey);
                     return Task.FromResult<string>(null);
             }
         }

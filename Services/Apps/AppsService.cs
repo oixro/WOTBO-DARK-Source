@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -61,6 +62,7 @@ namespace WOTBO.Services.Apps
         public async Task<List<AppPackage>> GetAsync()
         {
             var result = new List<AppPackage>();
+            var watch = Stopwatch.StartNew();
             string script = Path.Combine(Path.GetTempPath(), "wotbo-apps-list.ps1");
             string outputFile = Path.Combine(Path.GetTempPath(), "wotbo-apps-list.txt");
 
@@ -93,16 +95,27 @@ namespace WOTBO.Services.Apps
             {
             }
 
+            _log.Debug(
+                Category,
+                "Get-AppxPackage: старт, скрипт " + script + ", вывод " + outputFile);
+
             ProcessOutput output = await _processes.RunAsync(
                 "powershell.exe",
                 "-NoProfile -ExecutionPolicy Bypass -File \"" + script + "\"",
-                30000,
+                60000,
                 Encoding.UTF8);
+
+            _log.Info(
+                Category,
+                "Get-AppxPackage: код " + output.ExitCode
+                + " за " + watch.ElapsedMilliseconds + " мс");
 
             if (!output.Ok)
             {
                 _log.Warn(Category, "Get-AppxPackage: код " + output.ExitCode + ", " + output.Text);
-                return result;
+                throw new InvalidOperationException(
+                    "Get-AppxPackage завершился с кодом " + output.ExitCode
+                    + ". " + output.Text.Trim());
             }
 
             string text = File.Exists(outputFile)
@@ -136,7 +149,10 @@ namespace WOTBO.Services.Apps
                 result.Add(new AppPackage(name, display, full, aumid));
             }
 
-            _log.Info(Category, "найдено приложений: " + result.Count);
+            _log.Info(
+                Category,
+                "найдено приложений: " + result.Count
+                + " за " + watch.ElapsedMilliseconds + " мс");
             return result;
         }
 
@@ -153,6 +169,9 @@ namespace WOTBO.Services.Apps
                 "$ErrorActionPreference='Stop'; "
                 + "Remove-AppxPackage -Package '" + escaped + "'";
 
+            var watch = Stopwatch.StartNew();
+            _log.Info(Category, "удаление: " + app.Name + " (" + app.FullName + ")");
+
             ProcessOutput output = await _processes.RunAsync(
                 "powershell.exe",
                 "-NoProfile -ExecutionPolicy Bypass -Command \"" + command + "\"",
@@ -161,11 +180,17 @@ namespace WOTBO.Services.Apps
 
             if (!output.Ok)
             {
-                _log.Warn(Category, "не удалось удалить " + app.Name + ": " + output.Text.Trim());
+                _log.Warn(
+                    Category,
+                    "не удалось удалить " + app.Name + " за " + watch.ElapsedMilliseconds
+                    + " мс: " + output.Text.Trim());
                 return false;
             }
 
-            _log.Info(Category, "удалено приложение: " + app.Name);
+            _log.Info(
+                Category,
+                "удалено приложение: " + app.Name
+                + " за " + watch.ElapsedMilliseconds + " мс");
             return true;
         }
     }
