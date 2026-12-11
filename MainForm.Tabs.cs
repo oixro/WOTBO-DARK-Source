@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using WOTBO.App;
@@ -23,12 +24,14 @@ namespace WOTBO
 
         private AppsService appsService;
         private CleanupService cleanupService;
+        private AppIconService appsIcons;
 
         private ScrollPanel appsContent;
         private Label appsStatus;
         private Label appsLoading;
         private Button appsRefresh;
         private Button appsRemove;
+        private volatile int appsIconVersion;
 
         private ScrollPanel cleanupContent;
         private Label cleanupStatus;
@@ -45,6 +48,22 @@ namespace WOTBO
         {
             appsService = new AppsService(AppServices.Processes, Log.Instance);
             cleanupService = new CleanupService(AppServices.Processes, Log.Instance);
+            appsIcons = new AppIconService(Log.Instance);
+
+            FormClosed += delegate
+            {
+                if (appsContent != null)
+                {
+                    foreach (PictureBox picture in appsContent.Controls
+                        .OfType<Panel>()
+                        .SelectMany(row => row.Controls.OfType<PictureBox>()))
+                    {
+                        picture.Image = null;
+                    }
+                }
+
+                appsIcons?.Dispose();
+            };
 
             BuildAppsPanel();
             BuildCleanupPanel();
@@ -235,7 +254,9 @@ namespace WOTBO
         {
             var rows = content.Controls
                 .Cast<Control>()
-                .Where(control => control is CheckBox || ReferenceEquals(control.Tag, CleanupHeaderTag))
+                .Where(control => control is CheckBox
+                    || control.Tag is AppPackage
+                    || ReferenceEquals(control.Tag, CleanupHeaderTag))
                 .ToList();
 
             foreach (Control row in rows)
@@ -277,7 +298,9 @@ namespace WOTBO
             int bottom = 0;
             foreach (Control control in content.Controls)
             {
-                if (control is CheckBox || ReferenceEquals(control.Tag, CleanupHeaderTag))
+                if (control is CheckBox
+                    || control.Tag is AppPackage
+                    || ReferenceEquals(control.Tag, CleanupHeaderTag))
                 {
                     bottom = Math.Max(bottom, control.Bottom);
                 }
@@ -316,6 +339,87 @@ namespace WOTBO
             }
         }
 
+        private void AddAppRow(ScrollPanel content, AppPackage package, EventHandler onChecked)
+        {
+            int top = NextRowTop(content);
+            int iconSize = Math.Max(Dpi.Px(16), 16);
+            int rowHeight = Math.Max(Dpi.Px(22), iconSize + Dpi.Px(6));
+            int checkSize = Dpi.Px(16);
+            int iconLeft = Dpi.Px(18);
+            int textLeft = iconLeft + iconSize + Dpi.Px(4);
+
+            var row = new Panel
+            {
+                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
+                BackColor = Color.Transparent,
+                Height = rowHeight,
+                Left = 0,
+                Tag = package,
+                Top = top,
+                Width = Math.Max(80, content.ClientSize.Width - 14),
+            };
+
+            var check = new CheckBox
+            {
+                AutoSize = false,
+                BackColor = Color.Transparent,
+                CheckAlign = ContentAlignment.MiddleLeft,
+                Height = checkSize,
+                Left = 0,
+                Tag = package,
+                TabIndex = 0,
+                Top = Math.Max(0, (rowHeight - checkSize) / 2),
+                UseVisualStyleBackColor = true,
+                Width = checkSize,
+            };
+            check.CheckedChanged += onChecked;
+
+            var picture = new PictureBox
+            {
+                BackColor = Color.Transparent,
+                Height = iconSize,
+                Left = iconLeft,
+                SizeMode = PictureBoxSizeMode.Zoom,
+                TabStop = false,
+                Top = Math.Max(0, (rowHeight - iconSize) / 2),
+                Width = iconSize,
+            };
+            picture.Image = appsIcons.GetGeneric(iconSize);
+
+            var label = new Label
+            {
+                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
+                AutoEllipsis = true,
+                AutoSize = false,
+                BackColor = Color.Transparent,
+                Font = content.Font,
+                ForeColor = Color.White,
+                Height = rowHeight,
+                Left = textLeft,
+                Text = package.DisplayName,
+                TextAlign = ContentAlignment.MiddleLeft,
+                Top = 0,
+                UseMnemonic = false,
+                Width = Math.Max(20, row.Width - textLeft),
+            };
+
+            string tooltip = package.Name + "\r\n" + package.FullName;
+            toolTip1.SetToolTip(row, tooltip);
+            toolTip1.SetToolTip(check, tooltip);
+            toolTip1.SetToolTip(picture, tooltip);
+            toolTip1.SetToolTip(label, tooltip);
+
+            EventHandler toggle = delegate { check.Checked = !check.Checked; };
+            row.Click += toggle;
+            picture.Click += toggle;
+            label.Click += toggle;
+
+            row.Controls.Add(check);
+            row.Controls.Add(picture);
+            row.Controls.Add(label);
+            content.Controls.Add(row);
+        }
+
         private static List<CheckBox> CheckedRows(ScrollPanel content)
         {
             return content.Controls
@@ -324,11 +428,21 @@ namespace WOTBO
                 .ToList();
         }
 
+        private static List<CheckBox> CheckedAppRows(ScrollPanel content)
+        {
+            return content.Controls
+                .OfType<Panel>()
+                .Where(panel => panel.Tag is AppPackage)
+                .SelectMany(panel => panel.Controls.OfType<CheckBox>())
+                .Where(row => row.Checked)
+                .ToList();
+        }
+
         private void UpdateAppsButtons()
         {
             if (appsRemove != null && appsContent != null)
             {
-                appsRemove.Enabled = !appsBusy && CheckedRows(appsContent).Count > 0;
+                appsRemove.Enabled = !appsBusy && CheckedAppRows(appsContent).Count > 0;
             }
         }
 
@@ -372,6 +486,7 @@ namespace WOTBO
 
             appsBusy = true;
             appsLoaded = true;
+            int iconVersion = ++appsIconVersion;
             appsRefresh.Enabled = false;
             appsRemove.Enabled = false;
             appsStatus.Text = string.Empty;
@@ -385,16 +500,20 @@ namespace WOTBO
 
                 foreach (AppPackage package in packages.OrderBy(item => item.DisplayName, StringComparer.CurrentCultureIgnoreCase))
                 {
-                    AddRow(
+                    AddAppRow(
                         appsContent,
-                        package.DisplayName,
-                        package.Name + "\r\n" + package.FullName,
                         package,
                         delegate { UpdateAppsButtons(); });
                 }
 
                 PanelScroller.Refresh(appsContent);
                 appsStatus.Text = "Приложений: " + packages.Count;
+
+                if (packages.Count > 0)
+                {
+                    appsStatus.Text = "Приложений: " + packages.Count + ", загружаем иконки…";
+                    LoadAppIconsAsync(packages, iconVersion);
+                }
             }
             catch (Exception exception)
             {
@@ -411,6 +530,80 @@ namespace WOTBO
             }
         }
 
+        private void LoadAppIconsAsync(List<AppPackage> packages, int version)
+        {
+            int size = Math.Max(Dpi.Px(16), 16);
+
+            var thread = new Thread((ThreadStart)delegate
+            {
+                Dictionary<string, Bitmap> icons = null;
+
+                try
+                {
+                    icons = appsIcons.Load(packages, size);
+                }
+                catch (Exception exception)
+                {
+                    Log.Debug("Apps", "иконки: " + exception.Message);
+                }
+
+                if (icons == null || version != appsIconVersion || IsDisposed || !IsHandleCreated)
+                {
+                    return;
+                }
+
+                try
+                {
+                    BeginInvoke(new Action(delegate
+                    {
+                        if (version == appsIconVersion)
+                        {
+                            ApplyAppIcons(icons);
+                        }
+                    }));
+                }
+                catch
+                {
+                }
+            });
+
+            thread.IsBackground = true;
+            thread.SetApartmentState(ApartmentState.STA);
+            thread.Start();
+        }
+
+        private void ApplyAppIcons(Dictionary<string, Bitmap> icons)
+        {
+            foreach (Panel row in appsContent.Controls.OfType<Panel>())
+            {
+                var package = row.Tag as AppPackage;
+                if (package == null)
+                {
+                    continue;
+                }
+
+                Bitmap icon;
+                if (!icons.TryGetValue(package.FullName, out icon))
+                {
+                    continue;
+                }
+
+                PictureBox picture = row.Controls.OfType<PictureBox>().FirstOrDefault();
+                if (picture != null)
+                {
+                    picture.Image = icon;
+                }
+            }
+
+            if (appsStatus != null && !appsStatus.IsDisposed)
+            {
+                int count = appsContent.Controls
+                    .OfType<Panel>()
+                    .Count(row => row.Tag is AppPackage);
+                appsStatus.Text = "Приложений: " + count;
+            }
+        }
+
         private async void RemoveAppsAsync()
         {
             if (appsBusy)
@@ -418,7 +611,7 @@ namespace WOTBO
                 return;
             }
 
-            List<AppPackage> selected = CheckedRows(appsContent)
+            List<AppPackage> selected = CheckedAppRows(appsContent)
                 .Select(row => row.Tag as AppPackage)
                 .Where(item => item != null)
                 .ToList();

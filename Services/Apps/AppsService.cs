@@ -12,11 +12,12 @@ namespace WOTBO.Services.Apps
     /// <summary>Установленный пакет Store/UWP.</summary>
     public sealed class AppPackage
     {
-        public AppPackage(string name, string displayName, string fullName)
+        public AppPackage(string name, string displayName, string fullName, string aumid)
         {
             Name = name ?? string.Empty;
             DisplayName = string.IsNullOrWhiteSpace(displayName) ? Name : displayName;
             FullName = fullName ?? string.Empty;
+            Aumid = aumid ?? string.Empty;
         }
 
         /// <summary>Техническое имя пакета (например, Microsoft.WindowsCalculator).</summary>
@@ -26,6 +27,9 @@ namespace WOTBO.Services.Apps
         public string DisplayName { get; private set; }
 
         public string FullName { get; private set; }
+
+        /// <summary>Идентификатор приложения в меню «Пуск» для иконки.</summary>
+        public string Aumid { get; private set; }
 
         public override string ToString()
         {
@@ -72,9 +76,11 @@ namespace WOTBO.Services.Apps
                     + "-and $_.Name -notmatch '^(Microsoft\\.(WindowsStore|StorePurchaseApp|DesktopAppInstaller))$' } "
                     + "| Sort-Object Name | ForEach-Object {\r\n"
                     + "  $family = $_.PackageFamilyName\r\n"
-                    + "  $friendly = ($start | Where-Object { $_.AppID -like ($family + '!*') } | Select-Object -First 1).Name\r\n"
+                    + "  $entry = $start | Where-Object { $_.AppID -like ($family + '!*') } | Select-Object -First 1\r\n"
+                    + "  $friendly = $entry.Name\r\n"
+                    + "  $aumid = $entry.AppID\r\n"
                     + "  if (-not $friendly) { $friendly = $_.Name }\r\n"
-                    + "  $friendly + [char]9 + $_.Name + [char]9 + $_.PackageFullName\r\n"
+                    + "  $friendly + [char]9 + $_.Name + [char]9 + $_.PackageFullName + [char]9 + $aumid\r\n"
                     + "}\r\n"
                     + "$rows | Set-Content -LiteralPath '" + escapedOutput + "' -Encoding UTF8\r\n",
                 Encoding.UTF8);
@@ -121,12 +127,13 @@ namespace WOTBO.Services.Apps
                 string display = parts[0].Trim();
                 string name = parts[1].Trim();
                 string full = parts[2].Trim();
+                string aumid = parts.Length > 3 ? parts[3].Trim() : string.Empty;
                 if (name.Length == 0 || full.Length == 0 || !seen.Add(full))
                 {
                     continue;
                 }
 
-                result.Add(new AppPackage(name, display, full));
+                result.Add(new AppPackage(name, display, full, aumid));
             }
 
             _log.Info(Category, "найдено приложений: " + result.Count);

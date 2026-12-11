@@ -153,6 +153,7 @@
     <Compile Include="Services\Tweaks\ValueListTweak.cs" />
     <Compile Include="Services\Tweaks\SimpleTweak.cs" />
     <Compile Include="Services\Apps\AppsService.cs" />
+    <Compile Include="Services\Apps\AppIconService.cs" />
     <Compile Include="Services\Startup\StartupService.cs" />
     <Compile Include="Services\Cleanup\CleanupFileOps.cs" />
     <Compile Include="Services\Cleanup\CleanupLocations.cs" />
