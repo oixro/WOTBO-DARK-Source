@@ -26,6 +26,7 @@ namespace WOTBO
 
         private ScrollPanel appsContent;
         private Label appsStatus;
+        private Label appsLoading;
         private Button appsRefresh;
         private Button appsRemove;
 
@@ -79,6 +80,23 @@ namespace WOTBO
 
             appsRemove.Text = "Удалить";
             appsRemove.Enabled = false;
+
+            appsLoading = new Label
+            {
+                Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right,
+                AutoSize = false,
+                BackColor = Color.FromArgb(35, 44, 55),
+                Font = new Font(Font.FontFamily, 9.5f, FontStyle.Bold),
+                ForeColor = Color.White,
+                Location = appsContent.Location,
+                Name = "appsLoading",
+                Size = appsContent.Size,
+                Text = "Загрузка списка приложений…",
+                TextAlign = ContentAlignment.MiddleCenter,
+                Visible = false,
+            };
+            panel_apps.Controls.Add(appsLoading);
+            appsLoading.BringToFront();
 
             appsRefresh.Click += delegate { LoadAppsAsync(); };
             appsRemove.Click += delegate { RemoveAppsAsync(); };
@@ -356,7 +374,9 @@ namespace WOTBO
             appsLoaded = true;
             appsRefresh.Enabled = false;
             appsRemove.Enabled = false;
-            appsStatus.Text = "Загрузка списка приложений…";
+            appsStatus.Text = string.Empty;
+            appsLoading.Visible = true;
+            appsLoading.BringToFront();
 
             try
             {
@@ -384,6 +404,7 @@ namespace WOTBO
             }
             finally
             {
+                appsLoading.Visible = false;
                 appsBusy = false;
                 appsRefresh.Enabled = true;
                 UpdateAppsButtons();
