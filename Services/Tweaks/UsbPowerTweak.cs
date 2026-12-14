@@ -1,11 +1,14 @@
+using System;
+using System.IO;
+using System.Text;
 using Microsoft.Win32;
 using WOTBO.Services.Registry;
 
 namespace WOTBO.Services.Tweaks
 {
     /// <summary>
-    /// USB power saving. Registry-часть; .bat/.cmd запускает MainForm,
-    /// потому что там нужен текущий tempfolder.
+    /// USB power saving. .cmd-часть запускается через cmd.exe (не regedit!),
+    /// а статические значения пишутся через RegistryService и попадают в бэкап.
     /// </summary>
     public sealed class UsbPowerTweak : TweakBase
     {
@@ -31,10 +34,18 @@ namespace WOTBO.Services.Tweaks
 
         public override void Apply(TweakContext context)
         {
-            string cmd = System.IO.Path.Combine(context.Workspace.Root, "usbpowersaving.cmd");
-            System.IO.File.WriteAllText(cmd, WOTBO.Properties.Resources.usbpowersaving);
-            context.BackupRegFile(cmd);
-            context.Processes.StartCaptured("regedit.exe /s \"" + cmd + "\"");
+            string cmd = Path.Combine(context.Workspace.Root, "usbpowersaving.cmd");
+            File.WriteAllText(cmd, WOTBO.Properties.Resources.usbpowersaving, Encoding.Default);
+
+            var result = context.Processes
+                .RunAsync("cmd.exe", "/c \"" + cmd + "\"", 120000, null)
+                .GetAwaiter()
+                .GetResult();
+            if (result.ExitCode != 0)
+            {
+                throw new TweakApplyException(
+                    "Скрипт USB power saving завершился с кодом " + result.ExitCode + ": " + result.Text);
+            }
 
             context.Registry.WriteValue(RegistryHive.LocalMachine, RegistryPaths.UsbHubHubg, "DisableOnSoftRemove", 1, RegistryValueKind.DWord);
             context.Registry.WriteValue(RegistryHive.LocalMachine, RegistryPaths.Xusb22Parameters, "IoQueueWorkItem", 0x0a, RegistryValueKind.DWord);
@@ -51,6 +62,13 @@ namespace WOTBO.Services.Tweaks
 
         public override void Rollback(TweakContext context)
         {
+            // Точные прежние значения вернёт TweakScope.Restore. Здесь —
+            // только откат для старых установок без бэкапа.
+            if (context.Store.HasBackup(Id))
+            {
+                return;
+            }
+
             context.Registry.DeleteValue(RegistryHive.LocalMachine, RegistryPaths.UsbHubHubg, "DisableOnSoftRemove");
             context.Registry.DeleteValue(RegistryHive.LocalMachine, RegistryPaths.Xusb22Parameters, "IoQueueWorkItem");
             context.Registry.DeleteValue(RegistryHive.LocalMachine, RegistryPaths.UsbXhciParameters, "IoQueueWorkItem");

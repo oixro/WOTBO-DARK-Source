@@ -1,21 +1,34 @@
 using System;
-using System.Threading;
+using System.IO;
 using Microsoft.Win32;
 using WOTBO.Services.Registry;
 
 namespace WOTBO.Services.Tweaks
 {
-    /// <summary>Возврат старой шапки проводника Windows 11.</summary>
+    /// <summary>
+    /// Возврат старой шапки проводника Windows 11. Требует готовый
+    /// FixByVlado.dll: без него запись CLSID ломает проводник, поэтому
+    /// твик громко отказывается работать на чистой системе.
+    /// </summary>
     public sealed class Win11HeaderTweak : TweakBase
     {
-        private const string DefaultDll = @"C:\Windows\System32\FixByVlado";
-        private const string OriginalDll = @"C:\Windows\System32\Windows.UI.FileExplorer.dll";
+        private static readonly string DefaultDll = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.Windows),
+            @"System32\FixByVlado.dll");
+        private static readonly string OriginalDll = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.Windows),
+            @"System32\Windows.UI.FileExplorer.dll");
 
         public override string Id { get { return "ui.win11header"; } }
         public override string Category { get { return "UI"; } }
 
         public override TweakState Detect(TweakContext context)
         {
+            if (!File.Exists(DefaultDll))
+            {
+                return TweakState.Unavailable;
+            }
+
             object current = context.Registry.GetValue(
                 RegistryHive.ClassesRoot,
                 RegistryPaths.Win11HeaderClsid + @"\InProcServer32",
@@ -28,24 +41,52 @@ namespace WOTBO.Services.Tweaks
 
         public override void Apply(TweakContext context)
         {
+            if (!File.Exists(DefaultDll))
+            {
+                throw new TweakApplyException(
+                    "Не найден " + DefaultDll + ".\n\n" +
+                    "Без этого DLL твик сломает проводник. Скопируйте FixByVlado.dll в System32 и повторите.");
+            }
+
             context.BackupRegistryKey(RegistryHive.ClassesRoot, RegistryPaths.Win11HeaderClsid);
-            context.Processes.StartCaptured("taskkill /f /im explorer.exe >nul 2>&1");
-            context.Processes.RunSuper(RegAdd(DefaultDll), context.Workspace.SuExecutable);
-            Thread.Sleep(1000);
-            context.Processes.StartCaptured("explorer.exe");
+            context.Registry.WriteValue(
+                RegistryHive.ClassesRoot,
+                RegistryPaths.Win11HeaderClsid + @"\InProcServer32",
+                string.Empty,
+                DefaultDll,
+                RegistryValueKind.String);
+            RestartExplorer(context);
         }
 
         public override void Rollback(TweakContext context)
         {
-            context.Processes.StartCaptured("taskkill /f /im explorer.exe >nul 2>&1");
-            context.Processes.RunSuper(RegAdd(OriginalDll), context.Workspace.SuExecutable);
-            context.Processes.StartCaptured("explorer.exe");
+            // Если бэкапа нет (старая версия), возвращаем системный DLL.
+            if (!context.Store.HasBackup(Id))
+            {
+                context.Registry.WriteValue(
+                    RegistryHive.ClassesRoot,
+                    RegistryPaths.Win11HeaderClsid + @"\InProcServer32",
+                    string.Empty,
+                    OriginalDll,
+                    RegistryValueKind.String);
+            }
+
+            RestartExplorer(context);
         }
 
-        private static string RegAdd(string dll)
+        private static void RestartExplorer(TweakContext context)
         {
-            return "reg add \"HKCR\\CLSID\\{6480100b-5a83-4d1e-9f69-8ae5a88e9a33}\\InProcServer32\" " +
-                   "/v \"\" /t REG_SZ /d \"" + dll + "\" /f";
+            try
+            {
+                context.Processes.RunAsync("taskkill.exe", "/f /im explorer.exe", 10000, null)
+                    .GetAwaiter()
+                    .GetResult();
+            }
+            catch
+            {
+            }
+
+            context.Processes.StartCaptured("explorer.exe");
         }
     }
 }

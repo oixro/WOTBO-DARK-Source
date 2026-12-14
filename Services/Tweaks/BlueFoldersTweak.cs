@@ -214,6 +214,7 @@ namespace WOTBO.Services.Tweaks
                 RestoreOriginal(context, DllPath);
 
                 ClearIconCaches(context);
+                ClearFolderReadOnly(context);
             }
             finally
             {
@@ -436,6 +437,40 @@ namespace WOTBO.Services.Tweaks
         {
             EnsureSu(context);
             context.Processes.RunSuper(command, context.Workspace.SuExecutable);
+        }
+
+        private static void ClearFolderReadOnly(TweakContext context)
+        {
+            string windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+            string users = Path.Combine(Path.GetPathRoot(windows) ?? @"C:\", "Users");
+            var targets = new[]
+            {
+                Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+                Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
+                users,
+                windows,
+            };
+
+            foreach (string target in targets)
+            {
+                if (string.IsNullOrEmpty(target) || !Directory.Exists(target))
+                {
+                    continue;
+                }
+
+                try
+                {
+                    var info = new DirectoryInfo(target);
+                    if ((info.Attributes & FileAttributes.ReadOnly) != 0)
+                    {
+                        info.Attributes &= ~FileAttributes.ReadOnly;
+                    }
+                }
+                catch (Exception exception)
+                {
+                    context.Log.Warn(LogName, "не удалось снять ReadOnly с " + target + ": " + exception.Message);
+                }
+            }
         }
 
         private static void StopExplorer()

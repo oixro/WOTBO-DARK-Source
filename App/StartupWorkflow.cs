@@ -36,8 +36,24 @@ namespace WOTBO.App
             }
 
             _log.Warn("App", "InstanceExists, relaunch");
-            _processes.StartCaptured($"taskkill /f /im {exename} && \"{exepath}\"");
-            _log.Info("App", "cmd на перезапуск вызван, ждём когда приебашит меня");
+            try
+            {
+                // Убиваем только процессы с тем же именем и запускаем новый
+                // экземпляр. Ошибка запуска должна быть видна в логе.
+                var result = _processes
+                    .RunAsync(
+                        "cmd.exe",
+                        "/c taskkill /f /im \"" + exename + "\" & \"" + exepath + "\"",
+                        15000,
+                        null)
+                    .GetAwaiter()
+                    .GetResult();
+                _log.Info("App", "перезапуск: код " + result.ExitCode);
+            }
+            catch (Exception exception)
+            {
+                _log.Error("App", "не удалось перезапустить экземпляр", exception);
+            }
         }
 
         public bool IsEulaAccepted()

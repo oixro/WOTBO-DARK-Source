@@ -464,10 +464,17 @@ namespace WOTBO
                 return;
             }
 
+            // Сначала снимаем все галочки, включая ранее отмеченные вручную
+            // Review-пункты: «Безопасные» должно оставлять только safe.
+            foreach (CheckBox row in cleanupContent.Controls.OfType<CheckBox>())
+            {
+                row.Checked = false;
+            }
+
             foreach (CheckBox row in cleanupContent.Controls.OfType<CheckBox>())
             {
                 var item = row.Tag as CleanupItem;
-                if (item != null && item.Safety == CleanupSafety.Review)
+                if (item == null || item.Safety != CleanupSafety.Safe)
                 {
                     continue;
                 }
@@ -789,17 +796,55 @@ namespace WOTBO
             cleanupSelectAll.Enabled = false;
             cleanupContent.Enabled = false;
             long freed = 0;
+            bool failed = false;
 
-            foreach (CleanupItem item in selected)
+            try
             {
-                cleanupStatus.Text = "Чистим: " + item.Name;
-                freed += await cleanupService.CleanAsync(item);
+                foreach (CleanupItem item in selected)
+                {
+                    if (IsDisposed || Disposing)
+                    {
+                        return;
+                    }
+
+                    cleanupStatus.Text = "Чистим: " + item.Name;
+                    try
+                    {
+                        freed += await cleanupService.CleanAsync(item);
+                    }
+                    catch (Exception exception)
+                    {
+                        failed = true;
+                        Log.Error("Cleanup", "ошибка очистки «" + item.Name + "»", exception);
+                    }
+                }
+            }
+            catch (Exception exception)
+            {
+                failed = true;
+                Log.Error("Cleanup", "очистка прервана ошибкой", exception);
+            }
+            finally
+            {
+                cleanupBusy = false;
+                if (!IsDisposed && !Disposing)
+                {
+                    cleanupContent.Enabled = true;
+                    cleanupRefresh.Enabled = true;
+                    UpdateCleanupButtons();
+                    ScanCleanupAsync();
+                }
             }
 
-            cleanupBusy = false;
-            cleanupContent.Enabled = true;
-            cleanupRefresh.Enabled = true;
-            ScanCleanupAsync();
+            if (failed)
+            {
+                MessageBox.Show(
+                    "Очистка завершилась ошибкой. Подробности — в логе.",
+                    "WOTBO",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+                return;
+            }
 
             MessageBox.Show(
                 freed > 0

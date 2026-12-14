@@ -41,8 +41,9 @@ namespace WOTBO.App.Logging
         }
 
         /// <summary>
-        /// Не даём логу расти бесконечно: старый файл уезжает в .1,
-        /// текущий начинается заново. Если файл занят (F12), пропускаем.
+        /// Не даём логу расти бесконечно, но не теряем историю: старый файл
+        /// переносится в архив с уникальным именем, а текущий начинается
+        /// заново. Если файл занят (F12), пропускаем.
         /// </summary>
         private static void RotateIfNeeded(string filePath)
         {
@@ -54,8 +55,16 @@ namespace WOTBO.App.Logging
                     return;
                 }
 
-                File.Copy(filePath, filePath + ".1", true);
-                File.WriteAllText(filePath, string.Empty, Encoding.UTF8);
+                string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
+                string archive = filePath + "." + stamp + ".old";
+                int suffix = 1;
+                while (File.Exists(archive))
+                {
+                    archive = filePath + "." + stamp + "-" + suffix + ".old";
+                    suffix++;
+                }
+
+                File.Move(filePath, archive);
             }
             catch
             {

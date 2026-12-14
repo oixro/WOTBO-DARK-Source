@@ -63,8 +63,9 @@ namespace WOTBO.Services.Apps
         {
             var result = new List<AppPackage>();
             var watch = Stopwatch.StartNew();
-            string script = Path.Combine(Path.GetTempPath(), "wotbo-apps-list.ps1");
-            string outputFile = Path.Combine(Path.GetTempPath(), "wotbo-apps-list.txt");
+            string token = Guid.NewGuid().ToString("N");
+            string script = Path.Combine(Path.GetTempPath(), "wotbo-apps-list-" + token + ".ps1");
+            string outputFile = Path.Combine(Path.GetTempPath(), "wotbo-apps-list-" + token + ".txt");
 
             // Пишем результат в файл UTF-8: консоль PowerShell на русской
             // Windows отдаёт OEM-кодировку, и кириллица превращалась в "?".

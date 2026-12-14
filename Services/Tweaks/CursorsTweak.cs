@@ -102,7 +102,8 @@ namespace WOTBO.Services.Tweaks
 
             if (!EnsureFiles(context, variant, target))
             {
-                return;
+                throw new TweakApplyException(
+                    "Не удалось подготовить файлы курсоров. Подробности — в логе.");
             }
 
             string scheme = BuildSchemeString(target);
@@ -136,31 +137,9 @@ namespace WOTBO.Services.Tweaks
             context.Registry.DeleteValue(RegistryHive.CurrentUser, CursorsKey + @"\Schemes", SchemeName);
 
             // Значения HKCU\Control Panel\Cursors вернёт штатный бэкап твика
-            // сразу после этого метода, поэтому файлы удаляем и курсоры
-            // обновляем после восстановления.
-            Task.Run(delegate
-            {
-                WaitForRestore(context);
-                DeleteDirectories();
-                RefreshCursors();
-            });
-        }
-
-        /// <summary>Дождаться, пока бэкап вернёт прежние значения курсоров.</summary>
-        private static void WaitForRestore(TweakContext context)
-        {
-            for (int i = 0; i < 30; i++)
-            {
-                object name = context.Registry.GetValue(
-                    RegistryHive.CurrentUser, CursorsKey, string.Empty);
-
-                if (!string.Equals(Convert.ToString(name), SchemeName, StringComparison.Ordinal))
-                {
-                    return;
-                }
-
-                Thread.Sleep(100);
-            }
+            // сразу после этого метода. Файлы удаляем синхронно, без гонки
+            // с фоновым Task.Run.
+            DeleteDirectories();
         }
 
         private static void DeleteDirectories()

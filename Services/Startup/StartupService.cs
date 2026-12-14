@@ -224,8 +224,9 @@ namespace WOTBO.Services.Startup
 
         private void ReadScheduledTasks(List<StartupEntry> entries)
         {
-            string script = Path.Combine(Path.GetTempPath(), "wotbo-startup-tasks.ps1");
-            string outputFile = Path.Combine(Path.GetTempPath(), "wotbo-startup-tasks.txt");
+            string token = Guid.NewGuid().ToString("N");
+            string script = Path.Combine(Path.GetTempPath(), "wotbo-startup-tasks-" + token + ".ps1");
+            string outputFile = Path.Combine(Path.GetTempPath(), "wotbo-startup-tasks-" + token + ".txt");
 
             File.WriteAllText(
                 script,

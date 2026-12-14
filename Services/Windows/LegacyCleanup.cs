@@ -112,8 +112,15 @@ namespace WOTBO.Services.Windows
             bool applied = context.Store.IsApplied(NdisId);
             if (applied)
             {
-                context.Store.Restore(NdisId);
-                context.Log.Info("Cleanup", "твик extra.ndis откачен по бэкапу");
+                if (context.Store.Restore(NdisId))
+                {
+                    context.Log.Info("Cleanup", "твик extra.ndis откачен по бэкапу");
+                }
+                else
+                {
+                    context.Log.Error("Cleanup", "не удалось откатить extra.ndis по бэкапу (бэкап сохранён)", null);
+                }
+
                 return;
             }
 

@@ -32,15 +32,15 @@ namespace WOTBO.Services.Tweaks
 
             if (win10)
             {
-                RunReg(context, Path.Combine(root, "w10", "w10_AIO.reg"), false);
+                RunReg(context, Path.Combine(root, "w10", "w10_AIO.reg"), false, true);
             }
             else
             {
-                RunReg(context, Path.Combine(root, "w11", "w11_AIO.reg"), true);
+                RunReg(context, Path.Combine(root, "w11", "w11_AIO.reg"), true, true);
             }
 
-            RunReg(context, Path.Combine(root, "foldernetworkX.reg"), true);
-            RunReg(context, Path.Combine(root, "REG_AIO.reg"), false);
+            RunReg(context, Path.Combine(root, "foldernetworkX.reg"), true, true);
+            RunReg(context, Path.Combine(root, "REG_AIO.reg"), false, true);
 
             context.Registry.WriteValue(
                 RegistryHive.CurrentUser,
@@ -57,16 +57,27 @@ namespace WOTBO.Services.Tweaks
 
             if (win10)
             {
-                RunReg(context, Path.Combine(root, "w10", "w10_AIO_RESTORE.reg"), false);
+                RunReg(context, Path.Combine(root, "w10", "w10_AIO_RESTORE.reg"), false, false);
             }
             else
             {
-                RunReg(context, Path.Combine(root, "restore", "win11widgets_restore.bat"), true);
-                RunReg(context, Path.Combine(root, "w11", "w11_AIO_RESTORE.reg"), true);
+                // В regpack.zip нет restore\win11widgets_restore.bat — если
+                // файла нет, это не ошибка, остальное откатывается бэкапом.
+                string widgets = Path.Combine(root, "restore", "win11widgets_restore.bat");
+                if (File.Exists(widgets))
+                {
+                    RunBatch(context, widgets);
+                }
+                else
+                {
+                    context.Log.Info("Tweak:main.regpack", "win11widgets_restore.bat отсутствует в архиве — пропуск");
+                }
+
+                RunReg(context, Path.Combine(root, "w11", "w11_AIO_RESTORE.reg"), true, false);
             }
 
-            RunReg(context, Path.Combine(root, "foldernetworkX_restore.reg"), true);
-            RunReg(context, Path.Combine(root, "REG_AIO_RESTORE.reg"), false);
+            RunReg(context, Path.Combine(root, "foldernetworkX_restore.reg"), true, false);
+            RunReg(context, Path.Combine(root, "REG_AIO_RESTORE.reg"), false, false);
 
             context.Registry.WriteValue(
                 RegistryHive.CurrentUser,
@@ -76,10 +87,15 @@ namespace WOTBO.Services.Tweaks
                 RegistryValueKind.DWord);
         }
 
-        private static void RunReg(TweakContext context, string path, bool elevated)
+        private static void RunReg(TweakContext context, string path, bool elevated, bool required)
         {
             if (!File.Exists(path))
             {
+                if (required)
+                {
+                    throw new TweakApplyException("Не найден файл regpack: " + path);
+                }
+
                 context.Log.Warn("Tweak:main.regpack", "файл не найден: " + path);
                 return;
             }
@@ -89,10 +105,29 @@ namespace WOTBO.Services.Tweaks
             if (elevated)
             {
                 context.Processes.RunSuper(command, context.Workspace.SuExecutable);
+                return;
             }
-            else
+
+            var result = context.Processes
+                .RunAsync("cmd.exe", "/c " + command, 120000, null)
+                .GetAwaiter()
+                .GetResult();
+            if (result.ExitCode != 0)
             {
-                context.Processes.StartCaptured(command);
+                throw new TweakApplyException(
+                    "regedit завершился с кодом " + result.ExitCode + " для " + path + ": " + result.Text);
+            }
+        }
+
+        private static void RunBatch(TweakContext context, string path)
+        {
+            var result = context.Processes
+                .RunAsync("cmd.exe", "/c \"" + path + "\"", 120000, null)
+                .GetAwaiter()
+                .GetResult();
+            if (result.ExitCode != 0)
+            {
+                context.Log.Warn("Tweak:main.regpack", "батник завершился с кодом " + result.ExitCode + ": " + path);
             }
         }
     }

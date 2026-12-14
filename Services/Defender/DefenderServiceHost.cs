@@ -113,7 +113,7 @@ namespace WOTBO.Services.Defender
         private const string LogCategory = "DefenderService";
         private const string SafeBootRoot = @"SYSTEM\CurrentControlSet\Control\SafeBoot";
 
-        public static void Install(IAppLogger log, string phase)
+        public static bool Install(IAppLogger log, string phase)
         {
             try
             {
@@ -140,23 +140,29 @@ namespace WOTBO.Services.Defender
                     log,
                     "sc.exe",
                     "delete " + DefenderServiceHost.ServiceId);
-                Run(
+                if (!Run(
                     log,
                     "sc.exe",
                     "create " + DefenderServiceHost.ServiceId
                     + " binPath= \"\\\"" + DefenderPaths.ServiceExe + "\\\" "
                     + DefenderServiceHost.ServiceArgument + "\""
                     + " type= own start= auto obj= LocalSystem"
-                    + " DisplayName= \"WOTBO Defender helper\"");
+                    + " DisplayName= \"WOTBO Defender helper\""))
+                {
+                    log.Error(LogCategory, "sc create службы безопасного режима завершился ошибкой", null);
+                    return false;
+                }
 
                 AddSafeBootEntry("Minimal");
                 AddSafeBootEntry("Network");
 
                 log.Info(LogCategory, "служба безопасного режима установлена, фаза " + phase);
+                return true;
             }
             catch (Exception exception)
             {
                 log.Error(LogCategory, "не удалось установить службу", exception);
+                return false;
             }
         }
 
@@ -229,7 +235,7 @@ namespace WOTBO.Services.Defender
             return Process.GetCurrentProcess().MainModule.FileName;
         }
 
-        private static void Run(IAppLogger log, string fileName, string arguments)
+        private static bool Run(IAppLogger log, string fileName, string arguments)
         {
             try
             {
@@ -246,9 +252,16 @@ namespace WOTBO.Services.Defender
                 using (var process = new Process { StartInfo = startInfo })
                 {
                     process.Start();
-                    string output = process.StandardOutput.ReadToEnd();
-                    string error = process.StandardError.ReadToEnd();
-                    process.WaitForExit(30000);
+                    Task<string> outputTask = process.StandardOutput.ReadToEndAsync();
+                    Task<string> errorTask = process.StandardError.ReadToEndAsync();
+                    bool exited = process.WaitForExit(30000);
+                    if (!exited)
+                    {
+                        try { process.Kill(); } catch { }
+                    }
+
+                    string output = outputTask.IsCompleted ? outputTask.Result : string.Empty;
+                    string error = errorTask.IsCompleted ? errorTask.Result : string.Empty;
 
                     if (log != null)
                     {
@@ -262,6 +275,19 @@ namespace WOTBO.Services.Defender
                             log.Warn(LogCategory, "[err] " + error.Trim());
                         }
                     }
+
+                    if (!exited)
+                    {
+                        return false;
+                    }
+
+                    int code = process.ExitCode;
+                    if (code != 0 && log != null)
+                    {
+                        log.Warn(LogCategory, "команда завершилась с кодом " + code + ": " + fileName + " " + arguments);
+                    }
+
+                    return code == 0;
                 }
             }
             catch (Exception exception)
@@ -270,6 +296,8 @@ namespace WOTBO.Services.Defender
                 {
                     log.Warn(LogCategory, "команда не выполнена: " + fileName + " :: " + exception.Message);
                 }
+
+                return false;
             }
         }
     }

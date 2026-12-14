@@ -72,15 +72,35 @@ namespace WOTBO.Services.Tweaks
             catch (Exception exception)
             {
                 context.Log.Error(LogName, "не удалось записать скрипт удаления", exception);
-                return;
+                throw new TweakApplyException("Не удалось записать скрипт удаления OneDrive.", exception);
             }
 
-            // Отдельный скрытый процесс: окно WOTBO не ждёт установщик.
-            context.Processes.StartDetached(
-                "powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"" + path + "\"",
-                true);
+            // Ждём завершения (в фоновом окне прогресса), чтобы ошибка была
+            // видна и Detect после применения не врал.
+            var result = context.Processes
+                .RunAsync(
+                    "powershell.exe",
+                    "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"" + path + "\"",
+                    5 * 60 * 1000,
+                    null)
+                .GetAwaiter()
+                .GetResult();
 
-            context.Log.Info(LogName, "удаление OneDrive запущено в фоне");
+            if (result.ExitCode != 0)
+            {
+                throw new TweakApplyException(
+                    "Скрипт удаления OneDrive завершился с кодом " + result.ExitCode + ". " +
+                    "Лог: %TEMP%\\wotbo-onedrive.log");
+            }
+
+            if (Detect(context) != TweakState.Applied)
+            {
+                throw new TweakApplyException(
+                    "OneDrive не удалён полностью: файлы или автозапуск остались. " +
+                    "Лог: %TEMP%\\wotbo-onedrive.log");
+            }
+
+            context.Log.Info(LogName, "OneDrive удалён");
         }
 
         public override void Rollback(TweakContext context)

@@ -143,7 +143,55 @@ namespace WOTBO.Services.Hardware
 
         public bool IsHdcpDisabled()
         {
-            return _registry.ValueExists(RegistryHive.LocalMachine, HdcpPath, "RMHdcpKeyglobZero");
+            string[] adapters = NvidiaAdapterPaths();
+            if (adapters.Length == 0)
+            {
+                return false;
+            }
+
+            foreach (string path in adapters)
+            {
+                if (!_registry.ValueExists(RegistryHive.LocalMachine, path, "RMHdcpKeyglobZero"))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        private string[] NvidiaAdapterPaths()
+        {
+            var result = new System.Collections.Generic.List<string>();
+            try
+            {
+                const string displayClass =
+                    @"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}";
+                foreach (string subName in _registry.GetSubKeyNames(RegistryHive.LocalMachine, displayClass))
+                {
+                    if (subName.Length != 4)
+                    {
+                        continue;
+                    }
+
+                    string path = displayClass + "\\" + subName;
+                    foreach (string valueName in new[] { "DriverDesc", "ProviderName", "MatchingDeviceId" })
+                    {
+                        object value = _registry.GetValue(RegistryHive.LocalMachine, path, valueName);
+                        if (IsNvidia(Convert.ToString(value)))
+                        {
+                            result.Add(path);
+                            break;
+                        }
+                    }
+                }
+            }
+            catch (Exception exception)
+            {
+                _log.Debug(Category, "NVIDIA adapter paths: " + exception.Message);
+            }
+
+            return result.ToArray();
         }
 
         public bool IsNvidiaTweaksApplied()

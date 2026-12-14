@@ -118,6 +118,11 @@ namespace WOTBO.Services.Defender
                 return null;
             }
 
+            if (string.Equals(phase, PhaseRestore, StringComparison.OrdinalIgnoreCase))
+            {
+                RestoreMirrorIfNeeded(log);
+            }
+
             string powershell = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.Windows),
                 @"System32\WindowsPowerShell\v1.0\powershell.exe");
@@ -165,11 +170,27 @@ namespace WOTBO.Services.Defender
 
                     if (!process.WaitForExit(timeoutMs))
                     {
-                        log.Warn(LogCategory, "движок не завершился за отведённое время: " + phase);
+                        log.Error(
+                            LogCategory,
+                            "движок не завершился за отведённое время, принудительно завершаем: " + phase,
+                            null);
+                        try
+                        {
+                            process.Kill();
+                            process.WaitForExit(5000);
+                        }
+                        catch (Exception killError)
+                        {
+                            log.Warn(LogCategory, "не удалось завершить движок: " + killError.Message);
+                        }
+
+                        return null;
                     }
-                    else
+
+                    process.WaitForExit();
+                    if (process.ExitCode != 0)
                     {
-                        process.WaitForExit();
+                        log.Warn(LogCategory, "движок завершился с кодом " + process.ExitCode + ": " + phase);
                     }
                 }
             }
@@ -180,6 +201,45 @@ namespace WOTBO.Services.Defender
             }
 
             return ReadState();
+        }
+
+        /// <summary>
+        /// Если основной журнал в ProgramData потерян, восстановить его из
+        /// зеркала в профиле пользователя — иначе откат невозможен.
+        /// </summary>
+        private static void RestoreMirrorIfNeeded(IAppLogger log)
+        {
+            try
+            {
+                if (File.Exists(DefenderPaths.JournalFile))
+                {
+                    return;
+                }
+
+                string mirrorJournal = Path.Combine(DefenderPaths.BackupMirror, "journal.json");
+                if (!File.Exists(mirrorJournal))
+                {
+                    return;
+                }
+
+                Directory.CreateDirectory(DefenderPaths.Root);
+                Directory.CreateDirectory(Path.Combine(DefenderPaths.Root, "reg"));
+                File.Copy(mirrorJournal, DefenderPaths.JournalFile, true);
+
+                foreach (string file in Directory.GetFiles(DefenderPaths.BackupMirror, "*.reg"))
+                {
+                    File.Copy(
+                        file,
+                        Path.Combine(Path.GetDirectoryName(DefenderPaths.JournalFile), "reg", Path.GetFileName(file)),
+                        true);
+                }
+
+                log.Info(LogCategory, "журнал Defender восстановлен из зеркала бэкапа");
+            }
+            catch (Exception exception)
+            {
+                log.Warn(LogCategory, "не удалось восстановить журнал Defender из зеркала: " + exception.Message);
+            }
         }
 
         /// <summary>Прочитать последнее состояние без запуска движка.</summary>

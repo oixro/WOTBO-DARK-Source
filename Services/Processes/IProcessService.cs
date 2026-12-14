@@ -36,6 +36,12 @@ namespace WOTBO.Services.Processes
         /// </summary>
         void RunSuper(string command, string suPath);
 
+        /// <summary>
+        /// То же, что <see cref="RunSuper"/>, но возвращает код возврата и
+        /// вывод, не бросая исключение. Нужно для точной проверки результата.
+        /// </summary>
+        ProcessOutput RunSuperResult(string command, string suPath);
+
         /// <summary>Открыть URL. Возвращает <c>false</c>, если браузер не открылся.</summary>
         bool OpenUrl(string url);
 

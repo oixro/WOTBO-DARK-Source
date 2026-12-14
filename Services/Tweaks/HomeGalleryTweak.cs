@@ -46,9 +46,14 @@ namespace WOTBO.Services.Tweaks
                 "HubMode",
                 0x00000001,
                 RegistryValueKind.DWord);
-            context.Processes.RunSuper(
-                @"cmd.exe /c reg add ""HKCR\CLSID\{f874310e-b6b7-47dc-bc84-b9e6b38f5903}"" /v ""System.IsPinnedToNameSpaceTree"" /t REG_DWORD /d ""00000000"" /f",
-                context.Workspace.SuExecutable);
+            // Пишем через RegistryService: точное прежнее значение попадёт
+            // в бэкап и восстановится при откате.
+            context.Registry.WriteValue(
+                RegistryHive.ClassesRoot,
+                RegistryPaths.HomeGalleryClsid,
+                "System.IsPinnedToNameSpaceTree",
+                0x00000000,
+                RegistryValueKind.DWord);
             context.Registry.WriteValue(
                 RegistryHive.CurrentUser,
                 RegistryPaths.GalleryClsid,
@@ -68,9 +73,12 @@ namespace WOTBO.Services.Tweaks
                 context.Registry.DeleteValue(
                     RegistryHive.LocalMachine, RegistryPaths.Explorer, "HubMode");
 
-                context.Processes.RunSuper(
-                    @"cmd.exe /c reg add ""HKCR\CLSID\{f874310e-b6b7-47dc-bc84-b9e6b38f5903}"" /v ""System.IsPinnedToNameSpaceTree"" /t REG_DWORD /d ""00000001"" /f",
-                    context.Workspace.SuExecutable);
+                context.Registry.WriteValue(
+                    RegistryHive.ClassesRoot,
+                    RegistryPaths.HomeGalleryClsid,
+                    "System.IsPinnedToNameSpaceTree",
+                    0x00000001,
+                    RegistryValueKind.DWord);
 
                 context.Registry.WriteValue(
                     RegistryHive.CurrentUser,

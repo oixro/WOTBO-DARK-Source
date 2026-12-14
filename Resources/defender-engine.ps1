@@ -200,17 +200,22 @@ function Backup-Registry($Journal) {
     foreach ($key in $targets) {
         $index++
         $exists = Test-RegKey $key
+        $exportOk = $false
         $file = Join-Path $script:RegDir ('{0:D3}.reg' -f $index)
         if ($exists) {
-            Exec 'reg.exe' @('export', $key, $file, '/y') | Out-Null
-            if (-not (Test-Path -LiteralPath $file)) { $exists = $false }
+            $code = Exec 'reg.exe' @('export', $key, $file, '/y')
+            $exportOk = ($code -eq 0) -and (Test-Path -LiteralPath $file) -and ((Get-Item -LiteralPath $file).Length -gt 0)
+            if (-not $exportOk) {
+                Write-Log ('registry export FAILED: ' + $key + ' code=' + [string]$code)
+            }
         }
         $Journal.exports += [pscustomobject]@{
-            key     = $key
-            file    = $file
-            existed = $exists
+            key      = $key
+            file     = $file
+            existed  = $exists
+            exportOk = $exportOk
         }
-        Write-Log ('registry backup: ' + $key + ' exists=' + $exists)
+        Write-Log ('registry backup: ' + $key + ' exists=' + [string]$exists + ' exportOk=' + [string]$exportOk)
     }
 }
 
@@ -218,9 +223,11 @@ function Backup-Files($Journal) {
     foreach ($path in Get-DefenderDirectories) {
         $owner = ''
         $ownerSid = ''
+        $sddl = ''
         try {
             $acl = Get-Acl -LiteralPath $path
             $owner = $acl.Owner
+            $sddl = $acl.Sddl
             $ownerSid = (New-Object System.Security.Principal.NTAccount($owner)).Translate([System.Security.Principal.SecurityIdentifier]).Value
         } catch { }
 
@@ -229,6 +236,7 @@ function Backup-Files($Journal) {
             bak      = ($path + '.wotbo_bak')
             owner    = $owner
             ownerSid = $ownerSid
+            sddl     = $sddl
             renamed  = $false
         }
         Write-Log ('file backup: ' + $path + ' owner=' + $owner)
@@ -312,7 +320,10 @@ function Rename-DefenderDirectories($Journal) {
         if (-not (Test-Path -LiteralPath $entry.path)) { continue }
 
         if (Test-Path -LiteralPath $entry.bak) {
-            Remove-Item -LiteralPath $entry.bak -Recurse -Force -ErrorAction SilentlyContinue
+            # Never delete an existing backup: it may be the only original copy.
+            $ok = $false
+            Write-Log ('rename refused, backup already exists: ' + $entry.bak)
+            continue
         }
 
         try {
@@ -508,7 +519,13 @@ function Register-ResultLauncher([string]$Mode) {
 
 function Remove-SafeBoot {
     Exec 'bcdedit.exe' @('/deletevalue', '{current}', 'safeboot') | Out-Null
+    $enum = (& bcdedit.exe /enum '{current}' 2>&1 | Out-String)
+    if ($enum -match '(?im)^\s*safeboot\s') {
+        Write-Log 'safeboot flag is STILL PRESENT'
+        return $false
+    }
     Write-Log 'safeboot flag removed'
+    return $true
 }
 
 function Remove-StageTasks {
@@ -663,43 +680,78 @@ function Invoke-Apply {
     Save-Journal $journal
 
     if (-not $renamed -or -not $services) {
+        Save-Journal $journal
         if (-not $SafeMode) {
             Write-State 'blocked' 'blocked' 'files or services are locked'
             return
         }
+
+        # Safe mode stage failed: do not claim success.
+        Write-State 'failed' 'error' 'files or services are locked in safe mode'
+        if (Remove-SafeBoot) {
+            Remove-StageTasks
+            Remove-ArmedHelpers
+        }
+        Exec 'shutdown.exe' @('/r', '/t', '0', '/f', '/c', 'WOTBO: Defender changes failed, rebooting') | Out-Null
+        return
     }
 
     $journal.stage = 'applied'
     Save-Journal $journal
     Write-State 'applied' 'ok' 'defender disabled'
-    Remove-ArmedHelpers
 
     if ($SafeMode) {
-        Remove-SafeBoot
+        if (-not (Remove-SafeBoot)) {
+            Write-State 'failed' 'error' 'could not clear safeboot flag'
+            return
+        }
+        Remove-ArmedHelpers
         Remove-StageTasks
         Register-ResultLauncher 'apply'
         Write-Log 'rebooting to normal mode'
         Start-Sleep -Seconds 2
         Exec 'shutdown.exe' @('/r', '/t', '0', '/f', '/c', 'WOTBO: Defender disabled, rebooting') | Out-Null
+    } else {
+        Remove-ArmedHelpers
+    }
+}
+
+function Restore-DefenderAcl($Entry) {
+    if (-not (Test-Path -LiteralPath $Entry.path)) { return }
+    if ($Entry.ownerSid) {
+        & icacls.exe $Entry.path /setowner ('*' + $Entry.ownerSid) /t /c /q 2>&1 | Out-Null
+    }
+    if ($Entry.sddl) {
+        try {
+            $sd = New-Object System.Security.AccessControl.DirectorySecurity
+            $sd.SetSecurityDescriptorSddlForm([string]$Entry.sddl)
+            Set-Acl -LiteralPath $Entry.path -AclObject $sd -ErrorAction Stop
+            Write-Log ('acl restored: ' + $Entry.path)
+        } catch {
+            Write-Log ('acl restore failed: ' + $Entry.path + ' :: ' + $_.Exception.Message)
+        }
     }
 }
 
 function Restore-DefenderDirectories($Journal) {
+    $ok = $true
     foreach ($entry in @($Journal.files)) {
-        # владельца возвращаем даже если папку переименовать не удалось
+        # Restore owner/ACL even if the directory was not renamed.
         if (-not $entry.renamed) {
-            if ($entry.ownerSid -and (Test-Path -LiteralPath $entry.path)) {
-                & icacls.exe $entry.path /setowner ('*' + $entry.ownerSid) /t /c /q 2>&1 | Out-Null
-            }
+            Restore-DefenderAcl $entry
             continue
         }
-        if (-not (Test-Path -LiteralPath $entry.bak)) { continue }
+        if (-not (Test-Path -LiteralPath $entry.bak)) {
+            Write-Log ('restore failed, backup missing: ' + $entry.bak)
+            $ok = $false
+            continue
+        }
 
         try {
             if (Test-Path -LiteralPath $entry.path) {
                 $items = @(Get-ChildItem -LiteralPath $entry.path -Force -ErrorAction SilentlyContinue)
                 if ($items.Count -gt 0) {
-                    # Не удаляем непустую папку: откладываем её рядом.
+                    # Do not delete a non-empty folder: move it aside.
                     $conflict = (Split-Path -Leaf $entry.path) + '.conflict-' + (Get-Date -Format 'yyyyMMddHHmmss')
                     Rename-Item -LiteralPath $entry.path -NewName $conflict -ErrorAction SilentlyContinue
                     Write-Log ('conflict dir kept: ' + $conflict)
@@ -710,14 +762,13 @@ function Restore-DefenderDirectories($Journal) {
 
             Rename-Item -LiteralPath $entry.bak -NewName (Split-Path -Leaf $entry.path) -ErrorAction Stop
             Write-Log ('restored path: ' + $entry.path)
-
-            if ($entry.ownerSid) {
-                & icacls.exe $entry.path /setowner ('*' + $entry.ownerSid) /t /c /q 2>&1 | ForEach-Object { Write-Log ('  ' + [string]$_) } | Out-Null
-            }
+            Restore-DefenderAcl $entry
         } catch {
+            $ok = $false
             Write-Log ('restore path failed: ' + $entry.path + ' :: ' + $_.Exception.Message)
         }
     }
+    return $ok
 }
 
 function Get-RegExportShape([string]$File) {
@@ -764,43 +815,68 @@ function Remove-ExtraRegistryData($Shape) {
 }
 
 function Import-Registry($Journal) {
+    $ok = $true
     $exports = @($Journal.exports)
     for ($i = $exports.Count - 1; $i -ge 0; $i--) {
         $entry = $exports[$i]
         if (-not $entry.existed) {
-            Exec 'reg.exe' @('delete', $entry.key, '/f') | Out-Null
+            if (Test-RegKey $entry.key) {
+                $code = Exec 'reg.exe' @('delete', $entry.key, '/f')
+                if ($code -ne 0) {
+                    $ok = $false
+                    Write-Log ('delete created key failed: ' + $entry.key)
+                }
+            }
+            continue
+        }
+
+        $hasExportFlag = $entry.PSObject.Properties.Name -contains 'exportOk'
+        if ($hasExportFlag -and -not $entry.exportOk) {
+            $ok = $false
+            Write-Log ('registry restore failed, export was not created: ' + $entry.key)
             continue
         }
 
         if (-not (Test-Path -LiteralPath $entry.file)) {
+            $ok = $false
             Write-Log ('export missing: ' + $entry.file)
             continue
         }
 
-        # Сначала импорт (он только добавляет и перезаписывает), потом удаление
-        # лишнего. Удалять защищённую ветку целиком нельзя: если импорт не
-        # пройдёт (ключи служб), останется пустой ключ без ServiceDll.
-        Exec 'reg.exe' @('import', $entry.file) | Out-Null
-        try {
-            $shape = Get-RegExportShape $entry.file
-            Remove-ExtraRegistryData $shape
-        } catch {
-            Write-Log ('prune failed: ' + $entry.key + ' :: ' + $_.Exception.Message)
+        # Import only adds/overwrites values. Never prune the whole exported
+        # branch here: shared branches contain unrelated values created after
+        # prepare (Run, Explorer, firewall policies).
+        $code = Exec 'reg.exe' @('import', $entry.file)
+        if ($code -ne 0) {
+            $ok = $false
+            Write-Log ('registry import failed: ' + $entry.key + ' code=' + [string]$code)
         }
     }
+    return $ok
 }
 
 function Enable-DefenderTasks($Journal) {
+    $ok = $true
     foreach ($entry in @($Journal.tasks)) {
         if (-not $entry.existed) { continue }
-        Exec 'schtasks.exe' @('/change', '/tn', $entry.name, '/enable') | Out-Null
+        $code = Exec 'schtasks.exe' @('/change', '/tn', $entry.name, '/enable')
+        if ($code -ne 0) {
+            $ok = $false
+            Write-Log ('task enable failed: ' + $entry.name)
+        }
     }
+    return $ok
 }
 
 function Enable-Firewall($Journal) {
-    if (-not $Journal.firewall) { return }
-    Exec 'netsh.exe' @('advfirewall', 'set', 'allprofiles', 'state', 'on') | Out-Null
+    if (-not $Journal.firewall) { return $true }
+    $code = Exec 'netsh.exe' @('advfirewall', 'set', 'allprofiles', 'state', 'on')
+    if ($code -ne 0) {
+        Write-Log ('firewall enable failed: code=' + [string]$code)
+        return $false
+    }
     Write-Log 'firewall profiles enabled'
+    return $true
 }
 
 function Remove-DefenderExclusions($Journal) {
@@ -851,12 +927,36 @@ function Invoke-Restore {
     }
 
     Write-State 'restoring' 'ok' 'started'
-    Restore-DefenderDirectories $journal
-    Import-Registry $journal
-    Enable-DefenderTasks $journal
-    Enable-Firewall $journal
+    $errors = 0
+    if (-not (Restore-DefenderDirectories $journal)) {
+        $errors++
+        Write-Log 'restore errors: defender directories'
+    }
+    if (-not (Import-Registry $journal)) {
+        $errors++
+        Write-Log 'restore errors: registry'
+    }
+    if (-not (Enable-DefenderTasks $journal)) {
+        $errors++
+        Write-Log 'restore errors: tasks'
+    }
+    if (-not (Enable-Firewall $journal)) {
+        $errors++
+        Write-Log 'restore errors: firewall'
+    }
     Remove-DefenderExclusions $journal
     Start-DefenderServices
+
+    if ($errors -gt 0) {
+        Write-State 'failed' 'error' ('restore incomplete, errors=' + [string]$errors)
+        if ($SafeMode) {
+            if (Remove-SafeBoot) {
+                Remove-StageTasks
+            }
+            Exec 'shutdown.exe' @('/r', '/t', '0', '/f', '/c', 'WOTBO: Defender restore incomplete, rebooting') | Out-Null
+        }
+        return
+    }
 
     $enginePath = Join-Path $env:ProgramFiles 'Windows Defender\MsMpEng.exe'
     if (-not (Test-Path -LiteralPath $enginePath)) {
@@ -877,10 +977,13 @@ function Invoke-Restore {
     $journal.stage = 'restored'
     Save-Journal $journal
     Write-State 'restored' 'ok' 'defender restored'
-    Remove-ArmedHelpers
 
     if ($SafeMode) {
-        Remove-SafeBoot
+        if (-not (Remove-SafeBoot)) {
+            Write-State 'failed' 'error' 'could not clear safeboot flag after restore'
+            return
+        }
+        Remove-ArmedHelpers
         Remove-StageTasks
         $finalize = Join-Path $script:Root 'wotbo-finalize.cmd'
         if (Test-Path -LiteralPath $finalize) {
@@ -890,6 +993,8 @@ function Invoke-Restore {
         Register-ResultLauncher 'restore'
         Start-Sleep -Seconds 2
         Exec 'shutdown.exe' @('/r', '/t', '0', '/f', '/c', 'WOTBO: Defender restored, rebooting') | Out-Null
+    } else {
+        Remove-ArmedHelpers
     }
 }
 

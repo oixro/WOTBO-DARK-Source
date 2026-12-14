@@ -24,6 +24,9 @@ namespace WOTBO.UI
         private static readonly Dictionary<string, string> ControlToTweak =
             new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
+        private static readonly object MapSync = new object();
+        private static readonly object CacheSync = new object();
+
         /// <summary>Регистрация контрола из TweakUiBinder.</summary>
         public static void Register(string controlName, string tweakId)
         {
@@ -32,7 +35,10 @@ namespace WOTBO.UI
                 return;
             }
 
-            ControlToTweak[controlName] = tweakId;
+            lock (MapSync)
+            {
+                ControlToTweak[controlName] = tweakId;
+            }
         }
 
         private const int MaxRegistryValues = 5;
@@ -94,7 +100,41 @@ namespace WOTBO.UI
 
         private static void OnStateChanged(string tweakId)
         {
-            Cache.Remove(tweakId);
+            lock (CacheSync)
+            {
+                Cache.Remove(tweakId);
+            }
+
+            Form form = _form;
+            if (form == null || form.IsDisposed)
+            {
+                return;
+            }
+
+            if (form.InvokeRequired)
+            {
+                try
+                {
+                    form.BeginInvoke(new Action<string>(OnStateChangedOnUi), tweakId);
+                }
+                catch
+                {
+                }
+
+                return;
+            }
+
+            OnStateChangedOnUi(tweakId);
+        }
+
+        private static void OnStateChangedOnUi(string tweakId)
+        {
+            Form form = _form;
+            if (form == null || form.IsDisposed)
+            {
+                return;
+            }
+
             if (string.Equals(_currentTweakId, tweakId, StringComparison.OrdinalIgnoreCase))
             {
                 ClearHover();
@@ -151,18 +191,24 @@ namespace WOTBO.UI
             _currentTweakId = tweakId;
 
             CachedTooltip cached;
-            if (Cache.TryGetValue(tweakId, out cached) && cached.ExpiresUtc > DateTime.UtcNow)
+            lock (CacheSync)
             {
-                ShowTooltip(cached.Text, clientPoint);
-                return;
+                if (Cache.TryGetValue(tweakId, out cached) && cached.ExpiresUtc > DateTime.UtcNow)
+                {
+                    ShowTooltip(cached.Text, clientPoint);
+                    return;
+                }
             }
 
             string text = BuildTooltip(mapped, tweakId);
-            Cache[tweakId] = new CachedTooltip
+            lock (CacheSync)
             {
-                Text = text,
-                ExpiresUtc = DateTime.UtcNow.AddSeconds(CacheSeconds),
-            };
+                Cache[tweakId] = new CachedTooltip
+                {
+                    Text = text,
+                    ExpiresUtc = DateTime.UtcNow.AddSeconds(CacheSeconds),
+                };
+            }
 
             ShowTooltip(text, clientPoint);
         }
@@ -216,9 +262,12 @@ namespace WOTBO.UI
             Control mapped = target;
             while (mapped != null)
             {
-                if (ControlToTweak.TryGetValue(mapped.Name, out tweakId))
+                lock (MapSync)
                 {
-                    return mapped;
+                    if (ControlToTweak.TryGetValue(mapped.Name, out tweakId))
+                    {
+                        return mapped;
+                    }
                 }
 
                 mapped = mapped.Parent;

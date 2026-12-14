@@ -27,7 +27,6 @@ namespace WOTBO.App
 
         private static void OnThreadException(object sender, System.Threading.ThreadExceptionEventArgs e)
         {
-            Clipboard.Clear();
             Log.Error("App", "Необработанное исключение UI-потока", e.Exception);
 
             if (e.Exception is WebException webException &&
@@ -42,9 +41,15 @@ namespace WOTBO.App
                 return;
             }
 
-            StringCollection files = new StringCollection();
-            files.Add(Log.Instance.FilePath);
-            Clipboard.SetFileDropList(files);
+            try
+            {
+                StringCollection files = new StringCollection();
+                files.Add(Log.Instance.FilePath);
+                Clipboard.SetFileDropList(files);
+            }
+            catch
+            {
+            }
             MessageBox.Show(
                 "Произошла непредвиденная ошибка в работе программы.\n" +
                 "Файл с подробностями ошибки был скопирован в буфер обмена.\n" +

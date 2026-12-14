@@ -91,6 +91,26 @@ namespace WOTBO
             {
                 form.Run(action);
                 form.ShowDialog();
+                if (form.Error != null)
+                {
+                    Log.Error("Defender", "операция Defender завершилась ошибкой", form.Error);
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        private static bool BusyWrap(string caption, string message, Action action)
+        {
+            using (var form = new BusyForm(caption, message))
+            {
+                form.Run(action);
+                if (form.Error != null)
+                {
+                    Log.Error("UI", "операция «" + caption + "» завершилась ошибкой", form.Error);
+                    System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(form.Error).Throw();
+                }
             }
 
             return true;
@@ -311,11 +331,6 @@ namespace WOTBO
                 details = "(подробностей нет)";
             }
 
-            if (details.Length > 1200)
-            {
-                details = details.Substring(details.Length - 1200);
-            }
-
             MessageBox.Show(
                 headline + "\n\n" +
                 details.Trim() + "\n\n" +
@@ -493,9 +508,11 @@ namespace WOTBO
 
             Bind("main.regpack", checkBox_reg, back_main_1, "regpack был применён",
                 afterApply: () => ShowNotification("Настройки Реестра", "Рекомендуется перезагрузить ПК после применения данного твика!", ToolTipIcon.Warning));
-            Bind("main.reservedstorage", checkBox_dism, back_main_2);
+            Bind("main.reservedstorage", checkBox_dism, back_main_2,
+                wrap: action => BusyWrap("Зарезервированное хранилище", "Выполняется DISM…", action));
             Bind("main.hibernate", checkBox_gibernate, back_main_3, "hiberfil'a нету");
-            Bind("main.powerscheme", checkBox_scheme, back_main_4, "imported_powerscheme был применён");
+            Bind("main.powerscheme", checkBox_scheme, back_main_4, "imported_powerscheme был применён",
+                wrap: action => BusyWrap("Схема питания", "Применяется схема питания…", action));
             Bind("main.mpo", checkBox_mpo, back_main_6, "MPO был применён");
             Bind("main.usb", checkBox_usb, back_main_7, "usbpowersaving был применён");
             Bind("main.mitigations", checkBox_mtiititit, back_main_9, "spectre and meltdown был применён");
@@ -566,7 +583,7 @@ namespace WOTBO
                 afterRollback: () => animation = true);
 
             Bind("extra.onedrive", checkBox_onedrive, null, "OneDrive был удалён",
-                beforeApply: () => ShowNotification("OneDrive", "Удаляем OneDrive. Это займёт до минуты — окно может не отвечать.", ToolTipIcon.Info),
+                wrap: action => BusyWrap("OneDrive", "Удаляем OneDrive…", action),
                 showRollbackOnApply: false, showRollbackOnDetect: false);
             Bind("extra.compactos", checkBox_compactos, null,
                 disableOnApply: false, showRollbackOnApply: false);

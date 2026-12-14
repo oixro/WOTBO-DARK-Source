@@ -75,6 +75,8 @@ namespace WOTBO.Services.State
                 "pro.bufferbloat",
                 "ui.tweakTooltips",
                 "ui.tooltips",
+                "extra.onedrive",
+                "extra.compactos",
             };
 
         /// <summary>Может ли твик иметь бэкап значений/файлов.</summary>
@@ -142,11 +144,24 @@ namespace WOTBO.Services.State
         {
             if (applied && !IsApplied(tweakId))
             {
+                // Сохраняем существующий бэкап: MarkApplied(null) его не затирает.
                 MarkApplied(tweakId, null);
             }
             else if (!applied && IsApplied(tweakId))
             {
-                Remove(tweakId);
+                // Не удаляем бэкап: твик мог быть сброшен вручную или неверно
+                // определён. Снимаем только флаг applied, данные остаются.
+                try
+                {
+                    _registry.WriteValue(RegistryHive.CurrentUser, BackupKeyPath(tweakId), "applied", 0);
+                    DeleteLegacyFlag(tweakId);
+                    NotifyChanged(tweakId);
+                    _log.Warn(LogCategory, $"состояние {tweakId} снято: Detect = NotApplied, бэкап сохранён");
+                }
+                catch (Exception ex)
+                {
+                    _log.Error(LogCategory, $"не удалось снять состояние {tweakId}", ex);
+                }
             }
         }
 
@@ -271,6 +286,12 @@ namespace WOTBO.Services.State
                     _log.Info(LogCategory, $"сохранён бэкап {tweakId}: значений {backup.RegistryValues.Count}, файлов {backup.Files.Count}, каталогов {backup.Directories.Count}");
                 }
             }
+            else if (backup == null && HasStoredBackup(tweakId))
+            {
+                // Состояние только что восстановлено из Detect: существующий
+                // бэкап не трогаем, иначе откат станет фиктивным.
+                _log.Info(LogCategory, $"состояние {tweakId} отмечено применённым, прежний бэкап сохранён");
+            }
             else
             {
                 _registry.DeleteValue(RegistryHive.CurrentUser, path, "data");
@@ -290,19 +311,27 @@ namespace WOTBO.Services.State
         }
 
         /// <summary>
-        /// Возвращает прежние значения и файлы, затем удаляет состояние.
-        /// Вызывается после штатного обработчика отката, поэтому итог —
-        /// ровно то, что было до применения.
+        /// Возвращает прежние значения и файлы. Если восстановить удалось всё,
+        /// состояние и бэкап удаляются. При любой ошибке бэкап остаётся на
+        /// месте, чтобы откат можно было повторить, а метод возвращает false.
         /// </summary>
-        public void Restore(string tweakId)
+        public bool Restore(string tweakId)
         {
             TweakBackup backup = LoadBackup(tweakId);
             if (backup == null || !backup.HasData)
             {
-                _log.Warn(LogCategory, $"для {tweakId} нет сохранённого бэкапа, остаётся штатный откат");
-                Remove(tweakId);
-                return;
+                if (!SupportsBackup(tweakId))
+                {
+                    _log.Info(LogCategory, $"для {tweakId} бэкап не нужен, состояние удалено");
+                    Remove(tweakId);
+                    return true;
+                }
+
+                _log.Error(LogCategory, $"для {tweakId} нет сохранённого бэкапа — откат невозможен", null);
+                return false;
             }
+
+            int errors = 0;
 
             foreach (RegistryBackupValue value in backup.RegistryValues)
             {
@@ -320,12 +349,12 @@ namespace WOTBO.Services.State
                 }
                 catch (Exception ex)
                 {
+                    errors++;
                     _log.Error(LogCategory, $"не удалось восстановить значение {value.KeyPath}\\{value.Name}", ex);
                 }
             }
 
-            // Полные экспорты веток важнее отдельных значений: они
-            // восстанавливают и подветки, и значения, которых не было в JSON.
+            // Полные экспорты веток восстанавливают и подветки, и значения.
             if (backup.RegistryExports != null)
             {
                 foreach (RegistryExportEntry export in backup.RegistryExports)
@@ -339,7 +368,8 @@ namespace WOTBO.Services.State
                     {
                         if (string.IsNullOrEmpty(export.ExportPath) || !File.Exists(export.ExportPath))
                         {
-                            _log.Warn(LogCategory, $"экспорт ветки не найден: {export.KeyPath}");
+                            errors++;
+                            _log.Error(LogCategory, $"экспорт ветки не найден: {export.KeyPath}", null);
                             continue;
                         }
 
@@ -347,6 +377,7 @@ namespace WOTBO.Services.State
                     }
                     catch (Exception ex)
                     {
+                        errors++;
                         _log.Error(LogCategory, $"не удалось импортировать ветку {export.KeyPath}", ex);
                     }
                 }
@@ -368,42 +399,29 @@ namespace WOTBO.Services.State
                     }
                     catch (Exception ex)
                     {
+                        errors++;
                         _log.Error(LogCategory, $"не удалось удалить созданную ветку {export.KeyPath}", ex);
                     }
                 }
 
-                // reg import только добавляет/перезаписывает. Удаляем значения
-                // и подветки, которых не было на момент экспорта.
-                foreach (RegistryExportEntry export in backup.RegistryExports)
-                {
-                    if (!export.Existed || export.Shape == null)
-                    {
-                        continue;
-                    }
-
-                    try
-                    {
-                        RegistryHive hive;
-                        if (Enum.TryParse(export.Hive, true, out hive))
-                        {
-                            PruneShape(hive, export.Shape);
-                        }
-                    }
-                    catch (Exception ex)
-                    {
-                        _log.Error(LogCategory, $"не удалось очистить лишнее в ветке {export.KeyPath}", ex);
-                    }
-                }
+                // Общие ветки (Explorer, SystemFileAssociations, интерфейсы
+                // TCP/IP) не чистим по форме: так откат сносил чужие значения,
+                // появившиеся после применения твика. Значения, которые менял
+                // .reg-файл, записаны в RegistryValues и удаляются точечно.
             }
 
             foreach (FileBackupEntry file in backup.Files)
             {
                 try
                 {
-                    RestoreFile(file);
+                    if (!RestoreFile(file))
+                    {
+                        errors++;
+                    }
                 }
                 catch (Exception ex)
                 {
+                    errors++;
                     _log.Error(LogCategory, $"не удалось восстановить файл {file.OriginalPath}", ex);
                 }
             }
@@ -421,13 +439,38 @@ namespace WOTBO.Services.State
                     }
                     catch (Exception ex)
                     {
+                        errors++;
                         _log.Error(LogCategory, $"не удалось удалить созданный каталог {directory.Path}", ex);
                     }
                 }
             }
 
+            if (errors > 0)
+            {
+                _log.Error(
+                    LogCategory,
+                    $"бэкап {tweakId} восстановлен не полностью: ошибок {errors}, бэкап сохранён для повтора",
+                    null);
+                _registry.WriteValue(RegistryHive.CurrentUser, BackupKeyPath(tweakId), "rollbackFailed", DateTime.Now.ToString("o", CultureInfo.InvariantCulture));
+                NotifyChanged(tweakId);
+                return false;
+            }
+
             _log.Info(LogCategory, $"восстановлен бэкап {tweakId}: значений {backup.RegistryValues.Count}, файлов {backup.Files.Count}");
             Remove(tweakId);
+            return true;
+        }
+
+        private bool HasStoredBackup(string tweakId)
+        {
+            object data = _registry.GetValue(RegistryHive.CurrentUser, BackupKeyPath(tweakId), "data");
+            if (data is string && !string.IsNullOrEmpty((string)data))
+            {
+                return true;
+            }
+
+            object dataFile = _registry.GetValue(RegistryHive.CurrentUser, BackupKeyPath(tweakId), "dataFile");
+            return dataFile is string && File.Exists((string)dataFile);
         }
 
         public void Remove(string tweakId)
@@ -542,14 +585,14 @@ namespace WOTBO.Services.State
             }
         }
 
-        private void RestoreFile(FileBackupEntry file)
+        private bool RestoreFile(FileBackupEntry file)
         {
             if (file.Existed)
             {
-                if (!File.Exists(file.BackupPath))
+                if (string.IsNullOrEmpty(file.BackupPath) || !File.Exists(file.BackupPath))
                 {
-                    _log.Warn(LogCategory, $"файловый бэкап не найден: {file.BackupPath}");
-                    return;
+                    _log.Error(LogCategory, $"файловый бэкап не найден: {file.OriginalPath} ({file.BackupPath})", null);
+                    return false;
                 }
 
                 string directory = Path.GetDirectoryName(file.OriginalPath);
@@ -574,13 +617,15 @@ namespace WOTBO.Services.State
                 }
 
                 File.Copy(file.BackupPath, file.OriginalPath, true);
-                return;
+                return true;
             }
 
             if (File.Exists(file.OriginalPath))
             {
                 File.Delete(file.OriginalPath);
             }
+
+            return true;
         }
 
         private void DeleteLegacyFlag(string tweakId)

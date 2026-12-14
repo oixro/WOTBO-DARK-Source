@@ -156,9 +156,23 @@ namespace WOTBO.Services.Tweaks
 
             bool isSsd = IsSystemDiskSsd(context);
 
+            string settingsBefore = TryGetSettingsJson(context);
+            if (!string.IsNullOrEmpty(settingsBefore))
+            {
+                context.Store.WriteExtra(Id, "mmagentBefore", settingsBefore);
+            }
+
             string prefetcher = isSsd ? ssd : hdd;
             context.BackupRegFile(prefetcher);
-            context.Processes.StartCaptured("regedit.exe /s \"" + prefetcher + "\"");
+            var regResult = context.Processes
+                .RunAsync("regedit.exe", "/s \"" + prefetcher + "\"", 60000, null)
+                .GetAwaiter()
+                .GetResult();
+            if (regResult.ExitCode != 0)
+            {
+                throw new TweakApplyException(
+                    "regedit завершился с кодом " + regResult.ExitCode + " для " + prefetcher + ": " + regResult.Text);
+            }
 
             bool win10 = context.WindowsVersion.Detect().IsWindows10;
 
@@ -218,24 +232,72 @@ namespace WOTBO.Services.Tweaks
 
         private static void RunPowerShell(TweakContext context, string command)
         {
-            string output = context.Processes
-                .ReadOutputAsync(
+            var result = context.Processes
+                .RunAsync(
                     "powershell.exe",
                     "-NoProfile -Command \"" + command + "\"",
-                    20000,
+                    30000,
                     System.Text.Encoding.UTF8)
                 .GetAwaiter()
                 .GetResult();
 
-            if (!string.IsNullOrWhiteSpace(output))
+            if (!string.IsNullOrWhiteSpace(result.Text))
             {
-                context.Log.Debug("Tweak:main.mmagent", command + ": " + output.Trim());
+                context.Log.Debug("Tweak:main.mmagent", command + ": " + result.Text.Trim());
             }
+
+            if (result.ExitCode != 0)
+            {
+                throw new TweakApplyException(
+                    "Команда mmagent завершилась с кодом " + result.ExitCode + ": " + command
+                    + "\n" + result.Text);
+            }
+        }
+
+        private static string TryGetSettingsJson(TweakContext context)
+        {
+            try
+            {
+                var result = context.Processes
+                    .RunAsync(
+                        "powershell.exe",
+                        "-NoProfile -Command \"Get-MMAgent | Select-Object ApplicationPreLaunch,MemoryCompression,PageCombining,MaxOperationAPIFiles | ConvertTo-Json -Compress\"",
+                        15000,
+                        System.Text.Encoding.UTF8)
+                    .GetAwaiter()
+                    .GetResult();
+                if (result.ExitCode == 0 && !string.IsNullOrWhiteSpace(result.Text))
+                {
+                    return result.Text.Trim();
+                }
+            }
+            catch (Exception exception)
+            {
+                context.Log.Warn("Tweak:main.mmagent", "не удалось сохранить исходные настройки: " + exception.Message);
+            }
+
+            return null;
         }
 
         public override void Rollback(TweakContext context)
         {
-            // Prefetcher и mmagent не имеют автоматического отката.
+            // Prefetcher-значения восстановит бэкап TweakScope. Настройки
+            // mmagent возвращаем из сохранённого JSON (или к дефолтам).
+            string json = context.Store.ReadExtra(Id, "mmagentBefore") as string;
+            if (string.IsNullOrWhiteSpace(json))
+            {
+                json = "{\"ApplicationPreLaunch\":true,\"MemoryCompression\":true,\"PageCombining\":false,\"MaxOperationAPIFiles\":128}";
+            }
+
+            string base64 = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(json));
+            string command =
+                "$m=([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('" + base64 + "'))|ConvertFrom-Json);" +
+                "if($m.ApplicationPreLaunch){Enable-MMAgent -ApplicationPreLaunch}else{Disable-MMAgent -ApplicationPreLaunch};" +
+                "if($m.MemoryCompression){Enable-MMAgent -MemoryCompression}else{Disable-MMAgent -MemoryCompression};" +
+                "if($m.PageCombining){Enable-MMAgent -PageCombining}else{Disable-MMAgent -PageCombining};" +
+                "if($m.MaxOperationAPIFiles){Set-MMAgent -MaxOperationAPIFiles ([int]$m.MaxOperationAPIFiles)}";
+
+            RunPowerShell(context, command);
         }
 
         private static int ReadRamGb(TweakContext context)

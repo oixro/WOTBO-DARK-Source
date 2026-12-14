@@ -191,6 +191,8 @@
     <Compile Include="Services\Tweaks\DefenderTweak.cs" />
     <Compile Include="Services\Tweaks\HdcpTweak.cs" />
     <Compile Include="Services\Tweaks\NvidiaTweaksTweak.cs" />
+    <Compile Include="Services\Tweaks\NvidiaRegistry.cs" />
+    <Compile Include="Services\Tweaks\NvidiaValueListTweak.cs" />
     <Compile Include="Services\Tweaks\MoveTempTweak.cs" />
     <Compile Include="Services\Tweaks\DirectPlayTweak.cs" />
     <Compile Include="Services\Tweaks\WindowsUpdateTweak.cs" />

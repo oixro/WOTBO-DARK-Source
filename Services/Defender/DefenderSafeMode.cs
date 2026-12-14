@@ -34,7 +34,12 @@ namespace WOTBO.Services.Defender
             }
 
             // Основной триггер в safe mode: одноразовая служба из SafeBoot\Minimal.
-            DefenderServiceControl.Install(log, phase);
+            if (!DefenderServiceControl.Install(log, phase))
+            {
+                log.Error(LogCategory, "служба безопасного режима не установлена — подготовка отменена");
+                Abort(log);
+                return false;
+            }
 
             bool created = CreateTask(log, StageTask, DefenderPaths.StageRunner, null)
                 && CreateTask(log, WatchdogTask, DefenderPaths.WatchdogRunner, "0005:00");
@@ -45,8 +50,27 @@ namespace WOTBO.Services.Defender
                 return false;
             }
 
-            WriteUndoBat(log);
-            WriteDesktopHelpers(log, phase);
+            if (!WriteUndoBat(log))
+            {
+                log.Error(LogCategory, "аварийный WOTBO-UNDO-SAFE-MODE.bat не записан — подготовка отменена");
+                Abort(log);
+                return false;
+            }
+
+            if (!WriteDesktopHelpers(log, phase))
+            {
+                log.Error(LogCategory, "помощники рабочего стола не записаны — подготовка отменена");
+                Abort(log);
+                return false;
+            }
+
+            if (!SetUserinitHook(log))
+            {
+                log.Error(LogCategory, "резервный хук Userinit не установлен — подготовка отменена");
+                Abort(log);
+                return false;
+            }
+
             SetRunOnce(log);
 
             if (!Run(log, "bcdedit.exe", "/set {current} safeboot minimal"))
@@ -67,6 +91,7 @@ namespace WOTBO.Services.Defender
             DeleteTask(log, WatchdogTask);
             DeleteTask(log, FinalizeTask);
             DefenderServiceControl.Remove(log);
+            RestoreUserinitHook(log);
             RemoveDesktopHelpers(log);
             RemoveRunOnce(log);
             Run(log, "bcdedit.exe", "/deletevalue {current} safeboot");
@@ -155,6 +180,107 @@ namespace WOTBO.Services.Defender
             }
         }
 
+        /// <summary>
+        /// Резервный запуск в safe mode: Winlogon\Userinit выполняется при
+        /// любом входе, даже если планировщик или служба не сработали.
+        /// </summary>
+        private static bool SetUserinitHook(IAppLogger log)
+        {
+            try
+            {
+                string runner = DefenderPaths.LoginRunner;
+                if (!File.Exists(runner))
+                {
+                    log.Error(LogCategory, "раннер Userinit не найден: " + runner);
+                    return false;
+                }
+
+                using (Microsoft.Win32.RegistryKey key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(
+                    WinlogonKey, true))
+                {
+                    if (key == null)
+                    {
+                        log.Error(LogCategory, "ветка Winlogon недоступна");
+                        return false;
+                    }
+
+                    string current = Convert.ToString(key.GetValue(UserinitValue));
+                    if (string.IsNullOrWhiteSpace(current))
+                    {
+                        log.Error(LogCategory, "значение Userinit пустое");
+                        return false;
+                    }
+
+                    if (current.IndexOf(runner, StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        return true;
+                    }
+
+                    string originalFile = Path.Combine(DefenderPaths.Root, "userinit-original.txt");
+                    File.WriteAllText(originalFile, current, Encoding.Default);
+
+                    string updated = current.TrimEnd();
+                    if (!updated.EndsWith(",", StringComparison.Ordinal))
+                    {
+                        updated += ",";
+                    }
+
+                    updated += runner;
+                    key.SetValue(UserinitValue, updated, Microsoft.Win32.RegistryValueKind.String);
+                }
+
+                log.Info(LogCategory, "хук Winlogon\\Userinit установлен");
+                return true;
+            }
+            catch (Exception exception)
+            {
+                log.Error(LogCategory, "не удалось установить хук Userinit", exception);
+                return false;
+            }
+        }
+
+        private static void RestoreUserinitHook(IAppLogger log)
+        {
+            try
+            {
+                using (Microsoft.Win32.RegistryKey key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(
+                    WinlogonKey, true))
+                {
+                    if (key == null)
+                    {
+                        return;
+                    }
+
+                    string originalFile = Path.Combine(DefenderPaths.Root, "userinit-original.txt");
+                    if (File.Exists(originalFile))
+                    {
+                        string original = File.ReadAllText(originalFile);
+                        if (!string.IsNullOrWhiteSpace(original))
+                        {
+                            key.SetValue(UserinitValue, original.Trim(), Microsoft.Win32.RegistryValueKind.String);
+                        }
+
+                        File.Delete(originalFile);
+                        log.Info(LogCategory, "хук Userinit восстановлен из резервной копии");
+                        return;
+                    }
+
+                    string current = Convert.ToString(key.GetValue(UserinitValue));
+                    string runner = DefenderPaths.LoginRunner;
+                    if (!string.IsNullOrEmpty(current) && current.IndexOf(runner, StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        string cleaned = current.Replace("," + runner, string.Empty).Replace(runner, string.Empty);
+                        key.SetValue(UserinitValue, cleaned, Microsoft.Win32.RegistryValueKind.String);
+                        log.Info(LogCategory, "хук Userinit удалён");
+                    }
+                }
+            }
+            catch (Exception exception)
+            {
+                log.Warn(LogCategory, "не удалось восстановить Userinit: " + exception.Message);
+            }
+        }
+
         private static void RemoveRunOnce(IAppLogger log)
         {
             try
@@ -174,7 +300,7 @@ namespace WOTBO.Services.Defender
             }
         }
 
-        private static void WriteDesktopHelpers(IAppLogger log, string phase)
+        private static bool WriteDesktopHelpers(IAppLogger log, string phase)
         {
             try
             {
@@ -200,10 +326,12 @@ namespace WOTBO.Services.Defender
                     Encoding.GetEncoding(866));
 
                 log.Info(LogCategory, "ярлыки безопасного режима созданы на рабочем столе");
+                return true;
             }
             catch (Exception exception)
             {
-                log.Warn(LogCategory, "не удалось создать ярлыки: " + exception.Message);
+                log.Error(LogCategory, "не удалось создать ярлыки: " + exception.Message, exception);
+                return false;
             }
         }
 
@@ -318,7 +446,7 @@ namespace WOTBO.Services.Defender
             }
         }
 
-        private static void WriteUndoBat(IAppLogger log)
+        private static bool WriteUndoBat(IAppLogger log)
         {
             try
             {
@@ -327,10 +455,12 @@ namespace WOTBO.Services.Defender
                 text.AppendLine("bcdedit /deletevalue {current} safeboot");
                 text.AppendLine("shutdown /r /t 5 /f");
                 File.WriteAllText(DefenderPaths.UndoBat, text.ToString(), Encoding.Default);
+                return true;
             }
             catch (Exception exception)
             {
-                log.Warn(LogCategory, "не удалось записать аварийный bat: " + exception.Message);
+                log.Error(LogCategory, "не удалось записать аварийный bat: " + exception.Message, exception);
+                return false;
             }
         }
 
@@ -373,9 +503,23 @@ namespace WOTBO.Services.Defender
                 using (var process = new Process { StartInfo = startInfo })
                 {
                     process.Start();
-                    string output = process.StandardOutput.ReadToEnd();
-                    string error = process.StandardError.ReadToEnd();
-                    process.WaitForExit(30000);
+                    System.Threading.Tasks.Task<string> outTask = process.StandardOutput.ReadToEndAsync();
+                    System.Threading.Tasks.Task<string> errTask = process.StandardError.ReadToEndAsync();
+                    bool exited = process.WaitForExit(30000);
+                    if (!exited)
+                    {
+                        log.Warn(LogCategory, "команда не ответила за 30 с, завершаем: " + fileName);
+                        try
+                        {
+                            process.Kill();
+                        }
+                        catch
+                        {
+                        }
+                    }
+
+                    string output = outTask.IsCompleted ? outTask.Result : string.Empty;
+                    string error = errTask.IsCompleted ? errTask.Result : string.Empty;
 
                     if (!string.IsNullOrWhiteSpace(output))
                     {
@@ -387,7 +531,7 @@ namespace WOTBO.Services.Defender
                         log.Warn(LogCategory, "[err] " + error.Trim());
                     }
 
-                    return process.ExitCode == 0;
+                    return exited && process.ExitCode == 0;
                 }
             }
             catch (Exception exception)

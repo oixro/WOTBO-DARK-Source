@@ -253,7 +253,8 @@ namespace WOTBO.Services.Cleanup
                 }
                 catch (Exception exception)
                 {
-                    _log.Warn(Category, "очистка " + item.Name + ": " + exception);
+                    _log.Error(Category, "очистка " + item.Name + " не удалась", exception);
+                    throw;
                 }
 
                 _log.Info(

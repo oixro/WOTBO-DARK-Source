@@ -13,7 +13,9 @@ namespace WOTBO.Services.Tweaks
             "https://github.com/GyanD/codexffmpeg/releases/download/7.1/ffmpeg-7.1-essentials_build.zip";
         private const string RegUrl =
             "https://raw.githubusercontent.com/oixro/WOTBO/main/resources/ffmpeg.reg";
-        private const string TargetExe = @"C:\Windows\ffmpeg.exe";
+        private static readonly string TargetExe = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.Windows),
+            "ffmpeg.exe");
 
         public override string Id { get { return "ui.ffmpeg"; } }
         public override string Category { get { return "UI"; } }
@@ -56,8 +58,7 @@ namespace WOTBO.Services.Tweaks
             string ffmpegExe = FindFfmpeg(extract);
             if (string.IsNullOrEmpty(ffmpegExe))
             {
-                context.Log.Warn("Tweak:ui.ffmpeg", "в архиве не найден ffmpeg.exe");
-                return;
+                throw new TweakApplyException("В архиве FFmpeg не найден ffmpeg.exe.");
             }
 
             if (File.Exists(TargetExe))
@@ -69,15 +70,30 @@ namespace WOTBO.Services.Tweaks
 
             File.Copy(ffmpegExe, TargetExe, true);
 
-            context.BackupRegistryKey(RegistryHive.CurrentUser, RegistryPaths.FileAssociations);
+            // BackupRegFile сам сохраняет и ветку, и каждое значение из .reg.
             context.BackupRegFile(reg);
-            context.Processes.StartCaptured("regedit.exe /s \"" + reg + "\"");
+            var result = context.Processes
+                .RunAsync("regedit.exe", "/s \"" + reg + "\"", 60000, null)
+                .GetAwaiter()
+                .GetResult();
+            if (result.ExitCode != 0)
+            {
+                throw new TweakApplyException(
+                    "Не удалось импортировать ffmpeg.reg (код " + result.ExitCode + "): " + result.Text);
+            }
         }
 
         public override void Rollback(TweakContext context)
         {
             context.Processes.StartCaptured("taskkill /f /im ffmpeg.exe");
-            context.Registry.DeleteKey(RegistryHive.CurrentUser, RegistryPaths.FileAssociations);
+
+            // Ветку SystemFileAssociations целиком не удаляем: в ней могут быть
+            // чужие ассоциации. Точное восстановление делает бэкап TweakScope.
+            if (!context.Store.HasBackup(Id))
+            {
+                context.Registry.DeleteKey(RegistryHive.CurrentUser, RegistryPaths.FileAssociations);
+            }
+
             if (File.Exists(TargetExe))
             {
                 File.Delete(TargetExe);

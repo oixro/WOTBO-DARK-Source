@@ -80,6 +80,9 @@ namespace WOTBO.UI
             FormClosing += OnFormClosing;
         }
 
+        /// <summary>Ошибка фоновой работы, если она была.</summary>
+        public Exception Error { get; private set; }
+
         /// <summary>Выполнить работу в фоне и закрыть окно по завершении.</summary>
         public void Run(Action work)
         {
@@ -93,6 +96,10 @@ namespace WOTBO.UI
                     try
                     {
                         work();
+                    }
+                    catch (Exception exception)
+                    {
+                        Error = exception;
                     }
                     finally
                     {

@@ -307,11 +307,7 @@ namespace WOTBO.Services.Cleanup
 
                     if ((attributes & FileAttributes.Directory) != 0)
                     {
-                        if (!string.Equals(Path.GetFileName(entry), ".net", StringComparison.OrdinalIgnoreCase))
-                        {
-                            stack.Push(entry);
-                        }
-
+                        stack.Push(entry);
                         continue;
                     }
 

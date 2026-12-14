@@ -4,6 +4,8 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Reflection;
+using System.Text;
+using System.Threading;
 using Microsoft.Win32;
 using WOTBO.App.Logging;
 using WOTBO.Services.Registry;
@@ -24,8 +26,15 @@ namespace WOTBO.Services.State
     {
         private const string LogCategory = "State";
 
-        [ThreadStatic]
-        private static TweakBackupSession _current;
+        // AsyncLocal переносит сессию через await, а не теряет её при смене
+        // потока, как [ThreadStatic]. Внутри синхронного apply поведение то же.
+        private static readonly AsyncLocal<TweakBackupSession> _currentHolder = new AsyncLocal<TweakBackupSession>();
+
+        private static TweakBackupSession _current
+        {
+            get { return _currentHolder.Value; }
+            set { _currentHolder.Value = value; }
+        }
 
         private readonly string _tweakId;
         private readonly string _backupDirectory;
@@ -340,35 +349,144 @@ namespace WOTBO.Services.State
                 return;
             }
 
+            RegistryHive currentHive = RegistryHive.LocalMachine;
+            string currentKey = null;
+            bool sectionDeleted = false;
+
             foreach (string rawLine in text.Split('\n'))
             {
                 string line = rawLine.Trim();
-                if (!line.StartsWith("[", StringComparison.Ordinal))
+                if (line.Length == 0 || line.StartsWith(";", StringComparison.Ordinal))
                 {
                     continue;
                 }
 
-                int end = line.IndexOf(']');
-                if (end < 0)
+                if (line.StartsWith("[", StringComparison.Ordinal))
+                {
+                    currentKey = null;
+                    int end = line.IndexOf(']');
+                    if (end < 0)
+                    {
+                        continue;
+                    }
+
+                    // [-HKEY...] — ветка удаляется; её тоже надо сохранить.
+                    string section = line.Substring(1, end - 1).Trim();
+                    sectionDeleted = section.StartsWith("-", StringComparison.Ordinal);
+                    section = section.TrimStart('-').Trim();
+                    int slash = section.IndexOf('\\');
+                    if (slash < 0)
+                    {
+                        continue; // корень улья целиком не экспортируем
+                    }
+
+                    string hiveName = section.Substring(0, slash);
+                    string keyPath = section.Substring(slash + 1);
+                    RegistryHive hive;
+                    if (TryParseHive(hiveName, out hive))
+                    {
+                        currentHive = hive;
+                        currentKey = keyPath;
+                        BackupRegistryKey(hive, keyPath);
+
+                        // Запоминаем каждое значение из .reg отдельно: тогда
+                        // откат удалит только то, что добавил файл, и не тронет
+                        // чужие значения в общей ветке.
+                        if (!sectionDeleted)
+                        {
+                            // Значения запишутся по мере разбора строк ниже.
+                        }
+                    }
+
+                    continue;
+                }
+
+                if (sectionDeleted || string.IsNullOrEmpty(currentKey))
                 {
                     continue;
                 }
 
-                // [-HKEY...] — ветка удаляется; её тоже надо сохранить.
-                string section = line.Substring(1, end - 1).TrimStart('-').Trim();
-                int slash = section.IndexOf('\\');
-                if (slash < 0)
+                string valueName = ParseRegValueName(line);
+                if (valueName == null)
                 {
-                    continue; // корень улья целиком не экспортируем
+                    continue;
                 }
 
-                string hiveName = section.Substring(0, slash);
-                string keyPath = section.Substring(slash + 1);
-                RegistryHive hive;
-                if (TryParseHive(hiveName, out hive))
+                RecordRegFileValue(currentHive, currentKey, valueName);
+            }
+        }
+
+        /// <summary>Имя значения из строки вида <c>"name"=...</c> или <c>@=...</c>.</summary>
+        private static string ParseRegValueName(string line)
+        {
+            if (line.StartsWith("@=", StringComparison.Ordinal) || line.StartsWith("@ =", StringComparison.Ordinal))
+            {
+                return string.Empty;
+            }
+
+            if (!line.StartsWith("\"", StringComparison.Ordinal))
+            {
+                return null;
+            }
+
+            var builder = new StringBuilder();
+            for (int i = 1; i < line.Length; i++)
+            {
+                char c = line[i];
+                if (c == '\\' && i + 1 < line.Length)
                 {
-                    BackupRegistryKey(hive, keyPath);
+                    char next = line[i + 1];
+                    if (next == '\\' || next == '"')
+                    {
+                        builder.Append(next);
+                        i++;
+                        continue;
+                    }
                 }
+
+                if (c == '"')
+                {
+                    int rest = i + 1;
+                    while (rest < line.Length && char.IsWhiteSpace(line[rest]))
+                    {
+                        rest++;
+                    }
+
+                    return rest < line.Length && line[rest] == '=' ? builder.ToString() : null;
+                }
+
+                builder.Append(c);
+            }
+
+            return null;
+        }
+
+        private void RecordRegFileValue(RegistryHive hive, string keyPath, string name)
+        {
+            try
+            {
+                using (RegistryKey baseKey = RegistryKey.OpenBaseKey(hive, RegistryView.Registry64))
+                using (RegistryKey key = baseKey.OpenSubKey(keyPath, false))
+                {
+                    RegistryValueSnapshot snapshot;
+                    if (key == null)
+                    {
+                        snapshot = RegistryValueSnapshot.Missing(hive, keyPath, name);
+                    }
+                    else
+                    {
+                        object data = key.GetValue(name, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
+                        snapshot = data == null
+                            ? RegistryValueSnapshot.Missing(hive, keyPath, name)
+                            : RegistryValueSnapshot.Present(hive, keyPath, name, key.GetValueKind(name), data);
+                    }
+
+                    Record(snapshot);
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Warn(LogCategory, $"не удалось снять значение {keyPath}\\{name} из .reg: {ex.Message}");
             }
         }
 

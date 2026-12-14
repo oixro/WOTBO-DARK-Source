@@ -31,7 +31,32 @@ namespace WOTBO
         #region activation
         void label_activate_Click(object sender, EventArgs e)
         {
-            AppServices.Processes.StartPowerShell("irm https://get.activated.win | iex");
+            DialogResult answer = MessageBox.Show(
+                "Будет выполнен внешний скрипт с сайта get.activated.win " +
+                "с правами администратора.\n\n" +
+                "WOTBO не проверяет его содержимое и хеш. Продолжить?",
+                "Активация Windows",
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Warning,
+                MessageBoxDefaultButton.Button2);
+            if (answer != DialogResult.Yes)
+            {
+                return;
+            }
+
+            try
+            {
+                AppServices.Processes.StartPowerShell("irm https://get.activated.win | iex");
+            }
+            catch (Exception exception)
+            {
+                Log.Error("Activation", "не удалось запустить активацию", exception);
+                MessageBox.Show(
+                    "Не удалось запустить скрипт активации.\n\n" + exception.Message,
+                    "WOTBO",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+            }
         }
         #endregion
         #region msi mode
@@ -50,11 +75,21 @@ namespace WOTBO
                     {
                         download.Run();
                         if (download.Canceled) return;
+                        if (download.Error != null)
+                        {
+                            throw download.Error;
+                        }
                     }
                 }
                 catch (Exception exception)
                 {
-                    Log.Warn("MSI", "не удалось скачать MSI_util_v3.exe: " + exception.Message);
+                    Log.Error("MSI", "не удалось скачать MSI_util_v3.exe", exception);
+                    MessageBox.Show(
+                        "Не удалось скачать MSI_util_v3.exe.\n\n" + exception.Message,
+                        "WOTBO",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Warning);
+                    return;
                 }
             }
 
@@ -80,30 +115,56 @@ namespace WOTBO
         void label_inspector_Click(object sender, EventArgs e)
         {
             //inspector
-            if (!Directory.Exists(path_NVidiaProfileInspectorDmW))
+            string exe = path_NVidiaProfileInspectorDmW + "\\nvidiaProfileInspector.exe";
+            try
             {
-                File.WriteAllBytes(tempfolder + @"\Base_Profile.nip", Resources.Base_Profile);
-
-                string nviZip = $"{tempfolder}\\NVidiaProfileInspectorDmW.zip";
-
-                if (!File.Exists(nviZip))
+                if (!File.Exists(exe))
                 {
-                    using (var download = new DownloadForm(
-                        "NVIDIA Profile Inspector",
-                        "https://raw.githubusercontent.com/oixro/WOTBO/main/resources/NVidiaProfileInspectorDmW.zip",
-                        nviZip))
+                    File.WriteAllBytes(tempfolder + @"\Base_Profile.nip", Resources.Base_Profile);
+
+                    string nviZip = $"{tempfolder}\\NVidiaProfileInspectorDmW.zip";
+
+                    if (!File.Exists(nviZip))
                     {
-                        download.Run();
-                        if (download.Canceled) return;
+                        using (var download = new DownloadForm(
+                            "NVIDIA Profile Inspector",
+                            "https://raw.githubusercontent.com/oixro/WOTBO/main/resources/NVidiaProfileInspectorDmW.zip",
+                            nviZip))
+                        {
+                            download.Run();
+                            if (download.Canceled) return;
+                            if (download.Error != null)
+                            {
+                                throw download.Error;
+                            }
+                        }
+                    }
+
+                    using (var busy = new BusyForm("NVIDIA Profile Inspector", "Распаковываем…"))
+                    {
+                        busy.Run(delegate { ZipFile.ExtractToDirectory(nviZip, tempfolder); });
+                        if (busy.Error != null)
+                        {
+                            throw busy.Error;
+                        }
                     }
                 }
 
-                using (var busy = new BusyForm("NVIDIA Profile Inspector", "Распаковываем…"))
+                if (!File.Exists(exe))
                 {
-                    busy.Run(delegate { ZipFile.ExtractToDirectory(nviZip, tempfolder); });
+                    throw new FileNotFoundException("nvidiaProfileInspector.exe не найден после распаковки", exe);
                 }
 
-                AppServices.Processes.StartCaptured($"{path_NVidiaProfileInspectorDmW}\\nvidiaProfileInspector.exe \"{tempfolder}\\Base_Profile.nip\"");
+                AppServices.Processes.StartCaptured($"{exe} \"{tempfolder}\\Base_Profile.nip\"");
+            }
+            catch (Exception exception)
+            {
+                Log.Error("Inspector", "не удалось запустить NVIDIA Profile Inspector", exception);
+                MessageBox.Show(
+                    "Не удалось запустить NVIDIA Profile Inspector.\n\n" + exception.Message,
+                    "WOTBO",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
             }
         }
         #endregion

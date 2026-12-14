@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using System.IO.Compression;
 using Microsoft.Win32;
 using WOTBO.Services.Registry;
 
@@ -9,6 +8,9 @@ namespace WOTBO.Services.Tweaks
     /// <summary>Дополнительные настройки проводника.</summary>
     public sealed class ExplorerDetailsTweak : TweakBase
     {
+        private const string Advanced =
+            @"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Advanced";
+
         public override string Id { get { return "ui.explorerdetails"; } }
         public override string Category { get { return "UI"; } }
 
@@ -26,15 +28,21 @@ namespace WOTBO.Services.Tweaks
             if (File.Exists(reg))
             {
                 context.BackupRegFile(reg);
-                context.Processes.StartCaptured("regedit.exe /s \"" + reg + "\"");
+                RunRegedit(context, reg);
             }
 
-            context.Processes.StartCaptured(@"rd /s /q ""%userprofile%\3D Objects\"" >nul 2>&1");
+            // Папку %userprofile%\3D Objects больше не удаляем: это данные
+            // пользователя, а не настройка. Внешний вид задаётся реестром.
 
             if (!win10)
             {
-                context.Processes.StartCaptured(
-                    @"reg add ""HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced"" /v ""UseCompactMode"" /t REG_DWORD /d ""00000001"" /f");
+                // UseCompactMode пишем через RegistryService, чтобы попасть в бэкап.
+                context.Registry.WriteValue(
+                    RegistryHive.CurrentUser,
+                    Advanced,
+                    "UseCompactMode",
+                    1,
+                    RegistryValueKind.DWord);
             }
             else
             {
@@ -42,46 +50,81 @@ namespace WOTBO.Services.Tweaks
                 if (File.Exists(taskmgr))
                 {
                     context.BackupRegFile(taskmgr);
-                    context.Processes.StartCaptured("regedit.exe /s \"" + taskmgr + "\"");
+                    RunRegedit(context, taskmgr);
                 }
             }
 
-            // Задержки меню и подсказок — из «тонких настроек проводника».
             context.Registry.WriteValue(RegistryHive.CurrentUser, RegistryPaths.Desktop, "MenuShowDelay", "0", RegistryValueKind.String);
             context.Registry.WriteValue(RegistryHive.CurrentUser, RegistryPaths.Desktop, "MouseHoverTime", "50", RegistryValueKind.String);
 
-            context.Processes.StartCaptured("taskkill /f /im explorer.exe & timeout /t 1 && explorer.exe");
+            RestartExplorer(context);
         }
 
         public override void Rollback(TweakContext context)
         {
-            bool win10 = context.WindowsVersion.Detect().IsWindows10;
-            string ui = context.Workspace.Ui;
-            string reg = Path.Combine(ui, "un_things.reg");
-
-            if (File.Exists(reg))
+            // Точные значения восстановит бэкап TweakScope. Для старых
+            // установок без бэкапа оставляем прежний откат.
+            if (!context.Store.HasBackup(Id))
             {
-                context.Processes.StartCaptured("regedit.exe /s \"" + reg + "\"");
-            }
-
-            if (!win10)
-            {
-                context.Processes.StartCaptured(
-                    @"reg add ""HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced"" /v ""UseCompactMode"" /t REG_DWORD /d ""00000000"" /f");
-            }
-            else
-            {
-                string taskmgr = Path.Combine(ui, "Taskmgr_win10_default.reg");
-                if (File.Exists(taskmgr))
+                bool win10 = context.WindowsVersion.Detect().IsWindows10;
+                string ui = context.Workspace.Ui;
+                string reg = Path.Combine(ui, "un_things.reg");
+                if (File.Exists(reg))
                 {
-                    context.Processes.StartCaptured("regedit.exe /s \"" + taskmgr + "\"");
+                    RunRegedit(context, reg);
                 }
+
+                if (!win10)
+                {
+                    context.Registry.WriteValue(
+                        RegistryHive.CurrentUser,
+                        Advanced,
+                        "UseCompactMode",
+                        0,
+                        RegistryValueKind.DWord);
+                }
+                else
+                {
+                    string taskmgr = Path.Combine(ui, "Taskmgr_win10_default.reg");
+                    if (File.Exists(taskmgr))
+                    {
+                        RunRegedit(context, taskmgr);
+                    }
+                }
+
+                context.Registry.WriteValue(RegistryHive.CurrentUser, RegistryPaths.Desktop, "MenuShowDelay", "400", RegistryValueKind.String);
+                context.Registry.WriteValue(RegistryHive.CurrentUser, RegistryPaths.Desktop, "MouseHoverTime", "400", RegistryValueKind.String);
             }
 
-            context.Registry.WriteValue(RegistryHive.CurrentUser, RegistryPaths.Desktop, "MenuShowDelay", "400", RegistryValueKind.String);
-            context.Registry.WriteValue(RegistryHive.CurrentUser, RegistryPaths.Desktop, "MouseHoverTime", "400", RegistryValueKind.String);
+            RestartExplorer(context);
+        }
 
-            context.Processes.StartCaptured("taskkill /f /im explorer.exe & timeout /t 1 && explorer.exe");
+        private static void RunRegedit(TweakContext context, string path)
+        {
+            var result = context.Processes
+                .RunAsync("regedit.exe", "/s \"" + path + "\"", 60000, null)
+                .GetAwaiter()
+                .GetResult();
+            if (result.ExitCode != 0)
+            {
+                throw new TweakApplyException(
+                    "regedit завершился с кодом " + result.ExitCode + " для " + path + ": " + result.Text);
+            }
+        }
+
+        private static void RestartExplorer(TweakContext context)
+        {
+            try
+            {
+                context.Processes.RunAsync("taskkill.exe", "/f /im explorer.exe", 10000, null)
+                    .GetAwaiter()
+                    .GetResult();
+            }
+            catch
+            {
+            }
+
+            context.Processes.StartCaptured("explorer.exe");
         }
     }
 }

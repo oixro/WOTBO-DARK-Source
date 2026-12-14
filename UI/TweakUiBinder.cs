@@ -103,7 +103,14 @@ namespace WOTBO.UI
                 return false;
             }
 
-            AppServices.Tweaks.Reconcile(_id, state == TweakState.Applied);
+            try
+            {
+                AppServices.Tweaks.Reconcile(_id, state == TweakState.Applied);
+            }
+            catch (Exception exception)
+            {
+                Log.Error("Tweak:" + _id, "reconcile: " + exception.Message, exception);
+            }
 
             if (state != TweakState.Applied)
             {
@@ -155,7 +162,14 @@ namespace WOTBO.UI
                     return;
                 }
 
-                AppServices.Tweaks.Reconcile(_id, state == TweakState.Applied);
+                try
+                {
+                    AppServices.Tweaks.Reconcile(_id, state == TweakState.Applied);
+                }
+                catch (Exception exception)
+                {
+                    Log.Error("Tweak:" + _id, "reconcile: " + exception.Message, exception);
+                }
 
                 if (state != TweakState.Applied)
                 {
@@ -178,9 +192,32 @@ namespace WOTBO.UI
             });
         }
 
+        private bool IsDisposed()
+        {
+            return _checkBox == null || _checkBox.IsDisposed || _checkBox.Disposing;
+        }
+
         /// <summary>Твик не применим на этой системе: строку оставляем, но выключаем.</summary>
         private void ShowUnavailable()
         {
+            if (IsDisposed())
+            {
+                return;
+            }
+
+            if (_checkBox.InvokeRequired)
+            {
+                try
+                {
+                    _checkBox.BeginInvoke(new Action(ShowUnavailable));
+                }
+                catch
+                {
+                }
+
+                return;
+            }
+
             _checkBox.Enabled = false;
             _checkBox.Checked = false;
             if (_rollback != null)
@@ -192,6 +229,24 @@ namespace WOTBO.UI
         /// <summary>Пометки «применён» в интерфейсе (всегда в UI-потоке).</summary>
         private void ShowApplied()
         {
+            if (IsDisposed())
+            {
+                return;
+            }
+
+            if (_checkBox.InvokeRequired)
+            {
+                try
+                {
+                    _checkBox.BeginInvoke(new Action(ShowApplied));
+                }
+                catch
+                {
+                }
+
+                return;
+            }
+
             if (!string.IsNullOrEmpty(_detectMessage))
             {
                 Log.Info("Tweak:" + _id, _detectMessage);
@@ -309,17 +364,35 @@ namespace WOTBO.UI
                 return;
             }
 
-            RunWrapped(delegate
+            try
             {
-                using (TweakScope.Rollback(_id))
+                RunWrapped(delegate
                 {
-                    Tweak().Rollback(AppServices.TweakContext);
-                    if (_inRollback != null)
+                    using (TweakScope.Rollback(_id))
                     {
-                        _inRollback();
+                        Tweak().Rollback(AppServices.TweakContext);
+                        if (_inRollback != null)
+                        {
+                            _inRollback();
+                        }
                     }
+                });
+            }
+            catch (Exception exception)
+            {
+                Log.Error("Tweak:" + _id, "откат не удался", exception);
+                if (!IsDisposed())
+                {
+                    MessageBox.Show(
+                        "Не удалось полностью выполнить откат.\n\n" + exception.Message +
+                        "\n\nБэкап сохранён — исправьте причину и повторите откат.",
+                        "WOTBO",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Warning);
                 }
-            });
+
+                return;
+            }
 
             _checkBox.Checked = false;
             _checkBox.Enabled = true;
@@ -333,7 +406,8 @@ namespace WOTBO.UI
 
         /// <summary>
         /// Выполнить блок в обёртке (например, в окне прогресса). Ошибку
-        /// обёртки не глотаем: она уже записана в лог вызывающей стороны.
+        /// обёртки не глотаем: обёртка обязана вернуть false или бросить
+        /// исключение, иначе успех твика был бы ложным.
         /// </summary>
         private void RunWrapped(Action action)
         {
@@ -343,7 +417,11 @@ namespace WOTBO.UI
                 return;
             }
 
-            _wrap(action);
+            if (!_wrap(action))
+            {
+                throw new InvalidOperationException(
+                    "Операция не завершилась успешно (окно прогресса сообщило об ошибке). См. лог.");
+            }
         }
 
         private ITweak Tweak()

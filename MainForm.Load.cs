@@ -306,9 +306,11 @@ namespace WOTBO
                 SetupExtraTabs();
                 LayoutForSize();
                 SetupTweakTooltipsToggle();
-                TweakHoverInfo.Attach(this);
 
                 SetupSimpleTweaks();
+                // Attach после создания динамических строк, иначе простые
+                // твики остаются без MouseMove/MouseLeave и подсказок.
+                TweakHoverInfo.Attach(this);
                 foreach (Panel panel in new[] { panel1, panel_ui_1, panel2, panel_dop })
                 {
                     PanelScroller.ResetContent(panel);
@@ -390,20 +392,50 @@ namespace WOTBO
             {
                 PcReport report = await AppServices.PcReport.BuildAsync();
 
-                this.Invoke((MethodInvoker)delegate
+                if (IsDisposed || Disposing)
                 {
-                    pcInfo.Render(report);
-                    Log.Info("System", report.ToText());
-                });
+                    return;
+                }
+
+                try
+                {
+                    this.Invoke((MethodInvoker)delegate
+                    {
+                        if (IsDisposed || Disposing) return;
+                        pcInfo.Render(report);
+                        Log.Info("System", report.ToText());
+                    });
+                }
+                catch (ObjectDisposedException)
+                {
+                }
+                catch (InvalidOperationException)
+                {
+                }
             }
             catch (Exception exception)
             {
                 Log.Error("System", "не удалось получить информацию о ПК", exception);
 
-                this.Invoke((MethodInvoker)delegate
+                if (IsDisposed || Disposing)
                 {
-                    pcInfo.ShowError("Не удалось получить информацию о ПК");
-                });
+                    return;
+                }
+
+                try
+                {
+                    this.Invoke((MethodInvoker)delegate
+                    {
+                        if (IsDisposed || Disposing) return;
+                        pcInfo.ShowError("Не удалось получить информацию о ПК");
+                    });
+                }
+                catch (ObjectDisposedException)
+                {
+                }
+                catch (InvalidOperationException)
+                {
+                }
             }
         }
 
@@ -761,11 +793,16 @@ namespace WOTBO
                             break;
                         }
 
-                        MessageBox.Show(
-                            $"Текущая версия - {curver}\nДоступна новая - {update.RemoteVersion}\nБудет выполнено обновление"
+                        DialogResult install = MessageBox.Show(
+                            $"Текущая версия - {curver}\nДоступна новая - {update.RemoteVersion}\nУстановить обновление?"
                             + (changes.Length > 0 ? "\n\nСписок изменений:\n" + changes : string.Empty),
                             "Обновление WOTBO",
-                            MessageBoxButtons.OK);
+                            MessageBoxButtons.YesNo,
+                            MessageBoxIcon.Question);
+                        if (install != DialogResult.Yes)
+                        {
+                            break;
+                        }
 
                         try
                         {
@@ -803,15 +840,10 @@ namespace WOTBO
                 Log.Error("Update", "проверка обновления не удалась", ex);
             }
         }
-        /// <summary>Длинный список изменений не должен раздувать окно на весь экран.</summary>
+        /// <summary>Список изменений показывается целиком, без обрезки.</summary>
         private static string Shorten(string text, int limit)
         {
-            if (string.IsNullOrEmpty(text)) return string.Empty;
-
-            string trimmed = text.Trim();
-            if (trimmed.Length <= limit) return trimmed;
-
-            return trimmed.Substring(0, limit).TrimEnd() + "\n…";
+            return string.IsNullOrEmpty(text) ? string.Empty : text.Trim();
         }
         #endregion
     }

@@ -105,7 +105,7 @@ namespace WOTBO.App.Logging
         public void Abort()
         {
             _aborted = true;
-            Log.Warn(_category, "выполнение прервано, бэкап не сохраняется");
+            Log.Warn(_category, "выполнение прервано, частичные изменения будут отменены");
         }
 
         public void Dispose()
@@ -117,37 +117,86 @@ namespace WOTBO.App.Logging
 
             _disposed = true;
 
+            Exception failure = null;
+
             try
             {
                 if (_apply)
                 {
                     if (_aborted)
                     {
+                        TweakBackup backup = _session != null ? _session.ToBackup() : null;
                         TweakBackupSession.End();
+
+                        if (backup != null && backup.HasData)
+                        {
+                            // Твик упал на середине: сохраняем собранный бэкап
+                            // и сразу откатываем то, что успели изменить.
+                            try
+                            {
+                                AppServices.Tweaks.MarkApplied(_tweakId, backup);
+                                if (!AppServices.Tweaks.Restore(_tweakId))
+                                {
+                                    Log.Error(_category, "не удалось полностью отменить частичные изменения", null);
+                                }
+                                else
+                                {
+                                    Log.Info(_category, "частичные изменения отменены");
+                                }
+                            }
+                            catch (Exception rollbackError)
+                            {
+                                Log.Error(_category, "ошибка отката частичных изменений", rollbackError);
+                            }
+                        }
+
                         Log.Warn(_category, "твик не применён: выполнение прервано ошибкой");
                     }
                     else
                     {
                         TweakBackup backup = _session != null ? _session.ToBackup() : null;
                         TweakBackupSession.End();
-                        AppServices.Tweaks.MarkApplied(_tweakId, backup);
+                        try
+                        {
+                            AppServices.Tweaks.MarkApplied(_tweakId, backup);
+                        }
+                        catch (Exception ex)
+                        {
+                            Log.Error(_category, "ошибка сохранения состояния твика", ex);
+                            failure = ex;
+                        }
                     }
                 }
                 else
                 {
-                    AppServices.Tweaks.Restore(_tweakId);
+                    try
+                    {
+                        if (!AppServices.Tweaks.Restore(_tweakId))
+                        {
+                            failure = new InvalidOperationException(
+                                "Не удалось полностью восстановить прежние значения. Бэкап сохранён — повторите откат.");
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Error(_category, "ошибка отката твика", ex);
+                        failure = ex;
+                    }
                 }
             }
-            catch (Exception ex)
+            finally
             {
-                Log.Error(_category, "ошибка сохранения состояния твика", ex);
+                Log.Info(_category, string.Format(
+                    CultureInfo.InvariantCulture,
+                    "{0} завершено за {1} мс",
+                    _action,
+                    _watch.ElapsedMilliseconds));
             }
 
-            Log.Info(_category, string.Format(
-                CultureInfo.InvariantCulture,
-                "{0} завершено за {1} мс",
-                _action,
-                _watch.ElapsedMilliseconds));
+            if (failure != null)
+            {
+                throw failure;
+            }
         }
     }
 }

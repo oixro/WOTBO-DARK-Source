@@ -106,13 +106,11 @@ namespace WOTBO.Services.Tweaks
                     context,
                     "Перед отключением выключите в «Безопасности Windows» защиту от подделки " +
                     "и защиту в реальном времени.");
-                return;
             }
 
             if (!DefenderEngine.EnsurePayload(context.Log))
             {
                 Fail(context, "не удалось распаковать движок Defender");
-                return;
             }
 
             DefenderRunResult prepared = DefenderEngine.Run(
@@ -125,7 +123,6 @@ namespace WOTBO.Services.Tweaks
             if (prepared == null || !prepared.Ok)
             {
                 Fail(context, "не удалось создать бэкап Defender");
-                return;
             }
 
             DefenderEngine.MirrorBackup(context.Log);
@@ -188,21 +185,27 @@ namespace WOTBO.Services.Tweaks
             {
                 context.Log.Warn(LogCategory, "нет бэкапа WOTBO — откат Defender недоступен");
                 Fail(context, "Защитник был отключён не WOTBO, поэтому отката нет.");
-                return;
             }
 
             if (!DefenderEngine.EnsurePayload(context.Log))
             {
                 Fail(context, "не удалось распаковать движок Defender");
-                return;
             }
 
-            DefenderEngine.Run(
+            DefenderRunResult restoreRun = DefenderEngine.Run(
                 context.Processes,
                 context.Log,
                 DefenderEngine.PhaseRestore,
                 false,
                 ApplyTimeoutMs);
+
+            if (restoreRun == null || !restoreRun.Ok)
+            {
+                context.Log.Warn(
+                    LogCategory,
+                    "движок восстановления не подтвердил успех: "
+                    + (restoreRun == null ? "нет результата" : restoreRun.Stage + "/" + restoreRun.Result + " " + restoreRun.Message));
+            }
 
             DefenderVerification verification = DefenderStatus.Verify(
                 context.Processes, context.Log, VerifyTimeoutMs);
@@ -257,6 +260,7 @@ namespace WOTBO.Services.Tweaks
             LastOutcome = DefenderOutcome.Failed;
             LastDetails = message;
             context.Log.Error(LogCategory, message);
+            throw new TweakApplyException(message);
         }
     }
 }

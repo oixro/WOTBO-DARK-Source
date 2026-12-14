@@ -36,6 +36,11 @@ namespace WOTBO.Services.Processes
         {
             try
             {
+                if (string.IsNullOrWhiteSpace(command))
+                {
+                    throw new ArgumentException("пустая команда", nameof(command));
+                }
+
                 _log.Info(Category, "[CMD] Command: " + command);
 
                 var psi = new ProcessStartInfo
@@ -114,6 +119,7 @@ namespace WOTBO.Services.Processes
             catch (Exception ex)
             {
                 _log.Error(Category, "[CMD] Error: " + ex.Message, ex);
+                throw new InvalidOperationException("Не удалось запустить команду: " + command, ex);
             }
         }
 
@@ -150,6 +156,7 @@ namespace WOTBO.Services.Processes
             catch (Exception ex)
             {
                 _log.Error(Category, "[CMD] Не удалось запустить: " + command, ex);
+                throw new InvalidOperationException("Не удалось запустить команду: " + command, ex);
             }
         }
 
@@ -176,10 +183,23 @@ namespace WOTBO.Services.Processes
             catch (Exception ex)
             {
                 _log.Error(Category, "[PowerShell] Не удалось запустить: " + command, ex);
+                throw new InvalidOperationException("Не удалось запустить PowerShell: " + command, ex);
             }
         }
 
         public void RunSuper(string command, string suPath)
+        {
+            ProcessOutput result = RunSuperResult(command, suPath);
+            if (result.ExitCode != 0)
+            {
+                throw new InvalidOperationException(
+                    "Команда с правами администратора завершилась с кодом " + result.ExitCode + ": " + command
+                    + (string.IsNullOrWhiteSpace(result.Text) ? string.Empty : "\n" + result.Text.Trim()));
+            }
+        }
+
+        /// <summary>Как <see cref="RunSuper"/>, но возвращает код возврата и вывод.</summary>
+        public ProcessOutput RunSuperResult(string command, string suPath)
         {
             try
             {
@@ -202,9 +222,27 @@ namespace WOTBO.Services.Processes
                     process.Start();
                     _log.Info(Category, "[SUPER] started pid=" + process.Id);
 
-                    string output = process.StandardOutput.ReadToEnd();
-                    string error = process.StandardError.ReadToEnd();
-                    process.WaitForExit();
+                    // Читаем оба потока одновременно, иначе большой stderr
+                    // переполнит канал и процесс встанет намертво.
+                    Task<string> outputTask = process.StandardOutput.ReadToEndAsync();
+                    Task<string> errorTask = process.StandardError.ReadToEndAsync();
+
+                    bool exited = process.WaitForExit(10 * 60 * 1000);
+                    if (!exited)
+                    {
+                        _log.Warn(Category, "[SUPER] таймаут, завершаем процесс: " + command);
+                        try
+                        {
+                            process.Kill();
+                        }
+                        catch
+                        {
+                        }
+                    }
+
+                    Task.WaitAll(new Task[] { outputTask, errorTask }, 10000);
+                    string output = outputTask.IsCompleted ? outputTask.Result : string.Empty;
+                    string error = errorTask.IsCompleted ? errorTask.Result : string.Empty;
 
                     string result = output + error;
                     if (!string.IsNullOrEmpty(result))
@@ -212,7 +250,8 @@ namespace WOTBO.Services.Processes
                         _log.Debug(Category, "[SUPER] " + result);
                     }
 
-                    if (process.ExitCode == 0)
+                    int code = exited ? process.ExitCode : -1;
+                    if (code == 0)
                     {
                         _log.Info(
                             Category,
@@ -220,16 +259,20 @@ namespace WOTBO.Services.Processes
                     }
                     else
                     {
-                        _log.Warn(
+                        _log.Error(
                             Category,
-                            "[SUPER] exit=" + process.ExitCode
-                            + " за " + watch.ElapsedMilliseconds + " мс: " + command);
+                            "[SUPER] exit=" + code
+                            + " за " + watch.ElapsedMilliseconds + " мс: " + command,
+                            null);
                     }
+
+                    return new ProcessOutput(result, code);
                 }
             }
             catch (Exception ex)
             {
                 _log.Error(Category, "[SUPER] Произошла ошибка: " + ex.Message, ex);
+                return new ProcessOutput(ex.Message, -1);
             }
         }
 

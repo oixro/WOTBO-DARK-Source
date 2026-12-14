@@ -101,9 +101,15 @@ namespace WOTBO.Services.Tweaks
     {
         protected abstract TweakValue[] Values { get; }
 
+        /// <summary>Значения с учётом системы (например, все NVIDIA-адаптеры).</summary>
+        protected virtual TweakValue[] ValuesFor(TweakContext context)
+        {
+            return Values;
+        }
+
         public override TweakState Detect(TweakContext context)
         {
-            TweakValue[] values = Values;
+            TweakValue[] values = ValuesFor(context);
             if (values == null || values.Length == 0)
             {
                 return TweakState.NotApplied;
@@ -116,7 +122,14 @@ namespace WOTBO.Services.Tweaks
 
         public override void Apply(TweakContext context)
         {
-            foreach (TweakValue value in Values)
+            TweakValue[] values = ValuesFor(context);
+            if (values == null || values.Length == 0)
+            {
+                throw new TweakApplyException(
+                    "Не найден подходящий видеоадаптер NVIDIA (ветки 000N в классе дисплеев).");
+            }
+
+            foreach (TweakValue value in values)
             {
                 context.Registry.WriteValue(value.Hive, value.Path, value.Name, value.Value, value.Kind);
             }

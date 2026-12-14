@@ -168,16 +168,27 @@ namespace WOTBO.UI
             if (_finished) return;
 
             Canceled = true;
+            _cancel.Enabled = false;
+
+            if (_client == null)
+            {
+                TryDelete();
+                Finish();
+                return;
+            }
 
             try
             {
-                if (_client != null) _client.CancelAsync();
+                // OnCompleted придёт после CancelAsync, удалит частичный
+                // файл и закроет окно. Раньше Finish() отписывал обработчик
+                // сразу, и недокачанный файл оставался на диске.
+                _client.CancelAsync();
             }
             catch
             {
+                TryDelete();
+                Finish();
             }
-
-            Finish();
         }
 
         private void OnProgress(object sender, DownloadProgressChangedEventArgs e)

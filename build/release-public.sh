@@ -181,6 +181,7 @@ info "заметки: $(printf '%s' "$NOTES" | head -n1)"
 
 # ------------------------------------------------------------- assemble ----
 cp "$ARTIFACT" "$TMP_DIR/public/WOTBO.exe"
+printf '%s\n' "$SHA" > "$TMP_DIR/public/WOTBO.exe.sha256"
 printf '%s\n' "$DISPLAY_VERSION" > "$TMP_DIR/public/ver.json"
 printf '%s\n' "$NOTES" > "$TMP_DIR/public/lastchange.json"
 
@@ -204,6 +205,7 @@ push_step() {
 }
 
 push_step "WOTBO.exe" "WOTBO $DISPLAY_VERSION: exe"
+push_step "WOTBO.exe.sha256" "WOTBO $DISPLAY_VERSION: sha256"
 push_step "ver.json" "WOTBO $DISPLAY_VERSION: version"
 push_step "lastchange.json" "WOTBO $DISPLAY_VERSION: changes"
 

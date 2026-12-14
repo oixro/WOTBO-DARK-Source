@@ -1,13 +1,11 @@
 using System;
+using System.IO;
 using Microsoft.Win32;
 using WOTBO.Services.Registry;
 
 namespace WOTBO.Services.Tweaks
 {
-    /// <summary>
-    /// Registry-часть аудио-твика. Сам .reg-пакет запускает MainForm,
-    /// потому что он идёт через su.exe.
-    /// </summary>
+    /// <summary>Аудио-твик: BackgroundAudioPolicy + параметры Audio.</summary>
     public sealed class AudioTweak : TweakBase
     {
         public override string Id
@@ -35,8 +33,17 @@ namespace WOTBO.Services.Tweaks
 
         public override void Apply(TweakContext context)
         {
+            string reg = Path.Combine(context.Workspace.Root, "Audio_Lantency.reg");
+            if (!File.Exists(reg))
+            {
+                throw new TweakApplyException("Не найден Audio_Lantency.reg в рабочей папке.");
+            }
+
+            // Бэкап значений .reg до импорта: откат вернёт точные прежние
+            // значения, включая AllowMultipleBackgroundTasks и InactivityTimeoutMs.
+            context.BackupRegFile(reg);
             context.Processes.RunSuper(
-                "regedit /s \"" + context.Workspace.Root + "\\Audio_Lantency.reg\"",
+                "regedit /s \"" + reg + "\"",
                 context.Workspace.SuExecutable);
             context.Registry.WriteValue(RegistryHive.LocalMachine, RegistryPaths.Audio, "DisableSpatialOnComboEndpoints", 1, RegistryValueKind.DWord);
             context.Registry.WriteValue(RegistryHive.LocalMachine, RegistryPaths.Audio, "DisableProtectedAudioDG", 1, RegistryValueKind.DWord);
@@ -45,9 +52,20 @@ namespace WOTBO.Services.Tweaks
 
         public override void Rollback(TweakContext context)
         {
-            context.Processes.RunSuper(
-                "regedit /s \"" + context.Workspace.Root + "\\Audio_Lantency_delete.reg\"",
-                context.Workspace.SuExecutable);
+            // При наличии бэкапа точное восстановление делает TweakScope.Restore.
+            if (context.Store.HasBackup(Id))
+            {
+                return;
+            }
+
+            string reg = Path.Combine(context.Workspace.Root, "Audio_Lantency_delete.reg");
+            if (File.Exists(reg))
+            {
+                context.Processes.RunSuper(
+                    "regedit /s \"" + reg + "\"",
+                    context.Workspace.SuExecutable);
+            }
+
             context.Registry.WriteValue(RegistryHive.LocalMachine, RegistryPaths.Audio, "DisableSpatialOnComboEndpoints", 0, RegistryValueKind.DWord);
             context.Registry.DeleteValue(RegistryHive.LocalMachine, RegistryPaths.Audio, "DisableProtectedAudioDG");
             context.Registry.DeleteValue(RegistryHive.LocalMachine, RegistryPaths.Audio, "DisableProtectedAudio");
