@@ -269,6 +269,19 @@ namespace WOTBO.Services.Defender
             }
         }
 
+        /// <summary>Подготовленный безопасный режим действительно ждёт перезагрузку.</summary>
+        public static bool IsArmedPending()
+        {
+            DefenderRunResult state = ReadState();
+            if (state == null || string.IsNullOrEmpty(state.Stage))
+            {
+                return false;
+            }
+
+            return string.Equals(state.Stage, "prepared", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(state.Stage, "applying", StringComparison.OrdinalIgnoreCase);
+        }
+
         /// <summary>Фаза уже подготовлена, но ещё не применена (ждёт перезагрузку).</summary>
         public static bool IsPending()
         {

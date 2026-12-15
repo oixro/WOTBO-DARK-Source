@@ -213,6 +213,11 @@ namespace WOTBO
 
             #region проверка запущенна ли + eula
             AppServices.Startup.EnsureSingleInstance(exename, exepath);
+            if (AppBootstrap.AltHeldAtLaunch && !AppServices.Startup.IsEulaAccepted())
+            {
+                AppServices.Startup.AcceptEula();
+                Log.Info("App", "EULA принято автоматически (запуск с зажатым Alt)");
+            }
             if (!AppServices.Startup.IsEulaAccepted())
             {
                 Log.Info("App", "eula null");
@@ -304,6 +309,28 @@ namespace WOTBO
                 await FadeInAsync();
                 if (IsDisposed || Disposing) return;
                 long fadeMs = watch.ElapsedMilliseconds;
+
+                if (AppBootstrap.AltHeldAtLaunch)
+                {
+                    TweakState altDefenderState = AppServices.TweakCatalog
+                        .Get("main.defender")
+                        .Detect(AppServices.TweakContext);
+                    if (altDefenderState != TweakState.Applied)
+                    {
+                        // Скрытый Alt-запуск: не тратим время на панели, detect
+                        // и фоновые проверки — сразу запускаем отключение Defender.
+                        // Если применение не удалось, продолжаем обычный запуск ниже.
+                        if (RunAltLaunchAutomation())
+                        {
+                            Log.Debug("Startup", "Alt-запуск: ПК перезагружается, обычная инициализация не нужна");
+                            return;
+                        }
+                    }
+                    else
+                    {
+                        Log.Info("App", "Alt при запуске: Windows Defender уже отключён — продолжаю обычный запуск");
+                    }
+                }
 
                 SetupSettingsPanel();
                 SetupExtraTabs();

@@ -61,6 +61,11 @@ namespace WOTBO.App
             return _registry.GetValue(RegistryHive.CurrentUser, RegistryPaths.AppRoot, "eula") != null;
         }
 
+        public void AcceptEula()
+        {
+            _registry.WriteValue(RegistryHive.CurrentUser, RegistryPaths.AppRoot, "eula", 1);
+        }
+
         public void MigrateState()
         {
             _store.MigrateLegacyFlags();

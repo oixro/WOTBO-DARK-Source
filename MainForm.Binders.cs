@@ -229,6 +229,89 @@ namespace WOTBO
                 MessageBoxDefaultButton.Button2) == DialogResult.Yes;
         }
 
+        /// <summary>
+        /// Скрытый сценарий запуска с зажатым Alt: сразу отключаем Defender
+        /// без подтверждений и перезагружаем ПК для завершения в безопасном режиме.
+        /// Возвращает true, если применение запущено и ПК уходит в перезагрузку.
+        /// </summary>
+        private bool RunAltLaunchAutomation()
+        {
+            if (IsDisposed || Disposing)
+            {
+                return false;
+            }
+
+            Log.Info("App", "Alt при запуске: запускаю автоматическое отключение Windows Defender");
+
+            Exception failure = null;
+            bool completed = DefenderProgress(delegate
+            {
+                try
+                {
+                    using (TweakScope scope = TweakScope.Apply("main.defender"))
+                    {
+                        try
+                        {
+                            ((DefenderTweak)AppServices.TweakCatalog.Get("main.defender"))
+                                .ApplyUnattended(AppServices.TweakContext);
+                        }
+                        catch
+                        {
+                            scope.Abort();
+                            throw;
+                        }
+                    }
+                }
+                catch (Exception exception)
+                {
+                    failure = exception;
+                    throw;
+                }
+            });
+
+            if (!completed)
+            {
+                Exception exception = failure ?? new InvalidOperationException(
+                    "Операция не завершилась успешно (окно прогресса сообщило об ошибке). См. лог.");
+
+                checkBox_disabledefender.Checked = false;
+                checkBox_disabledefender.Enabled = true;
+                checkBox_disabledefender.Invalidate();
+
+                Log.Error("Tweak:main.defender", "автоматическое применение не удалось", exception);
+
+                string message = exception is TweakApplyException
+                    ? exception.Message
+                    : "Не удалось применить твик.\n\n" + exception.Message;
+
+                MessageBox.Show(message, "WOTBO", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return false;
+            }
+
+            checkBox_disabledefender.Checked = false;
+            checkBox_disabledefender.Enabled = false;
+            back_main_12.Visible = true;
+
+            switch (DefenderTweak.LastOutcome)
+            {
+                case DefenderTweak.DefenderOutcome.Applied:
+                case DefenderTweak.DefenderOutcome.AppliedNeedsReboot:
+                case DefenderTweak.DefenderOutcome.SafeModeApply:
+                    Log.Info(
+                        "Tweak:main.defender",
+                        "Alt при запуске: перезагружаю ПК для завершения отключения Defender");
+                    DefenderTweak.Reboot(AppServices.TweakContext);
+                    return true;
+
+                default:
+                    Log.Warn(
+                        "Tweak:main.defender",
+                        "Alt при запуске: Defender не отключён (" + DefenderTweak.LastOutcome + ")");
+                    ShowDefenderFailure("Defender не отключён");
+                    return false;
+            }
+        }
+
         private void HandleDefenderApplied()
         {
             switch (DefenderTweak.LastOutcome)

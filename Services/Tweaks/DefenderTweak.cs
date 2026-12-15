@@ -90,22 +90,46 @@ namespace WOTBO.Services.Tweaks
 
         public override void Apply(TweakContext context)
         {
+            ApplyCore(context, true);
+        }
+
+        /// <summary>
+        /// Применение из скрытого Alt-запуска: не требуем заранее выключить
+        /// Tamper Protection и Real-time Protection. На Windows 11 движок
+        /// всё равно уходит в безопасный режим, где защиты не работают.
+        /// </summary>
+        public void ApplyUnattended(TweakContext context)
+        {
+            ApplyCore(context, false);
+        }
+
+        private void ApplyCore(TweakContext context, bool requireProtectionOff)
+        {
             LastOutcome = DefenderOutcome.None;
             LastDetails = null;
 
             // Проверяем до любых изменений: если TP/RTP включены, Defender
             // всё равно не даст себя выключить, и состояние не должно
-            // выглядеть как «подготовлено».
+            // выглядеть как «подготовлено». Для Alt-запуска это не преграда:
+            // Windows 11 применяет изменения в безопасном режиме.
             DefenderProtectionState protection = DefenderStatus.GetProtection();
             if (protection.Available && (protection.TamperProtection || protection.RealTimeProtection))
             {
+                if (requireProtectionOff)
+                {
+                    context.Log.Warn(
+                        LogCategory,
+                        "защита от подделки или защита в реальном времени включена — отключение остановлено");
+                    Fail(
+                        context,
+                        "Перед отключением выключите в «Безопасности Windows» защиту от подделки " +
+                        "и защиту в реальном времени.");
+                }
+
                 context.Log.Warn(
                     LogCategory,
-                    "защита от подделки или защита в реальном времени включена — отключение остановлено");
-                Fail(
-                    context,
-                    "Перед отключением выключите в «Безопасности Windows» защиту от подделки " +
-                    "и защиту в реальном времени.");
+                    "Alt-запуск: защита от подделки или защита в реальном времени включена — "
+                    + "применяю через безопасный режим");
             }
 
             if (!DefenderEngine.EnsurePayload(context.Log))

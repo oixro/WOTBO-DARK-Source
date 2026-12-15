@@ -629,10 +629,12 @@ function Invoke-Apply {
         Write-Log 'safe mode was requested but the current boot is normal, skipping'
         if ($journal.stage -ne 'applied' -and $journal.stage -ne 'restored') {
             Write-State 'blocked' 'blocked' 'not booted in safe mode'
-        } else {
-            Remove-StageTasks
-            Remove-ArmedHelpers
         }
+        # Задача/служба могли остаться после аварийного завершения в safe mode.
+        # В обычной загрузке они больше не нужны — снимаем хвосты и safeboot.
+        Remove-SafeBoot | Out-Null
+        Remove-StageTasks
+        Remove-ArmedHelpers
         return
     }
 
@@ -912,10 +914,12 @@ function Invoke-Restore {
         Write-Log 'safe mode was requested but the current boot is normal, skipping'
         if ($journal.stage -ne 'applied' -and $journal.stage -ne 'restored') {
             Write-State 'blocked' 'blocked' 'not booted in safe mode'
-        } else {
-            Remove-StageTasks
-            Remove-ArmedHelpers
         }
+        # Задача/служба могли остаться после аварийного завершения в safe mode.
+        # В обычной загрузке они больше не нужны — снимаем хвосты и safeboot.
+        Remove-SafeBoot | Out-Null
+        Remove-StageTasks
+        Remove-ArmedHelpers
         return
     }
 

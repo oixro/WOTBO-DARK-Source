@@ -115,7 +115,7 @@ namespace WOTBO.Services.Defender
         {
             get
             {
-                return DefenderEngine.IsPending()
+                return DefenderEngine.IsArmedPending()
                     && File.Exists(DefenderPaths.StageRunner);
             }
         }
