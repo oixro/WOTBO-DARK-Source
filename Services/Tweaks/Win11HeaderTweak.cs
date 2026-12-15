@@ -6,15 +6,16 @@ using WOTBO.Services.Registry;
 namespace WOTBO.Services.Tweaks
 {
     /// <summary>
-    /// Возврат старой шапки проводника Windows 11. Требует готовый
-    /// FixByVlado.dll: без него запись CLSID ломает проводник, поэтому
-    /// твик громко отказывается работать на чистой системе.
+    /// Классическая шапка проводника Windows 11.
+    ///
+    /// Штатная Windows.UI.FileExplorer.dll отвечает за новый XAML-остров
+    /// шапки. Если в InProcServer32 указать заведомо несуществующую
+    /// библиотеку (маркер <c>wotbo</c>), проводник не поднимает XAML-шапку
+    /// и возвращается к классической ленте. Отдельный FixByVlado.dll не нужен.
     /// </summary>
     public sealed class Win11HeaderTweak : TweakBase
     {
-        private static readonly string DefaultDll = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.Windows),
-            @"System32\FixByVlado.dll");
+        private const string HeaderMarker = "wotbo";
         private static readonly string OriginalDll = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.Windows),
             @"System32\Windows.UI.FileExplorer.dll");
@@ -22,39 +23,42 @@ namespace WOTBO.Services.Tweaks
         public override string Id { get { return "ui.win11header"; } }
         public override string Category { get { return "UI"; } }
 
+        private static string InProcPath
+        {
+            get { return RegistryPaths.Win11HeaderClsid + @"\InProcServer32"; }
+        }
+
         public override TweakState Detect(TweakContext context)
         {
-            if (!File.Exists(DefaultDll))
-            {
-                return TweakState.Unavailable;
-            }
-
             object current = context.Registry.GetValue(
-                RegistryHive.ClassesRoot,
-                RegistryPaths.Win11HeaderClsid + @"\InProcServer32",
-                string.Empty);
+                RegistryHive.ClassesRoot, InProcPath, string.Empty);
+            string value = Convert.ToString(current) ?? string.Empty;
 
-            return Convert.ToString(current).IndexOf("FixByVlado", StringComparison.OrdinalIgnoreCase) >= 0
+            // Старые версии писали FixByVlado: считаем это применённым
+            // состоянием, чтобы откат мог вернуть штатную библиотеку.
+            return value.IndexOf(HeaderMarker, StringComparison.OrdinalIgnoreCase) >= 0
+                || value.IndexOf("FixByVlado", StringComparison.OrdinalIgnoreCase) >= 0
                 ? TweakState.Applied
                 : TweakState.NotApplied;
         }
 
         public override void Apply(TweakContext context)
         {
-            if (!File.Exists(DefaultDll))
-            {
-                throw new TweakApplyException(
-                    "Не найден " + DefaultDll + ".\n\n" +
-                    "Без этого DLL твик сломает проводник. Скопируйте FixByVlado.dll в System32 и повторите.");
-            }
-
             context.BackupRegistryKey(RegistryHive.ClassesRoot, RegistryPaths.Win11HeaderClsid);
             context.Registry.WriteValue(
                 RegistryHive.ClassesRoot,
-                RegistryPaths.Win11HeaderClsid + @"\InProcServer32",
+                InProcPath,
                 string.Empty,
-                DefaultDll,
+                HeaderMarker,
                 RegistryValueKind.String);
+
+            object check = context.Registry.GetValue(RegistryHive.ClassesRoot, InProcPath, string.Empty);
+            if (Convert.ToString(check).IndexOf(HeaderMarker, StringComparison.OrdinalIgnoreCase) < 0)
+            {
+                throw new TweakApplyException(
+                    "Не удалось включить классическую шапку: InProcServer32 не изменился.");
+            }
+
             RestartExplorer(context);
         }
 
@@ -65,7 +69,7 @@ namespace WOTBO.Services.Tweaks
             {
                 context.Registry.WriteValue(
                     RegistryHive.ClassesRoot,
-                    RegistryPaths.Win11HeaderClsid + @"\InProcServer32",
+                    InProcPath,
                     string.Empty,
                     OriginalDll,
                     RegistryValueKind.String);

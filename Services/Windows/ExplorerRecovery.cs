@@ -107,8 +107,9 @@ namespace WOTBO.Services.Windows
         }
 
         /// <summary>
-        /// Если после отката InProcServer32 всё ещё указывает на FixByVlado —
-        /// возвращаем штатную библиотеку XAML-острова.
+        /// Если после отката InProcServer32 указывает не на штатную
+        /// библиотеку XAML-острова (например, остался маркер wotbo или
+        /// старый FixByVlado) — возвращаем Windows.UI.FileExplorer.dll.
         /// </summary>
         private static void RestoreExplorerIsland()
         {
@@ -117,7 +118,10 @@ namespace WOTBO.Services.Windows
                 object current = AppServices.Registry.GetValue(
                     RegistryHive.ClassesRoot, InProcKey, string.Empty);
 
-                if (Convert.ToString(current).IndexOf("FixByVlado", StringComparison.OrdinalIgnoreCase) < 0)
+                if (string.Equals(
+                    Convert.ToString(current),
+                    FileExplorerDll,
+                    StringComparison.OrdinalIgnoreCase))
                 {
                     return;
                 }
@@ -134,7 +138,10 @@ namespace WOTBO.Services.Windows
 
                     object check = AppServices.Registry.GetValue(
                         RegistryHive.ClassesRoot, InProcKey, string.Empty);
-                    fixedBySuper = Convert.ToString(check).IndexOf("FixByVlado", StringComparison.OrdinalIgnoreCase) < 0;
+                    fixedBySuper = string.Equals(
+                        Convert.ToString(check),
+                        FileExplorerDll,
+                        StringComparison.OrdinalIgnoreCase);
                 }
                 catch (Exception exception)
                 {

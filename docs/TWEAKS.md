@@ -52,7 +52,7 @@ public interface ITweak
 | `pro.bufferbloat` | `netsh int tcp` | `autotuninglevel=disabled/normal` |
 | `ui.buttons` | `HKCU\Control Panel\Desktop\WindowMetrics` | `CaptionHeight/Width=-270` |
 | `ui.explorerrestart` | `HKCR\DesktopBackground\Shell\explorer` | пункт перезапуска проводника |
-| `ui.win11header` | `HKCR\CLSID\{6480100b-...}\InProcServer32` | `FixByVlado` через `su.exe` |
+| `ui.win11header` | `HKCR\CLSID\{6480100b-...}\InProcServer32` | маркер `wotbo` вместо `Windows.UI.FileExplorer.dll`; запись через `su.exe` |
 | `ui.ffmpeg` | `C:\Windows\ffmpeg.exe` + SystemFileAssociations | последний essentials build через GitHub API |
 | `gpu.ansel` | `NvCameraEnable.exe` | `on/off`; detect через утилиту |
 | `extra.compactos` | `compact /CompactOS:always` | односторонняя |
