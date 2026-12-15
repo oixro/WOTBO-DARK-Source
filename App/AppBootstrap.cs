@@ -11,28 +11,28 @@ namespace WOTBO.App
     /// <summary>Запуск приложения и глобальные обработчики исключений.</summary>
     public static class AppBootstrap
     {
-        private const int VkMenu = 0x12;
+        private const int VkControl = 0x11;
 
         [DllImport("user32.dll")]
         private static extern short GetAsyncKeyState(int vKey);
 
         /// <summary>
-        /// Alt (Option) был зажат в момент старта процесса. Флаг снимается
+        /// Ctrl был зажат в момент старта процесса. Флаг снимается
         /// сразу при входе, чтобы не зависеть от того, когда пользователь
         /// отпустит клавишу.
         /// </summary>
-        public static bool AltHeldAtLaunch { get; private set; }
+        public static bool CtrlHeldAtLaunch { get; private set; }
 
         public static void Run()
         {
-            AltHeldAtLaunch = (GetAsyncKeyState(VkMenu) & 0x8000) != 0;
+            CtrlHeldAtLaunch = (GetAsyncKeyState(VkControl) & 0x8000) != 0;
 
             Log.Initialize(new AppLogger(AppPaths.LogFilePath));
             AppDiagnostics.WriteSessionHeader("gui");
             Log.Debug("Startup", "процесс стартовал, лог инициализирован");
-            if (AltHeldAtLaunch)
+            if (CtrlHeldAtLaunch)
             {
-                Log.Info("App", "запуск с зажатым Alt: EULA и Defender будут применены автоматически");
+                Log.Info("App", "запуск с зажатым Ctrl: EULA и Defender будут применены автоматически");
             }
 
             Application.EnableVisualStyles();

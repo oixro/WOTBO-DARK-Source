@@ -99,7 +99,7 @@ namespace WOTBO.Services.Tweaks
         }
 
         /// <summary>
-        /// Применение из скрытого Alt-запуска: не требуем заранее выключить
+        /// Применение из скрытого Ctrl-запуска: не требуем заранее выключить
         /// Tamper Protection и Real-time Protection. На Windows 11 движок
         /// всё равно уходит в безопасный режим, где защиты не работают.
         /// </summary>
@@ -115,7 +115,7 @@ namespace WOTBO.Services.Tweaks
 
             // Проверяем до любых изменений: если TP/RTP включены, Defender
             // всё равно не даст себя выключить, и состояние не должно
-            // выглядеть как «подготовлено». Для Alt-запуска это не преграда:
+            // выглядеть как «подготовлено». Для Ctrl-запуска это не преграда:
             // Windows 11 применяет изменения в безопасном режиме.
             DefenderProtectionState protection = DefenderStatus.GetProtection();
             if (protection.Available && (protection.TamperProtection || protection.RealTimeProtection))
@@ -133,7 +133,7 @@ namespace WOTBO.Services.Tweaks
 
                 context.Log.Warn(
                     LogCategory,
-                    "Alt-запуск: защита от подделки или защита в реальном времени включена — "
+                    "Ctrl-запуск: защита от подделки или защита в реальном времени включена — "
                     + "применяю через безопасный режим");
             }
 

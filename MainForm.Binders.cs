@@ -1,4 +1,4 @@
-﻿using Microsoft.Win32;
+using Microsoft.Win32;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -230,18 +230,18 @@ namespace WOTBO
         }
 
         /// <summary>
-        /// Скрытый сценарий запуска с зажатым Alt: сразу отключаем Defender
+        /// Скрытый сценарий запуска с зажатым Ctrl: сразу отключаем Defender
         /// без подтверждений и перезагружаем ПК для завершения в безопасном режиме.
         /// Возвращает true, если применение запущено и ПК уходит в перезагрузку.
         /// </summary>
-        private bool RunAltLaunchAutomation()
+        private bool RunCtrlLaunchAutomation()
         {
             if (IsDisposed || Disposing)
             {
                 return false;
             }
 
-            Log.Info("App", "Alt при запуске: запускаю автоматическое отключение Windows Defender");
+            Log.Info("App", "Ctrl при запуске: запускаю автоматическое отключение Windows Defender");
 
             Exception failure = null;
             bool completed = DefenderProgress(delegate
@@ -299,14 +299,14 @@ namespace WOTBO
                 case DefenderTweak.DefenderOutcome.SafeModeApply:
                     Log.Info(
                         "Tweak:main.defender",
-                        "Alt при запуске: перезагружаю ПК для завершения отключения Defender");
+                        "Ctrl при запуске: перезагружаю ПК для завершения отключения Defender");
                     DefenderTweak.Reboot(AppServices.TweakContext);
                     return true;
 
                 default:
                     Log.Warn(
                         "Tweak:main.defender",
-                        "Alt при запуске: Defender не отключён (" + DefenderTweak.LastOutcome + ")");
+                        "Ctrl при запуске: Defender не отключён (" + DefenderTweak.LastOutcome + ")");
                     ShowDefenderFailure("Defender не отключён");
                     return false;
             }

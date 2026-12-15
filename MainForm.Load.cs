@@ -213,10 +213,10 @@ namespace WOTBO
 
             #region проверка запущенна ли + eula
             AppServices.Startup.EnsureSingleInstance(exename, exepath);
-            if (AppBootstrap.AltHeldAtLaunch && !AppServices.Startup.IsEulaAccepted())
+            if (AppBootstrap.CtrlHeldAtLaunch && !AppServices.Startup.IsEulaAccepted())
             {
                 AppServices.Startup.AcceptEula();
-                Log.Info("App", "EULA принято автоматически (запуск с зажатым Alt)");
+                Log.Info("App", "EULA принято автоматически (запуск с зажатым Ctrl)");
             }
             if (!AppServices.Startup.IsEulaAccepted())
             {
@@ -310,25 +310,25 @@ namespace WOTBO
                 if (IsDisposed || Disposing) return;
                 long fadeMs = watch.ElapsedMilliseconds;
 
-                if (AppBootstrap.AltHeldAtLaunch)
+                if (AppBootstrap.CtrlHeldAtLaunch)
                 {
                     TweakState altDefenderState = AppServices.TweakCatalog
                         .Get("main.defender")
                         .Detect(AppServices.TweakContext);
                     if (altDefenderState != TweakState.Applied)
                     {
-                        // Скрытый Alt-запуск: не тратим время на панели, detect
+                        // Скрытый Ctrl-запуск: не тратим время на панели, detect
                         // и фоновые проверки — сразу запускаем отключение Defender.
                         // Если применение не удалось, продолжаем обычный запуск ниже.
-                        if (RunAltLaunchAutomation())
+                        if (RunCtrlLaunchAutomation())
                         {
-                            Log.Debug("Startup", "Alt-запуск: ПК перезагружается, обычная инициализация не нужна");
+                            Log.Debug("Startup", "Ctrl-запуск: ПК перезагружается, обычная инициализация не нужна");
                             return;
                         }
                     }
                     else
                     {
-                        Log.Info("App", "Alt при запуске: Windows Defender уже отключён — продолжаю обычный запуск");
+                        Log.Info("App", "Ctrl при запуске: Windows Defender уже отключён — продолжаю обычный запуск");
                     }
                 }
 
