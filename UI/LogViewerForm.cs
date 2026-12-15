@@ -1061,6 +1061,17 @@ namespace WOTBO.UI
                 {
                     e.Graphics.FillRectangle(brush, ClientRectangle);
                 }
+
+                // Нижняя разделительная линия шапки должна проходить и под кнопками.
+                using (var pen = new Pen(HeaderBorderColor))
+                {
+                    e.Graphics.DrawLine(
+                        pen,
+                        0,
+                        ClientRectangle.Height - 1,
+                        ClientRectangle.Width,
+                        ClientRectangle.Height - 1);
+                }
             }
 
             protected override void OnMouseEnter(EventArgs e)
