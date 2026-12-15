@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.Windows.Forms;
+using WOTBO.App;
 
 namespace WOTBO.UI
 {
@@ -14,6 +15,94 @@ namespace WOTBO.UI
         private static Control _reference;
         private static float _designWidth;
         private static float _referenceWidth;
+        private static float? _userScale;
+
+        /// <summary>
+        /// Пользовательский масштаб интерфейса из настроек (1.0 = 100 %).
+        /// Читается один раз при старте: новая настройка применяется после
+        /// перезапуска WOTBO.
+        /// </summary>
+        public static float UserScale
+        {
+            get
+            {
+                if (_userScale == null)
+                {
+                    _userScale = AppSettings.UiScalePercent / 100f;
+                }
+
+                return _userScale.Value;
+            }
+        }
+
+        /// <summary>Размер шрифта в пунктах с учётом пользовательского масштаба.</summary>
+        public static float FontPoints(float points)
+        {
+            return points * UserScale;
+        }
+
+        /// <summary>
+        /// Масштабирует шрифты дизайнерской формы после <see cref="Control.Scale"/>:
+        /// Control.Scale меняет только размеры, а размер текста остаётся прежним.
+        /// Наследуемые шрифты не трогаем — они меняются вместе с родителем.
+        /// </summary>
+        public static void ScaleFonts(Control root, float factor)
+        {
+            if (root == null || Math.Abs(factor - 1f) < 0.001f)
+            {
+                return;
+            }
+
+            if (root.Font != null)
+            {
+                root.Font = ScaleFont(root.Font, factor);
+            }
+
+            ScaleChildFonts(root, factor);
+        }
+
+        private static void ScaleChildFonts(Control parent, float factor)
+        {
+            System.Drawing.Font parentFont = parent.Font;
+            foreach (Control child in parent.Controls)
+            {
+                System.Drawing.Font childFont = child.Font;
+                if (childFont != null && !ReferenceEquals(childFont, parentFont))
+                {
+                    child.Font = ScaleFont(childFont, factor);
+                }
+
+                ScaleChildFonts(child, factor);
+            }
+        }
+
+        private static System.Drawing.Font ScaleFont(System.Drawing.Font font, float factor)
+        {
+            try
+            {
+                return new System.Drawing.Font(
+                    font.FontFamily,
+                    font.Size * factor,
+                    font.Style,
+                    font.Unit,
+                    font.GdiCharSet,
+                    font.GdiVerticalFont);
+            }
+            catch
+            {
+                return font;
+            }
+        }
+
+        /// <summary>Шрифт для окон, которые считают размеры вручную.</summary>
+        public static System.Drawing.Font CreateFont(
+            string family,
+            float points,
+            FontStyle style = FontStyle.Regular,
+            GraphicsUnit unit = GraphicsUnit.Point)
+        {
+            return new System.Drawing.Font(family, FontPoints(points), style, unit);
+        }
 
         /// <summary>
         /// Задаёт контроль, по ширине которого вычисляется масштаб.
@@ -80,7 +169,7 @@ namespace WOTBO.UI
                     {
                         using (Graphics graphics = Graphics.FromHwnd(IntPtr.Zero))
                         {
-                            _screenFactor = graphics.DpiX / 96f;
+                            _screenFactor = graphics.DpiX / 96f * UserScale;
                         }
                     }
                     catch

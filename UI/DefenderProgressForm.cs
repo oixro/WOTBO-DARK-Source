@@ -30,7 +30,7 @@ namespace WOTBO.UI
             ClientSize = new Size(Dpi.Px(430), Dpi.Px(126));
             BackColor = Color.FromArgb(22, 22, 22);
             ForeColor = Color.White;
-            Font = new Font("Tahoma", 8.25f, FontStyle.Regular);
+            Font = Dpi.CreateFont("Tahoma", 8.25f, FontStyle.Regular);
             // Размеры считаем сами: WinForms-автомасштаб в рантайм-формах
             // даёт неверный коэффициент, и текст наезжает друг на друга.
             AutoScaleMode = AutoScaleMode.None;
@@ -41,7 +41,7 @@ namespace WOTBO.UI
                 AutoSize = false,
                 Bounds = new Rectangle(Dpi.Px(14), Dpi.Px(12), Dpi.Px(402), Dpi.Px(20)),
                 Text = "Windows Defender",
-                Font = new Font("Tahoma", 9.75f, FontStyle.Bold),
+                Font = Dpi.CreateFont("Tahoma", 9.75f, FontStyle.Bold),
                 ForeColor = Color.White,
             };
 

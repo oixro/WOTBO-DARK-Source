@@ -249,6 +249,7 @@
     <Compile Include="UI\LogListView.cs" />
     <Compile Include="UI\LogViewerForm.cs" />
     <Compile Include="UI\UpdateChangesForm.cs" />
+    <Compile Include="UI\DarkTrackBar.cs" />
     <Compile Include="UI\NavigationController.cs" />
     <Compile Include="MainForm.cs">
       <SubType>Form</SubType>

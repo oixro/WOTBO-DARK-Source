@@ -106,7 +106,7 @@ namespace WOTBO
                 Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right,
                 AutoSize = false,
                 BackColor = Color.FromArgb(35, 44, 55),
-                Font = new Font(Font.FontFamily, 9.5f, FontStyle.Bold),
+                Font = new Font(Font.FontFamily, Dpi.FontPoints(9.5f), FontStyle.Bold),
                 ForeColor = Color.White,
                 Location = appsContent.Location,
                 Name = "appsLoading",

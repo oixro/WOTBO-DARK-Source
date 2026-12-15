@@ -112,5 +112,114 @@ namespace WOTBO.App
                     value ? 1 : 0);
             }
         }
+
+        /// <summary>
+        /// Максимальный размер wotbo.log в мегабайтах. При достижении лимита
+        /// старые записи удаляются с начала файла. По умолчанию 5 МБ.
+        /// </summary>
+        public static int LogMaxMb
+        {
+            get
+            {
+                object value = AppServices.Registry.GetValue(
+                    RegistryHive.CurrentUser,
+                    RootPath,
+                    WOTBO.Services.Registry.RegistryPaths.LogMaxMb);
+
+                int mb;
+                if (value == null || !int.TryParse(Convert.ToString(value), out mb))
+                {
+                    return DefaultLogMaxMb;
+                }
+
+                return Math.Max(MinLogMaxMb, Math.Min(MaxLogMaxMb, mb));
+            }
+            set
+            {
+                AppServices.Registry.WriteValue(
+                    RegistryHive.CurrentUser,
+                    RootPath,
+                    WOTBO.Services.Registry.RegistryPaths.LogMaxMb,
+                    Math.Max(MinLogMaxMb, Math.Min(MaxLogMaxMb, value)));
+            }
+        }
+
+        public const int MinLogMaxMb = 1;
+        public const int MaxLogMaxMb = 50;
+        public const int DefaultLogMaxMb = 5;
+
+        /// <summary>Имя раздела, открытого последним. Пусто — стартовый экран.</summary>
+        public static string LastTab
+        {
+            get
+            {
+                object value = AppServices.Registry.GetValue(
+                    RegistryHive.CurrentUser,
+                    RootPath,
+                    WOTBO.Services.Registry.RegistryPaths.LastTab);
+
+                return value == null ? string.Empty : Convert.ToString(value) ?? string.Empty;
+            }
+            set
+            {
+                AppServices.Registry.WriteValue(
+                    RegistryHive.CurrentUser,
+                    RootPath,
+                    WOTBO.Services.Registry.RegistryPaths.LastTab,
+                    value ?? string.Empty);
+            }
+        }
+
+        /// <summary>
+        /// Масштаб интерфейса в процентах: 100, 110, 125 или 150.
+        /// Применяется при следующем запуске.
+        /// </summary>
+        public static int UiScalePercent
+        {
+            get
+            {
+                object value = AppServices.Registry.GetValue(
+                    RegistryHive.CurrentUser,
+                    RootPath,
+                    WOTBO.Services.Registry.RegistryPaths.UiScale);
+
+                int percent;
+                if (value == null || !int.TryParse(Convert.ToString(value), out percent))
+                {
+                    return DefaultUiScalePercent;
+                }
+
+                return NormalizeUiScale(percent);
+            }
+            set
+            {
+                AppServices.Registry.WriteValue(
+                    RegistryHive.CurrentUser,
+                    RootPath,
+                    WOTBO.Services.Registry.RegistryPaths.UiScale,
+                    NormalizeUiScale(value));
+            }
+        }
+
+        public static readonly int[] UiScaleChoices = { 100, 110, 125, 150 };
+        public const int DefaultUiScalePercent = 100;
+
+        /// <summary>Ближайший допустимый масштаб из списка.</summary>
+        public static int NormalizeUiScale(int percent)
+        {
+            int best = UiScaleChoices[0];
+            int bestDelta = Math.Abs(percent - best);
+            for (int i = 1; i < UiScaleChoices.Length; i++)
+            {
+                int delta = Math.Abs(percent - UiScaleChoices[i]);
+                if (delta < bestDelta)
+                {
+                    best = UiScaleChoices[i];
+                    bestDelta = delta;
+                }
+            }
+
+            return best;
+        }
     }
 }

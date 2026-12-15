@@ -21,6 +21,11 @@ namespace WOTBO
         private Label label_settings_title;
         private Button settingsLogsButton;
         private Button settingsBetaButton;
+        private Button settingsChannelStableButton;
+        private Button settingsChannelBetaButton;
+        private Label settingsLogSizeLabel;
+        private DarkTrackBar settingsLogSizeSlider;
+        private Button[] settingsScaleButtons;
         private bool betaUpdateBusy;
         private bool betaUpdateCheckRunning;
 
@@ -51,7 +56,9 @@ namespace WOTBO
             MoveToSettings(checkBox_animation, 30, 20);
             MoveToSettings(FindRollback("back_animations"), 30, 0);
 
-            settingsLogsButton = CreateSettingsButton("Открыть журнал", 104, 170);
+            panel_settings.Controls.Add(CreateSettingsHeader("Журнал", 96));
+
+            settingsLogsButton = CreateSettingsButton("Открыть журнал", 116, 170);
             settingsLogsButton.Name = "settings_logs";
             toolTip1.SetToolTip(settingsLogsButton, "Открыть журнал WOTBO (F12)");
             settingsLogsButton.Click += delegate
@@ -61,7 +68,66 @@ namespace WOTBO
             };
             panel_settings.Controls.Add(settingsLogsButton);
 
-            settingsBetaButton = CreateSettingsButton("Обновиться до beta версии", 140, 190);
+            int logMb = AppSettings.LogMaxMb;
+            settingsLogSizeLabel = new Label
+            {
+                AutoSize = true,
+                BackColor = Color.Transparent,
+                ForeColor = Color.White,
+                Font = panel_ui_1.Font,
+                Location = new Point(Dpi.Px(20), Dpi.Px(146)),
+                Name = "settings_log_size_label",
+                Text = "Максимальный размер журнала: " + logMb + " МБ",
+            };
+            panel_settings.Controls.Add(settingsLogSizeLabel);
+
+            settingsLogSizeSlider = new DarkTrackBar
+            {
+                Name = "settings_log_size",
+                Location = new Point(Dpi.Px(20), Dpi.Px(162)),
+                Size = new Size(Dpi.Px(235), Dpi.Px(22)),
+                Minimum = AppSettings.MinLogMaxMb,
+                Maximum = AppSettings.MaxLogMaxMb,
+                Value = logMb,
+            };
+            settingsLogSizeSlider.ValueChanged += delegate
+            {
+                int value = settingsLogSizeSlider.Value;
+                settingsLogSizeLabel.Text = "Максимальный размер журнала: " + value + " МБ";
+                AppSettings.LogMaxMb = value;
+                var logger = Log.Instance as AppLogger;
+                if (logger != null)
+                {
+                    logger.MaxFileBytes = value * 1024L * 1024L;
+                }
+
+                Log.Info("UI", "лимит журнала: " + value + " МБ");
+            };
+            toolTip1.SetToolTip(
+                settingsLogSizeSlider,
+                "При достижении лимита старые записи удаляются с начала файла");
+            panel_settings.Controls.Add(settingsLogSizeSlider);
+
+            panel_settings.Controls.Add(CreateSettingsHeader("Обновления", 192));
+
+            settingsChannelStableButton = CreateSettingsButton("Стабильный", 212, 115);
+            settingsChannelStableButton.Name = "settings_channel_stable";
+            toolTip1.SetToolTip(
+                settingsChannelStableButton,
+                "Публичные версии; beta-сборки не проверяются и не предлагаются");
+            settingsChannelStableButton.Click += delegate { SetBetaChannel(false); };
+            panel_settings.Controls.Add(settingsChannelStableButton);
+
+            settingsChannelBetaButton = CreateSettingsButton("Beta", 212, 84);
+            settingsChannelBetaButton.Name = "settings_channel_beta";
+            settingsChannelBetaButton.Left = Dpi.Px(141);
+            toolTip1.SetToolTip(
+                settingsChannelBetaButton,
+                "Проверять последние сборки master при запуске");
+            settingsChannelBetaButton.Click += delegate { SetBetaChannel(true); };
+            panel_settings.Controls.Add(settingsChannelBetaButton);
+
+            settingsBetaButton = CreateSettingsButton("Обновиться до beta версии", 242, 190);
             settingsBetaButton.Name = "settings_beta";
             toolTip1.SetToolTip(
                 settingsBetaButton,
@@ -69,7 +135,97 @@ namespace WOTBO
             settingsBetaButton.Click += SettingsBetaButton_Click;
             panel_settings.Controls.Add(settingsBetaButton);
 
+            panel_settings.Controls.Add(CreateSettingsHeader("Интерфейс", 278));
+
+            var scaleLabel = new Label
+            {
+                AutoSize = true,
+                BackColor = Color.Transparent,
+                ForeColor = Color.White,
+                Font = panel_ui_1.Font,
+                Location = new Point(Dpi.Px(20), Dpi.Px(296)),
+                Name = "settings_scale_label",
+                Text = "Масштаб интерфейса (после перезапуска):",
+            };
+            panel_settings.Controls.Add(scaleLabel);
+
+            settingsScaleButtons = new Button[AppSettings.UiScaleChoices.Length];
+            for (int i = 0; i < AppSettings.UiScaleChoices.Length; i++)
+            {
+                int percent = AppSettings.UiScaleChoices[i];
+                Button scaleButton = CreateSettingsButton(percent + "%", 314, 54);
+                scaleButton.Name = "settings_scale_" + percent;
+                scaleButton.Left = Dpi.Px(20 + i * 58);
+                scaleButton.Tag = percent;
+                toolTip1.SetToolTip(
+                    scaleButton,
+                    "Масштаб всего интерфейса WOTBO; применится после перезапуска");
+                scaleButton.Click += delegate(object sender, EventArgs args)
+                {
+                    int selected = (int)((Button)sender).Tag;
+                    AppSettings.UiScalePercent = selected;
+                    Log.Info("UI", "масштаб интерфейса: " + selected + "% (после перезапуска)");
+                    UpdateScaleUi();
+                };
+                settingsScaleButtons[i] = scaleButton;
+                panel_settings.Controls.Add(scaleButton);
+            }
+
             UpdateBetaChannelUi();
+            UpdateScaleUi();
+        }
+
+        private Label CreateSettingsHeader(string text, int top)
+        {
+            return new Label
+            {
+                AutoSize = true,
+                BackColor = Color.Transparent,
+                ForeColor = Color.FromArgb(150, 170, 188),
+                Font = new Font(panel_ui_1.Font, FontStyle.Bold),
+                Location = new Point(Dpi.Px(20), Dpi.Px(top)),
+                Text = text,
+            };
+        }
+
+        /// <summary>Переключить канал обновлений: стабильный или beta.</summary>
+        private void SetBetaChannel(bool beta)
+        {
+            if (AppSettings.BetaChannel == beta)
+            {
+                return;
+            }
+
+            AppSettings.BetaChannel = beta;
+            Log.Info(
+                "Update",
+                beta ? "включён beta-канал обновлений" : "включён стабильный канал обновлений");
+            UpdateBetaChannelUi();
+        }
+
+        private void UpdateScaleUi()
+        {
+            if (settingsScaleButtons == null) return;
+
+            int current = AppSettings.UiScalePercent;
+            foreach (Button button in settingsScaleButtons)
+            {
+                if (button == null || button.IsDisposed) continue;
+                int percent = (int)button.Tag;
+                StyleSettingsToggle(button, percent == current);
+            }
+        }
+
+        private static void StyleSettingsToggle(Button button, bool selected)
+        {
+            button.BackColor = selected ? Color.FromArgb(52, 78, 104) : Color.FromArgb(44, 57, 67);
+            button.ForeColor = selected ? Color.White : Color.FromArgb(205, 214, 223);
+            button.FlatAppearance.BorderSize = selected ? 1 : 0;
+            button.FlatAppearance.BorderColor = Color.FromArgb(91, 127, 160);
+            button.FlatAppearance.MouseOverBackColor = selected
+                ? Color.FromArgb(64, 95, 126)
+                : Color.FromArgb(39, 52, 59);
+            button.Invalidate();
         }
 
         private Button CreateSettingsButton(string text, int top, int width)
@@ -108,6 +264,16 @@ namespace WOTBO
             int measured = TextRenderer.MeasureText(text, settingsBetaButton.Font).Width;
             int width = Math.Max(Dpi.Px(170), measured + Dpi.Px(24));
             settingsBetaButton.Size = new Size(width, Dpi.Px(25));
+
+            if (settingsChannelStableButton != null && !settingsChannelStableButton.IsDisposed)
+            {
+                StyleSettingsToggle(settingsChannelStableButton, !beta);
+            }
+
+            if (settingsChannelBetaButton != null && !settingsChannelBetaButton.IsDisposed)
+            {
+                StyleSettingsToggle(settingsChannelBetaButton, beta);
+            }
         }
 
         private async void SettingsBetaButton_Click(object sender, EventArgs e)
@@ -231,6 +397,16 @@ namespace WOTBO
                 settingsBetaButton.Text = "Загрузка beta…";
             }
 
+            if (settingsChannelStableButton != null && !settingsChannelStableButton.IsDisposed)
+            {
+                settingsChannelStableButton.Enabled = false;
+            }
+
+            if (settingsChannelBetaButton != null && !settingsChannelBetaButton.IsDisposed)
+            {
+                settingsChannelBetaButton.Enabled = false;
+            }
+
             string id = Guid.NewGuid().ToString("N");
             string directory = Path.Combine(Path.GetTempPath(), "wotbo-beta-" + id);
             string zipPath = Path.Combine(directory, "WOTBO-x64.zip");
@@ -329,6 +505,16 @@ namespace WOTBO
                     && settingsBetaButton != null && !settingsBetaButton.IsDisposed)
                 {
                     settingsBetaButton.Enabled = true;
+                    if (settingsChannelStableButton != null && !settingsChannelStableButton.IsDisposed)
+                    {
+                        settingsChannelStableButton.Enabled = true;
+                    }
+
+                    if (settingsChannelBetaButton != null && !settingsChannelBetaButton.IsDisposed)
+                    {
+                        settingsChannelBetaButton.Enabled = true;
+                    }
+
                     UpdateBetaChannelUi();
                 }
 

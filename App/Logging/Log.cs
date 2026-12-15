@@ -49,6 +49,26 @@ namespace WOTBO.App.Logging
             Instance = logger;
         }
 
+        /// <summary>
+        /// Создаёт файловый лог и применяет сохранённый лимит размера.
+        /// Лимит читается из реестра уже после установки лога, иначе
+        /// AppSettings через AppServices.Registry рекурсивно попросит Log.Instance.
+        /// </summary>
+        public static void InitializeFile(string filePath)
+        {
+            var logger = new AppLogger(filePath);
+            Initialize(logger);
+
+            try
+            {
+                logger.MaxFileBytes = AppSettings.LogMaxMb * 1024L * 1024L;
+            }
+            catch
+            {
+                // Настройка недоступна — остаётся лимит по умолчанию.
+            }
+        }
+
         public static void Write(string message)
         {
             Instance.Write(message);

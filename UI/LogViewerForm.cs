@@ -93,11 +93,11 @@ namespace WOTBO.UI
             BackColor = WindowBackColor;
             ForeColor = TextColor;
 
-            _titleFont = new Font("Tahoma", 10.5f, FontStyle.Bold, GraphicsUnit.Point);
-            _chipFont = new Font("Tahoma", 8.25f, FontStyle.Bold, GraphicsUnit.Point);
-            _uiFont = new Font("Tahoma", 9.25f, FontStyle.Regular, GraphicsUnit.Point);
-            _actionFont = new Font("Tahoma", 8.25f, FontStyle.Bold, GraphicsUnit.Point);
-            _smallFont = new Font("Tahoma", 8.25f, FontStyle.Regular, GraphicsUnit.Point);
+            _titleFont = Dpi.CreateFont("Tahoma", 10.5f, FontStyle.Bold, GraphicsUnit.Point);
+            _chipFont = Dpi.CreateFont("Tahoma", 8.25f, FontStyle.Bold, GraphicsUnit.Point);
+            _uiFont = Dpi.CreateFont("Tahoma", 9.25f, FontStyle.Regular, GraphicsUnit.Point);
+            _actionFont = Dpi.CreateFont("Tahoma", 8.25f, FontStyle.Bold, GraphicsUnit.Point);
+            _smallFont = Dpi.CreateFont("Tahoma", 8.25f, FontStyle.Regular, GraphicsUnit.Point);
             Font = _uiFont;
 
             AppIcon.Apply(this);

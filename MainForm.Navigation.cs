@@ -81,7 +81,7 @@ namespace WOTBO
                 TextAlign = ContentAlignment.MiddleCenter,
                 ForeColor = Color.Silver,
                 BackColor = Color.Transparent,
-                Font = new Font(Font.FontFamily, 9.25f, FontStyle.Regular),
+                Font = new Font(Font.FontFamily, Dpi.FontPoints(9.25f), FontStyle.Regular),
                 Padding = new Padding(Dpi.Scale(this, 14), 0, Dpi.Scale(this, 14), 0),
                 UseMnemonic = false,
                 Text = "WOTBO - утилита для настройки Windows. "
@@ -185,6 +185,51 @@ namespace WOTBO
         private Color NavRestingColor(Control control)
         {
             return control == _activeNavLabel ? NavActiveColor : NavInactiveColor;
+        }
+
+        /// <summary>
+        /// Открыть раздел, который был активен в прошлый раз. Если настройки
+        /// нет (первый запуск) или имя неизвестно, остаётся стартовый экран.
+        /// </summary>
+        private void RestoreLastTab()
+        {
+            if (ScreenshotMode)
+            {
+                return;
+            }
+
+            string name = AppSettings.LastTab;
+            if (string.IsNullOrEmpty(name))
+            {
+                return;
+            }
+
+            if (name == "panel2")
+            {
+                Log.Info("UI", "открываем последнюю вкладку: " + name);
+                ShowGpuPanel();
+                return;
+            }
+
+            Panel target = null;
+            if (name == "panel1") target = panel1;
+            else if (name == "panel_ui_1") target = panel_ui_1;
+            else if (name == "panel_dop") target = panel_dop;
+            else if (name == "panel_apps") target = panel_apps;
+            else if (name == "panel_cleanup") target = panel_cleanup;
+            else if (name == "panel_startup") target = panel_startup;
+            else if (name == "panel_sorry") target = panel_sorry;
+            else if (name == "panel_5") target = panel_5;
+            else if (name == "panel_settings") target = panel_settings;
+
+            if (target == null || target.IsDisposed)
+            {
+                Log.Warn("UI", "неизвестная последняя вкладка: " + name);
+                return;
+            }
+
+            Log.Info("UI", "открываем последнюю вкладку: " + name);
+            ChangePanel(target);
         }
 
         private void HighlightNav(Panel panel)

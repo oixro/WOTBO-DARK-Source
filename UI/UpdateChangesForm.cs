@@ -27,7 +27,7 @@ namespace WOTBO.UI
             ShowInTaskbar = false;
             BackColor = Color.FromArgb(22, 22, 22);
             ForeColor = Color.White;
-            Font = new Font("Tahoma", 8.25f, FontStyle.Regular);
+            Font = Dpi.CreateFont("Tahoma", 8.25f, FontStyle.Regular);
             AutoScaleMode = AutoScaleMode.None;
 
             ClientSize = new Size(Dpi.Px(560), Dpi.Px(470));
@@ -37,7 +37,7 @@ namespace WOTBO.UI
                 AutoSize = false,
                 Bounds = new Rectangle(Dpi.Px(14), Dpi.Px(12), Dpi.Px(532), Dpi.Px(24)),
                 Text = heading,
-                Font = new Font("Tahoma", 11.25f, FontStyle.Bold),
+                Font = Dpi.CreateFont("Tahoma", 11.25f, FontStyle.Bold),
                 ForeColor = Color.White,
                 AutoEllipsis = true,
             };
@@ -61,7 +61,7 @@ namespace WOTBO.UI
                     : (string.IsNullOrEmpty(releaseName)
                         ? "Изменения в этом релизе:"
                         : "Изменения в релизе " + releaseName + ":"),
-                Font = new Font("Tahoma", 8.25f, FontStyle.Bold),
+                Font = Dpi.CreateFont("Tahoma", 8.25f, FontStyle.Bold),
                 ForeColor = Color.FromArgb(121, 192, 255),
                 AutoEllipsis = true,
             };
@@ -76,7 +76,7 @@ namespace WOTBO.UI
                 BackColor = Color.FromArgb(16, 21, 26),
                 ForeColor = Color.FromArgb(215, 223, 231),
                 BorderStyle = BorderStyle.FixedSingle,
-                Font = new Font("Tahoma", 8.5f, FontStyle.Regular),
+                Font = Dpi.CreateFont("Tahoma", 8.5f, FontStyle.Regular),
                 Text = string.IsNullOrEmpty(notes) ? "Список изменений недоступен." : notes,
                 TabStop = false,
             };

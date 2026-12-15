@@ -41,7 +41,7 @@ namespace WOTBO.UI
             ClientSize = new Size(Dpi.Px(480), Dpi.Px(348));
             BackColor = Color.FromArgb(22, 22, 22);
             ForeColor = Color.White;
-            Font = new Font("Tahoma", 8.25f, FontStyle.Regular);
+            Font = Dpi.CreateFont("Tahoma", 8.25f, FontStyle.Regular);
             // Размеры считаем сами: WinForms-автомасштаб в рантайм-формах
             // даёт неверный коэффициент.
             AutoScaleMode = AutoScaleMode.None;
@@ -52,7 +52,7 @@ namespace WOTBO.UI
                 AutoSize = false,
                 Bounds = new Rectangle(Dpi.Px(16), Dpi.Px(14), Dpi.Px(448), Dpi.Px(26)),
                 Text = "Проверка состояния…",
-                Font = new Font("Tahoma", 11.25f, FontStyle.Bold),
+                Font = Dpi.CreateFont("Tahoma", 11.25f, FontStyle.Bold),
                 ForeColor = Color.White,
             };
 
@@ -76,7 +76,7 @@ namespace WOTBO.UI
                 {
                     AutoSize = false,
                     Bounds = new Rectangle(Dpi.Px(16), top, Dpi.Px(18), rowHeight),
-                    Font = new Font("Tahoma", 9.75f, FontStyle.Bold),
+                    Font = Dpi.CreateFont("Tahoma", 9.75f, FontStyle.Bold),
                 };
 
                 var text = new Label

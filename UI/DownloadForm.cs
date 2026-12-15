@@ -45,7 +45,7 @@ namespace WOTBO.UI
             ShowInTaskbar = false;
             BackColor = Color.FromArgb(22, 22, 22);
             ForeColor = Color.White;
-            Font = new Font("Tahoma", 8.25f, FontStyle.Regular);
+            Font = Dpi.CreateFont("Tahoma", 8.25f, FontStyle.Regular);
 
 
             // Как в дизайнерских формах: AutoScaleMode.Font сам растягивает
@@ -64,7 +64,7 @@ namespace WOTBO.UI
                 AutoSize = false,
                 Bounds = new Rectangle(Dpi.Px(14), Dpi.Px(12), Dpi.Px(432), Dpi.Px(20)),
                 Text = caption,
-                Font = new Font("Tahoma", 9.75f, FontStyle.Bold),
+                Font = Dpi.CreateFont("Tahoma", 9.75f, FontStyle.Bold),
                 ForeColor = Color.White,
                 AutoEllipsis = true,
             };

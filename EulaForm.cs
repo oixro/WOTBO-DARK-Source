@@ -17,6 +17,12 @@ namespace WOTBO
         public EulaForm()
         {
             InitializeComponent();
+            float uiScale = Dpi.UserScale;
+            if (uiScale != 1f)
+            {
+                Scale(new SizeF(uiScale, uiScale));
+            }
+
             AppIcon.Apply(this);
             Theme();
         }
@@ -29,7 +35,7 @@ namespace WOTBO
             float split = ClientSize.Height > 0 ? 36f / ClientSize.Height : 0.106f;
             FormPainter.Apply(this, Color.FromArgb(44, 57, 67), Color.FromArgb(35, 44, 55), split);
 
-            Font = new Font("Tahoma", 8.25F, FontStyle.Regular, GraphicsUnit.Point, 204);
+            Font = Dpi.CreateFont("Tahoma", 8.25f, FontStyle.Regular, GraphicsUnit.Point);
             label1.Font = Font;
             label1.BackColor = Color.Transparent;
             label1.ForeColor = Color.White;

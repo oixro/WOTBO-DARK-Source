@@ -71,10 +71,10 @@ namespace WOTBO.UI
             TabStop = true;
             AutoFollow = true;
 
-            _font = new Font("Consolas", 9f, FontStyle.Regular, GraphicsUnit.Point);
+            _font = Dpi.CreateFont("Consolas", 9f, FontStyle.Regular, GraphicsUnit.Point);
             _boldFont = new Font(_font, FontStyle.Bold);
-            _uiFont = new Font("Tahoma", 9.25f, FontStyle.Regular, GraphicsUnit.Point);
-            _dateFont = new Font("Tahoma", 8.25f, FontStyle.Bold, GraphicsUnit.Point);
+            _uiFont = Dpi.CreateFont("Tahoma", 9.25f, FontStyle.Regular, GraphicsUnit.Point);
+            _dateFont = Dpi.CreateFont("Tahoma", 8.25f, FontStyle.Bold, GraphicsUnit.Point);
 
             _scrollbarWidth = Dpi.Px(14);
             _leftPad = Dpi.Px(11);

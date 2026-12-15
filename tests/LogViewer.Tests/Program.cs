@@ -39,6 +39,8 @@ internal static class Program
         Run("tail waits for file to appear", TailWaitsForFileToAppear);
         Run("tail resets after same-length prefix change", TailResetsAfterPrefixChange);
         Run("logger gives rapid calls unique timestamps", LoggerGivesRapidCallsUniqueTimestamps);
+        Run("logger trims old entries from start", LoggerTrimsOldEntriesFromStart);
+        Run("logger limit change trims existing file", LoggerLimitChangeTrimsExistingFile);
         Run("beta zip extracts executable", BetaZipExtractsExecutable);
         Run("beta zip rejects missing executable", BetaZipRejectsMissingExecutable);
         Run("beta zip rejects non executable", BetaZipRejectsNonExecutable);
@@ -501,6 +503,71 @@ internal static class Program
             AssertEqual(30, reader.Entries.Count, "rapid calls are separate entries");
             AssertEqual(30, reader.Entries.Select(e => e.Timestamp.Value).Distinct().Count(), "unique timestamps");
             AssertEqual("line 29", reader.Entries[29].Message, "last line");
+        }
+        finally { Cleanup(path); }
+    }
+
+    private static void LoggerTrimsOldEntriesFromStart()
+    {
+        string path = TempLogPath();
+        try
+        {
+            var logger = new AppLogger(path, 4096);
+            for (int i = 0; i < 200; i++)
+            {
+                logger.Info("Trim", "old record " + i + " " + new string('x', 40));
+            }
+
+            long length = new FileInfo(path).Length;
+            AssertTrue(length <= 4096, "file stays within limit: " + length);
+            string text = File.ReadAllText(path, Encoding.UTF8);
+            AssertTrue(text.Contains("old record 199"), "latest record kept");
+            AssertTrue(!text.Contains("old record 0 "), "oldest record removed");
+
+            string[] lines = text.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+            AssertTrue(lines.Length > 0, "remaining lines");
+            AssertTrue(lines[0].StartsWith("20", StringComparison.Ordinal) && lines[0][13] == ':',
+                "starts on a record boundary: " + lines[0]);
+
+            var reader = new LogTailReader(path);
+            LogPollResult first = reader.Poll();
+            AssertTrue(first.Reset, "reset after trim");
+            AssertTrue(reader.Entries.Count > 0, "entries parsed after trim");
+            AssertTrue(
+                reader.Entries[reader.Entries.Count - 1].Message.Contains("old record 199"),
+                "last parsed record");
+
+            logger.Info("Trim", "after trim");
+            LogPollResult next = reader.Poll();
+            AssertTrue(!next.Reset, "incremental after trim");
+            AssertEqual(1, next.Added.Count, "new record appended");
+            AssertEqual("after trim", next.Added[0].Message, "new record text");
+        }
+        finally { Cleanup(path); }
+    }
+
+    private static void LoggerLimitChangeTrimsExistingFile()
+    {
+        string path = TempLogPath();
+        try
+        {
+            var logger = new AppLogger(path);
+            for (int i = 0; i < 120; i++)
+            {
+                logger.Info("Limit", "payload " + i + " " + new string('y', 80));
+            }
+
+            AssertTrue(new FileInfo(path).Length > 4096, "file grew above new limit");
+            logger.MaxFileBytes = 4096;
+            AssertTrue(new FileInfo(path).Length <= 4096, "trimmed on limit change");
+
+            string text = File.ReadAllText(path, Encoding.UTF8);
+            AssertTrue(text.Contains("payload 119"), "latest payload kept");
+            AssertTrue(!text.Contains("payload 0 "), "old payload removed");
+
+            var reopened = new AppLogger(path, 2048);
+            AssertTrue(new FileInfo(path).Length <= 2048, "trimmed on startup");
+            AssertTrue(File.ReadAllText(path, Encoding.UTF8).Contains("payload 119"), "latest still kept");
         }
         finally { Cleanup(path); }
     }

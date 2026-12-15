@@ -26,8 +26,10 @@ namespace WOTBO.App.Logging
         private readonly string _filePath;
         private StreamWriter _writer;
         private LogLevel _minimumLevel;
+        private long _maxFileBytes;
 
-        private const long MaxLogBytes = 5L * 1024L * 1024L;
+        public const long DefaultMaxFileBytes = 5L * 1024L * 1024L;
+        private const long MinFileBytes = 1024L;
 
         public AppLogger(string filePath)
         {
@@ -37,42 +39,44 @@ namespace WOTBO.App.Logging
             }
 
             _filePath = filePath;
-            RotateIfNeeded(filePath);
+            _maxFileBytes = DefaultMaxFileBytes;
 
             // DEBUG включён всегда: приложение диагностируется по логу,
             // поэтому отдельный переключатель не нужен.
             _minimumLevel = LogLevel.Debug;
         }
 
-        /// <summary>
-        /// Не даём логу расти бесконечно, но не теряем историю: старый файл
-        /// переносится в архив с уникальным именем, а текущий начинается
-        /// заново. Если файл занят (F12), пропускаем.
-        /// </summary>
-        private static void RotateIfNeeded(string filePath)
+        public AppLogger(string filePath, long maxFileBytes)
+            : this(filePath)
         {
-            try
+            _maxFileBytes = Math.Max(MinFileBytes, maxFileBytes);
+            lock (_sync)
             {
-                var info = new FileInfo(filePath);
-                if (!info.Exists || info.Length < MaxLogBytes)
-                {
-                    return;
-                }
-
-                string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
-                string archive = filePath + "." + stamp + ".old";
-                int suffix = 1;
-                while (File.Exists(archive))
-                {
-                    archive = filePath + "." + stamp + "-" + suffix + ".old";
-                    suffix++;
-                }
-
-                File.Move(filePath, archive);
+                TrimIfNeededLocked();
             }
-            catch
+        }
+
+        /// <summary>
+        /// Максимальный размер файла в байтах. При превышении старые записи
+        /// удаляются с начала файла (файл сжимается до ~75 % лимита, чтобы
+        /// не переписывать его при каждой новой строке).
+        /// </summary>
+        public long MaxFileBytes
+        {
+            get
             {
-                // ротация не должна мешать запуску
+                lock (_sync)
+                {
+                    return _maxFileBytes;
+                }
+            }
+            set
+            {
+                lock (_sync)
+                {
+                    _maxFileBytes = Math.Max(MinFileBytes, value);
+                    TrimIfNeededLocked();
+                }
             }
         }
 
@@ -243,6 +247,12 @@ namespace WOTBO.App.Logging
                     }
 
                     _writer.WriteLine(line);
+
+                    if (_maxFileBytes > 0 && _writer.BaseStream.Length > _maxFileBytes)
+                    {
+                        CloseWriter();
+                        TrimIfNeededLocked();
+                    }
                 }
                 catch (IOException)
                 {
@@ -276,6 +286,203 @@ namespace WOTBO.App.Logging
             }
 
             _writer = null;
+        }
+
+        /// <summary>
+        /// Обрезает файл с начала до целой записи так, чтобы остаток был
+        /// не больше ~75 % лимита. Вызывается под _sync.
+        /// </summary>
+        private void TrimIfNeededLocked()
+        {
+            long max = _maxFileBytes;
+            if (max <= 0)
+            {
+                return;
+            }
+
+            string temp = _filePath + ".trim";
+            try
+            {
+                var info = new FileInfo(_filePath);
+                if (!info.Exists || info.Length <= max)
+                {
+                    return;
+                }
+
+                CloseWriter();
+                long length = info.Length;
+                long target = Math.Max(1L, (max * 3L) / 4L);
+                long cut = FindCutOffset(_filePath, length, target);
+                if (cut <= 0 || cut >= length)
+                {
+                    return;
+                }
+
+                using (var source = new FileStream(
+                    _filePath,
+                    FileMode.Open,
+                    FileAccess.Read,
+                    FileShare.ReadWrite | FileShare.Delete))
+                using (var destination = new FileStream(
+                    temp,
+                    FileMode.Create,
+                    FileAccess.Write,
+                    FileShare.Read))
+                {
+                    source.Position = cut;
+                    source.CopyTo(destination);
+                }
+
+                try
+                {
+                    File.Replace(temp, _filePath, null);
+                }
+                catch
+                {
+                    try
+                    {
+                        if (File.Exists(_filePath)) File.Delete(_filePath);
+                    }
+                    catch
+                    {
+                    }
+
+                    File.Move(temp, _filePath);
+                }
+            }
+            catch
+            {
+                // Обрезка не должна мешать записи лога.
+                try
+                {
+                    if (File.Exists(temp)) File.Delete(temp);
+                }
+                catch
+                {
+                }
+            }
+        }
+
+        /// <summary>
+        /// Позиция начала строки-записи (с меткой времени), после которой
+        /// остаётся не больше target байт.
+        /// </summary>
+        private static long FindCutOffset(string path, long length, long target)
+        {
+            long approx = length - target;
+            if (approx < 1) approx = 1;
+
+            using (var stream = new FileStream(
+                path,
+                FileMode.Open,
+                FileAccess.Read,
+                FileShare.ReadWrite | FileShare.Delete,
+                8192,
+                FileOptions.SequentialScan))
+            {
+                long pos = LineStartAtOrAfter(stream, approx, length);
+                while (pos < length)
+                {
+                    if (LineStartsWithTimestamp(stream, pos, length))
+                    {
+                        return pos;
+                    }
+
+                    long next = AdvanceLine(stream, pos, length);
+                    if (next <= pos)
+                    {
+                        break;
+                    }
+
+                    pos = next;
+                }
+
+                // В хвосте нет строк с меткой (например, только продолжения
+                // стека) — оставляем хотя бы последнюю запись целиком.
+                return FindLastTimestampLine(stream, length);
+            }
+        }
+
+        private static long LineStartAtOrAfter(FileStream stream, long offset, long length)
+        {
+            if (offset <= 0) return 0;
+            if (offset >= length) return length;
+
+            stream.Position = offset - 1;
+            if (stream.ReadByte() == '\n')
+            {
+                return offset;
+            }
+
+            return AdvanceLine(stream, offset, length);
+        }
+
+        private static long AdvanceLine(FileStream stream, long offset, long length)
+        {
+            if (offset >= length) return length;
+
+            stream.Position = offset;
+            int b;
+            while ((b = stream.ReadByte()) >= 0)
+            {
+                long current = stream.Position;
+                if (b == '\n')
+                {
+                    return current;
+                }
+            }
+
+            return length;
+        }
+
+        private static bool LineStartsWithTimestamp(FileStream stream, long offset, long length)
+        {
+            if (length - offset < 19) return false;
+            byte[] head = new byte[19];
+            stream.Position = offset;
+            int read = 0;
+            while (read < head.Length)
+            {
+                int n = stream.Read(head, read, head.Length - read);
+                if (n <= 0) return false;
+                read += n;
+            }
+
+            return IsDigit(head[0]) && IsDigit(head[1]) && IsDigit(head[2]) && IsDigit(head[3])
+                && head[4] == '-'
+                && IsDigit(head[5]) && IsDigit(head[6])
+                && head[7] == '-'
+                && IsDigit(head[8]) && IsDigit(head[9])
+                && head[10] == ' '
+                && IsDigit(head[11]) && IsDigit(head[12])
+                && head[13] == ':'
+                && IsDigit(head[14]) && IsDigit(head[15])
+                && head[16] == ':'
+                && IsDigit(head[17]) && IsDigit(head[18]);
+        }
+
+        private static bool IsDigit(byte value)
+        {
+            return value >= (byte)'0' && value <= (byte)'9';
+        }
+
+        private static long FindLastTimestampLine(FileStream stream, long length)
+        {
+            long pos = 0;
+            long last = 0;
+            while (pos < length)
+            {
+                if (LineStartsWithTimestamp(stream, pos, length))
+                {
+                    last = pos;
+                }
+
+                long next = AdvanceLine(stream, pos, length);
+                if (next <= pos) break;
+                pos = next;
+            }
+
+            return last;
         }
     }
 }

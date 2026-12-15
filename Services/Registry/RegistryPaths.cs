@@ -71,6 +71,9 @@ namespace WOTBO.Services.Registry
         public const string Tooltips = "tooltips";
         public const string BetaChannel = "betaChannel";
         public const string WindowHeight = "windowHeight";
+        public const string LogMaxMb = "logMaxMb";
+        public const string LastTab = "lastTab";
+        public const string UiScale = "uiScale";
         public const string JpegImportQuality = "JPEGImportQuality";
         public const string MaxCachedIcons = "Max Cached Icons";
         public const string StickyKeysFlags = "Flags";

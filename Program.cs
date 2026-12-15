@@ -118,7 +118,7 @@ namespace WOTBO
 
             try
             {
-                Log.Initialize(new AppLogger(AppPaths.LogFilePath));
+                Log.InitializeFile(AppPaths.LogFilePath);
                 AppDiagnostics.WriteSessionHeader("tweak-test");
 
                 AppServices.Workspace.Prepare();
@@ -186,7 +186,7 @@ namespace WOTBO
 
             try
             {
-                Log.Initialize(new AppLogger(AppPaths.LogFilePath));
+                Log.InitializeFile(AppPaths.LogFilePath);
                 AppDiagnostics.WriteSessionHeader("program-test");
                 string url = AppServices.LatestVersions
                     .GetProgramUrlAsync(key)

@@ -347,6 +347,7 @@ namespace WOTBO
                 if (IsDisposed || Disposing) return;
                 BeginInvoke(new Action(DetectHeavyTweaks));
                 DetectGpuTweaks();
+                RestoreLastTab();
                 _ = CheckForUpdatesAsync();
                 long detectMs = watch.ElapsedMilliseconds;
 

@@ -123,6 +123,17 @@ namespace WOTBO
             var startupWatch = Stopwatch.StartNew();
 
             InitializeComponent();
+
+            // Пользовательский масштаб интерфейса из настроек. Дизайнерские
+            // контролы и шрифты масштабируются один раз здесь, до расчёта
+            // Dpi-коэффициента и создания динамических элементов.
+            float uiScale = Dpi.UserScale;
+            if (uiScale != 1f)
+            {
+                Scale(new SizeF(uiScale, uiScale));
+                Dpi.ScaleFonts(this, uiScale);
+            }
+
             label_ver.Text = version;
             // AutoSize растягивает подпись вправо, поэтому после смены текста
             // («2.34 dev», «2.34.1») её нужно снова прижать к правому краю.
@@ -292,6 +303,13 @@ namespace WOTBO
             NewPanel.Bounds = ContentBounds();
             NewPanel.Visible = true;
             NewPanel.BringToFront();
+
+            // Запоминаем открытый раздел, чтобы вернуться в него при
+            // следующем запуске. В режиме скриншотов не трогаем настройку.
+            if (!ScreenshotMode && !string.IsNullOrEmpty(NewPanel.Name))
+            {
+                AppSettings.LastTab = NewPanel.Name;
+            }
 
             PanelScroller.Refresh(NewPanel);
 

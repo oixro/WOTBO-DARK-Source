@@ -12,7 +12,7 @@ namespace WOTBO.App
     {
         public static void Run()
         {
-            Log.Initialize(new AppLogger(AppPaths.LogFilePath));
+            Log.InitializeFile(AppPaths.LogFilePath);
             AppDiagnostics.WriteSessionHeader("gui");
             Log.Debug("Startup", "процесс стартовал, лог инициализирован");
 
