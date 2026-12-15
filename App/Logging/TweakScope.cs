@@ -33,6 +33,13 @@ namespace WOTBO.App.Logging
         private bool _disposed;
         private bool _aborted;
 
+        /// <summary>
+        /// Откат твика отложен до перезагрузки: не трогаем постоянный бэкап
+        /// в обычном режиме — иначе он падает на защищённых ветках реестра
+        /// и не даёт показать пользователю предложение перезагрузиться.
+        /// </summary>
+        public bool DeferStateRestore { get; set; }
+
         private TweakScope(string id, string action, bool apply)
         {
             _tweakId = id;
@@ -166,6 +173,12 @@ namespace WOTBO.App.Logging
                             failure = ex;
                         }
                     }
+                }
+                else if (DeferStateRestore)
+                {
+                    Log.Info(
+                        _category,
+                        "откат продолжится в безопасном режиме; состояние и бэкап сохранены до перезагрузки");
                 }
                 else
                 {

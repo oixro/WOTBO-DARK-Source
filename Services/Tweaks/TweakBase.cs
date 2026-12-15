@@ -15,6 +15,11 @@ namespace WOTBO.Services.Tweaks
 
         public abstract void Rollback(TweakContext context);
 
+        public virtual bool DeferStateRestoreAfterRollback
+        {
+            get { return false; }
+        }
+
         protected static object Read(RegistryHive hive, string path, string name, TweakContext context)
         {
             return context.Registry.GetValue(hive, path, name);

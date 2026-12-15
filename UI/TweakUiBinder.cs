@@ -368,9 +368,10 @@ namespace WOTBO.UI
             {
                 RunWrapped(delegate
                 {
-                    using (TweakScope.Rollback(_id))
+                    using (TweakScope scope = TweakScope.Rollback(_id))
                     {
                         Tweak().Rollback(AppServices.TweakContext);
+                        scope.DeferStateRestore = Tweak().DeferStateRestoreAfterRollback;
                         if (_inRollback != null)
                         {
                             _inRollback();

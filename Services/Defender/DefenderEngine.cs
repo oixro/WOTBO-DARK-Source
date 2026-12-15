@@ -291,9 +291,11 @@ namespace WOTBO.Services.Defender
                 return false;
             }
 
+            // blocked — это не «ждёт перезагрузку», а остановленная/несостоявшаяся
+            // фаза (например, обычная загрузка вместо safe mode). Её нельзя
+            // считать применённым твиком.
             return string.Equals(state.Stage, "prepared", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(state.Stage, "applying", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(state.Stage, "blocked", StringComparison.OrdinalIgnoreCase);
+                || string.Equals(state.Stage, "applying", StringComparison.OrdinalIgnoreCase);
         }
 
         public static Dictionary<string, string> ReadVerify()

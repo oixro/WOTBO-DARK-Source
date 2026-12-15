@@ -53,6 +53,11 @@ namespace WOTBO.Services.Tweaks
             get { return "Main"; }
         }
 
+        public override bool DeferStateRestoreAfterRollback
+        {
+            get { return LastOutcome == DefenderOutcome.SafeModeRestore; }
+        }
+
         /// <summary>
         /// Есть ли бэкап, сделанный самим WOTBO. Если Defender выключили
         /// другой программой, бэкапа нет — и «откат» вернул бы не исходное

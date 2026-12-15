@@ -102,5 +102,11 @@ namespace WOTBO.Services.Tweaks
         void Apply(TweakContext context);
 
         void Rollback(TweakContext context);
+
+        /// <summary>
+        /// После Rollback завершение отката отложено до перезагрузки
+        /// (безопасный режим). Состояние и бэкап нужно оставить до неё.
+        /// </summary>
+        bool DeferStateRestoreAfterRollback { get; }
     }
 }
