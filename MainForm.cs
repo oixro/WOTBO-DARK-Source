@@ -56,6 +56,41 @@ namespace WOTBO
             new Dictionary<string, TweakUiBinder>(StringComparer.OrdinalIgnoreCase);
         private PcInfoView pcInfo;
         private bool _layoutReady;
+        private const int CloseFadeMs = 160;
+        private volatile bool _closingAnimation;
+        private volatile bool _closeReady;
+        private volatile bool _shutdownStarted;
+        private Timer _closeFadeTimer;
+        private readonly Stopwatch _closeFadeClock = new Stopwatch();
+        private double _closeFadeFrom;
+        private bool IsShuttingDown
+        {
+            get { return _shutdownStarted || IsDisposed || Disposing; }
+        }
+
+        /// <summary>Выполнить обновление UI из фонового потока, если окно ещё живо.</summary>
+        private void PostUi(Action action)
+        {
+            if (action == null || IsShuttingDown)
+            {
+                return;
+            }
+
+            try
+            {
+                if (IsHandleCreated && InvokeRequired)
+                {
+                    BeginInvoke(action);
+                }
+                else
+                {
+                    action();
+                }
+            }
+            catch (InvalidOperationException)
+            {
+            }
+        }
         private CheckBox checkBox_tooltips;
         private CheckBox checkBox_flipmodel;
         private PictureBox back_gpu_10;
@@ -170,8 +205,7 @@ namespace WOTBO
             WindowDragBehavior.Attach(new List<Control> { PanelHead, LabelHead, logo });
             #endregion
             #region плавное закрытие + окраска формы
-            async void Exit() { for (Opacity = 1; Opacity > .0; Opacity -= .2) await Task.Delay(7); Close(); }
-            ButtonClose.Click += (s, a) => Exit();
+            ButtonClose.Click += (s, a) => BeginCloseFade();
             FormPainter.HeaderHeight = Dpi.Scale(this, 36);
             FormPainter.Apply(this, Color.FromArgb(44, 57, 67), Color.FromArgb(35, 44, 55)); //old
             Size = new Size(
@@ -597,22 +631,107 @@ namespace WOTBO
 
         #endregion
         #region закрытие
-        private void MainForm_FormClosing(object sender, FormClosingEventArgs e)
+        /// <summary>
+        /// Плавно скрывает окно и закрывает его. Detect-ы и другие стартовые
+        /// задачи при этом не ждём: они работают в фоне и просто обрываются
+        /// при выходе из процесса.
+        /// </summary>
+        private void BeginCloseFade()
         {
-            Log.Info("App", "closing");
-            if (_logViewer != null && !_logViewer.IsDisposed)
+            if (_closingAnimation || _closeReady)
             {
-                _logViewer.CloseImmediately();
+                return;
             }
 
-            notifier.Dispose();
-            if (!AppServices.Workspace.Cleanup())
+            _shutdownStarted = true;
+            _closingAnimation = true;
+            Log.Debug("UI", "закрытие окна: плавный fade");
+
+            if (ScreenshotMode || !SystemInformation.UserInteractive)
             {
-                Log.Warn("App", "освобождаем память и убиваемся");
-                InstanceGuard.Release();
-                AppServices.Processes.StartCaptured($"taskkill /f /im {exename}");
+                _closeReady = true;
+                Close();
+                return;
             }
+
+            _closeFadeFrom = Math.Max(0.0, Math.Min(1.0, Opacity));
+
+            // Таймер WinForms тикает в UI-потоке через WM_TIMER и не зависит
+            // от ThreadPool, который может быть занят фоновыми Detect-ами.
+            if (_closeFadeTimer == null)
+            {
+                _closeFadeTimer = new Timer { Interval = 15 };
+                _closeFadeTimer.Tick += OnCloseFadeTick;
+            }
+
+            _closeFadeClock.Restart();
+            _closeFadeTimer.Start();
+        }
+
+        private void OnCloseFadeTick(object sender, EventArgs e)
+        {
+            if (IsDisposed || Disposing)
+            {
+                if (_closeFadeTimer != null)
+                {
+                    _closeFadeTimer.Stop();
+                }
+
+                return;
+            }
+
+            double progress = Math.Min(1.0, _closeFadeClock.ElapsedMilliseconds / (double)CloseFadeMs);
+            double eased = progress * progress * (3.0 - 2.0 * progress);
+            Opacity = Math.Max(0.0, _closeFadeFrom * (1.0 - eased));
+
+            if (progress < 1.0)
+            {
+                return;
+            }
+
+            _closeFadeTimer.Stop();
+            Log.Debug("UI", $"fade закрытия: {_closeFadeClock.ElapsedMilliseconds} мс");
+            _closeReady = true;
+            Close();
+        }
+
+        private void MainForm_FormClosing(object sender, FormClosingEventArgs e)
+        {
+            if (!_closeReady && e.CloseReason != CloseReason.WindowsShutDown)
+            {
+                e.Cancel = true;
+                BeginCloseFade();
+                return;
+            }
+
+            _shutdownStarted = true;
+            _closeReady = true;
+            Log.Info("App", "closing");
+
+            // Закрытие должно быть мгновенным: не ждём Detect-ы, запущенные
+            // процессы и очистку рабочей папки. Ресурсы в temp переиспользуются
+            // при следующем запуске или пересоздаются при смене версии.
+            try
+            {
+                if (_logViewer != null && !_logViewer.IsDisposed)
+                {
+                    _logViewer.CloseImmediately();
+                }
+            }
+            catch
+            {
+            }
+
+            try
+            {
+                notifier.Dispose();
+            }
+            catch
+            {
+            }
+
             InstanceGuard.Release();
+            Environment.Exit(0);
         }
         #endregion
     }

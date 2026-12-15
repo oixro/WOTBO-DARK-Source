@@ -1,7 +1,8 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using WOTBO.App.Logging;
 using WOTBO.Properties;
@@ -20,7 +21,7 @@ namespace WOTBO
     {
         private readonly List<string> _simpleTweakIds = new List<string>();
 
-        private void SetupSimpleTweaks()
+        private async Task SetupSimpleTweaksAsync()
         {
             foreach (IGrouping<string, SimpleTweakDefinition> group in
                 SimpleTweaks.All.GroupBy(definition => definition.Panel))
@@ -46,6 +47,11 @@ namespace WOTBO
                     _simpleTweakIds.Add(definition.Id);
 
                     top += step;
+                    await Task.Yield();
+                    if (IsShuttingDown)
+                    {
+                        return;
+                    }
                 }
             }
         }

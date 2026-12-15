@@ -190,7 +190,7 @@ namespace WOTBO
         /// </summary>
         private async void FinishStartup()
         {
-            if (IsDisposed || Disposing)
+            if (IsShuttingDown)
             {
                 return;
             }
@@ -204,24 +204,35 @@ namespace WOTBO
                 // уже не может ничего «мигнуть» на видимой части.
                 LayoutForSize();
                 await FadeInAsync();
-                if (IsDisposed || Disposing) return;
+                if (IsShuttingDown) return;
                 long fadeMs = watch.ElapsedMilliseconds;
 
+                await Task.Yield();
+                if (IsShuttingDown) return;
                 SetupSettingsPanel();
+                await Task.Yield();
+                if (IsShuttingDown) return;
                 SetupExtraTabs();
                 LayoutForSize();
                 SetupTweakTooltipsToggle();
                 long panelsMs = watch.ElapsedMilliseconds;
 
-                SetupSimpleTweaks();
+                await Task.Yield();
+                if (IsShuttingDown) return;
+                await SetupSimpleTweaksAsync();
+                if (IsShuttingDown) return;
                 // Attach после создания динамических строк, иначе простые
                 // твики остаются без MouseMove/MouseLeave и подсказок.
                 TweakHoverInfo.Attach(this);
+                await Task.Yield();
+                if (IsShuttingDown) return;
                 toolTip1.Attach(this);
                 toolTip1.Suppress = TweakHoverInfo.ShouldSuppressDescription;
                 foreach (Panel panel in new[] { panel1, panel_ui_1, panel2, panel_dop })
                 {
                     PanelScroller.ResetContent(panel);
+                    await Task.Yield();
+                    if (IsShuttingDown) return;
                 }
                 long simpleMs = watch.ElapsedMilliseconds;
 
@@ -229,7 +240,12 @@ namespace WOTBO
 
                 #region temp
                 var workspace = AppServices.Workspace;
-                workspace.Prepare();
+                await Task.Run(delegate
+                {
+                    workspace.Prepare();
+                    AppServices.ResourceExtractor.Extract(workspace);
+                });
+                if (IsShuttingDown) return;
                 tempfolder = workspace.Root;
                 path_regpack7z = workspace.RegpackZip;
                 path_regpack = workspace.Regpack;
@@ -237,8 +253,6 @@ namespace WOTBO
                 path_uizip = workspace.UiZip;
                 path_ui = workspace.Ui;
                 path_scheme = workspace.Scheme;
-
-                AppServices.ResourceExtractor.Extract(workspace);
                 #endregion
                 long workspaceMs = watch.ElapsedMilliseconds;
 
@@ -248,9 +262,10 @@ namespace WOTBO
                 long pcInfoMs = watch.ElapsedMilliseconds;
 
                 await DetectAllTweaks();
-                if (IsDisposed || Disposing) return;
+                if (IsShuttingDown) return;
+                await DetectGpuTweaksAsync();
+                if (IsShuttingDown) return;
                 BeginInvoke(new Action(DetectHeavyTweaks));
-                DetectGpuTweaks();
                 RestoreLastTab();
                 _ = CheckForUpdatesAsync();
                 long detectMs = watch.ElapsedMilliseconds;
@@ -265,6 +280,7 @@ namespace WOTBO
             catch (Exception exception)
             {
                 Log.Error("Startup", "FinishStartup", exception);
+                if (IsShuttingDown) return;
                 MessageBox.Show(
                     "Не удалось завершить запуск WOTBO:\n" + exception.Message,
                     "WOTBO",
@@ -295,7 +311,7 @@ namespace WOTBO
                 var fade = Stopwatch.StartNew();
                 while (true)
                 {
-                    if (IsDisposed) return;
+                    if (IsShuttingDown) return;
                     double progress = Math.Min(1.0, fade.ElapsedMilliseconds / (double)fadeMs);
                     Opacity = Math.Max(0.04, progress);
                     if (progress >= 1.0)
@@ -306,13 +322,17 @@ namespace WOTBO
                     await Task.Delay(15);
                 }
 
+                if (IsShuttingDown) return;
                 Opacity = 1;
                 Log.Info("UI", "плавно открылись");
             }
             catch (Exception exception)
             {
                 Log.Warn("UI", "fade: " + exception.Message);
-                Opacity = 1;
+                if (!IsShuttingDown)
+                {
+                    Opacity = 1;
+                }
             }
         }
 
@@ -322,7 +342,7 @@ namespace WOTBO
             {
                 PcReport report = await AppServices.PcReport.BuildAsync();
 
-                if (IsDisposed || Disposing)
+                if (IsShuttingDown)
                 {
                     return;
                 }
@@ -331,7 +351,7 @@ namespace WOTBO
                 {
                     this.Invoke((MethodInvoker)delegate
                     {
-                        if (IsDisposed || Disposing) return;
+                        if (IsShuttingDown) return;
                         pcInfo.Render(report);
                         Log.Info("System", report.ToText());
                     });
@@ -347,7 +367,7 @@ namespace WOTBO
             {
                 Log.Error("System", "не удалось получить информацию о ПК", exception);
 
-                if (IsDisposed || Disposing)
+                if (IsShuttingDown)
                 {
                     return;
                 }
@@ -356,7 +376,7 @@ namespace WOTBO
                 {
                     this.Invoke((MethodInvoker)delegate
                     {
-                        if (IsDisposed || Disposing) return;
+                        if (IsShuttingDown) return;
                         pcInfo.ShowError("Не удалось получить информацию о ПК");
                     });
                 }
@@ -371,23 +391,42 @@ namespace WOTBO
 
 
         /// <summary>
-        /// Все Detect-ы твиков. Выполняются после первого кадра, чтобы окно
-        /// появлялось сразу; в логе видно, сколько занял каждый тяжёлый твик.
-        /// Между крупными группами отдаём очередь сообщений, чтобы окно
-        /// оставалось отзывчивым, пока проверяются медленные твики.
+        /// Все Detect-ы твиков. Выполняются после первого кадра в фоне, чтобы
+        /// окно появлялось сразу и оставалось отзывчивым; в логе видно,
+        /// сколько занял detect-цикл.
         /// </summary>
         private async Task DetectAllTweaks()
         {
-            #region отключаем чеки
+            if (IsShuttingDown)
+            {
+                return;
+            }
+
+            UpdateReservedStorageState();
             var detectWatch = Stopwatch.StartNew();
 
+            // Все Detect-ы идут в фоновом потоке: UI-поток остаётся свободным,
+            // поэтому окно можно плавно закрыть в любой момент запуска.
+            await Task.Run(delegate { DetectAllTweaksCore(); });
+
+            detectWatch.Stop();
+            Log.Debug("UI", $"detect loop: {detectWatch.ElapsedMilliseconds} мс");
+        }
+
+        private void DetectAllTweaksCore()
+        {
+            #region отключаем чеки
             Binder("main.regpack").Detect();//regpack
-            UpdateReservedStorageState();
+            if (IsShuttingDown) return;
             Binder("main.hibernate").Detect();
+            if (IsShuttingDown) return;
             #region mousefix
-            void UpdateMouseFixCheckBox()
+            bool mousefixApplied = AppServices.TweakCatalog.Get("main.mousefix").Detect(AppServices.TweakContext) == TweakState.Applied;
+            AppServices.Tweaks.Reconcile("main.mousefix", mousefixApplied);
+            PostUi(delegate
             {
-                if (IsMouseFixKeyPresent())
+                if (IsShuttingDown) return;
+                if (mousefixApplied)
                 {
                     // Твик уже применён: повторно не предлагаем.
                     checkBox_mousefix.Enabled = false;
@@ -400,28 +439,29 @@ namespace WOTBO
                     checkBox_mousefix.Enabled = true;
                     Log.Info("Tweak:main.mousefix", "Чекбокс включен: твик не применён.");
                 }
-            }
-            bool IsMouseFixKeyPresent()
-            {
-                bool applied = AppServices.TweakCatalog.Get("main.mousefix").Detect(AppServices.TweakContext) == TweakState.Applied;
-                AppServices.Tweaks.Reconcile("main.mousefix", applied);
-                return applied;
-            }
-            UpdateMouseFixCheckBox();
+            });
             #endregion
             Binder("main.mpo").Detect();
+            if (IsShuttingDown) return;
             Binder("main.usb").Detect();
+            if (IsShuttingDown) return;
             AppServices.LegacyCleanup.Cleanup();
             Binder("main.mitigations").Detect();
+            if (IsShuttingDown) return;
             // WMI PS_MMAgent и netsh bufferbloat — отдельным проходом после fade.
             #region pagefile
             TweakState pagefileState = AppServices.TweakCatalog.Get("main.pagefile").Detect(AppServices.TweakContext);
+            if (IsShuttingDown) return;
             AppServices.Tweaks.Reconcile("main.pagefile", pagefileState == TweakState.Applied);
             if (pagefileState == TweakState.Applied)
             {
                 Log.Info("Tweak:main.pagefile", "[pagefile check] Параметры файла подкачки уже установлены.");
-                checkBox_page.Enabled = false;
-                back_main_11.Visible = true;
+                PostUi(delegate
+                {
+                    if (IsShuttingDown) return;
+                    checkBox_page.Enabled = false;
+                    back_main_11.Visible = true;
+                });
             }
             else
             {
@@ -429,91 +469,144 @@ namespace WOTBO
             }
             #endregion
             Binder("ui.buttons").Detect();
+            if (IsShuttingDown) return;
             Binder("ui.explorerdetails").Detect();
+            if (IsShuttingDown) return;
             Binder("ui.jpegquality").Detect(); //wallpapers
+            if (IsShuttingDown) return;
             Binder("ui.contextmenu").Detect(); //contex11
+            if (IsShuttingDown) return;
             try
             {
                 Binder("ui.win11header").Detect();//shapka11
+                if (IsShuttingDown) return;
             }
             catch
             {
 
             } //shapka11
             Binder("pro.homegallery").Detect();
+            if (IsShuttingDown) return;
             Binder("pro.win32priority").Detect();
+            if (IsShuttingDown) return;
             bool defenderApplied = Binder("main.defender").Detect();
+            if (IsShuttingDown) return;
             Binder("ui.bluefolders").Detect();
+            if (IsShuttingDown) return;
             Binder("ui.wotbocontext").Detect();
-            await Task.Yield();
-            if (IsDisposed || Disposing) return;
+            if (IsShuttingDown) return;
             if (defenderApplied && DefenderSafeMode.IsArmed)
             {
                 Log.Warn("Tweak:main.defender", "ожидает перезагрузки в безопасный режим");
-                ShowNotification(
-                    "Защитник",
-                    "Отключение Windows Defender продолжится после перезагрузки.",
-                    ToolTipIcon.Warning);
+                PostUi(delegate
+                {
+                    if (IsShuttingDown) return;
+                    ShowNotification(
+                        "Защитник",
+                        "Отключение Windows Defender продолжится после перезагрузки.",
+                        ToolTipIcon.Warning);
+                });
             }
             Binder("extra.onedrive").Detect();
+            if (IsShuttingDown) return;
             if (exepath == contexpath)
             {
                 Log.Info("App", "запущены из конткестного");
-                back_ui_8.Visible = false;
+                PostUi(delegate
+                {
+                    if (IsShuttingDown) return;
+                    back_ui_8.Visible = false;
+                });
             }
-            await Task.Yield();
-            if (IsDisposed || Disposing) return;
+            if (IsShuttingDown) return;
 
             Binder("pro.unlocker").Detect();
+            if (IsShuttingDown) return;
             Binder("ui.ffmpeg").Detect();
+            if (IsShuttingDown) return;
             Binder("extra.iconcache").Detect();
+            if (IsShuttingDown) return;
             Binder("extra.mobiletraffic").Detect();
+            if (IsShuttingDown) return;
             Binder("extra.scoobe").Detect();
+            if (IsShuttingDown) return;
             Binder("extra.stickykeys").Detect();
+            if (IsShuttingDown) return;
             Binder("ui.mica").Detect();
+            if (IsShuttingDown) return;
             Binder("ui.cursors").Detect();
+            if (IsShuttingDown) return;
             Binder("ui.explorerrestart").Detect();
+            if (IsShuttingDown) return;
             Binder("extra.dwmpriority").Detect();
+            if (IsShuttingDown) return;
             Binder("pro.csrss").Detect();
+            if (IsShuttingDown) return;
             Binder("main.audio").Detect();
+            if (IsShuttingDown) return;
             Binder("main.dwminput").Detect();
+            if (IsShuttingDown) return;
             Binder("main.powerlatency").Detect();
+            if (IsShuttingDown) return;
             Binder("extra.edge").Detect();
+            if (IsShuttingDown) return;
             Binder("pro.windowsupdate").Detect();
+            if (IsShuttingDown) return;
             Binder("extra.movetemp").Detect();
+            if (IsShuttingDown) return;
             Binder("main.startupdelay").Detect();
+            if (IsShuttingDown) return;
             Binder("main.mmcss").Detect();
+            if (IsShuttingDown) return;
             Binder("main.kbqueue").Detect();
+            if (IsShuttingDown) return;
             Binder("ui.cleancontext").Detect();
+            if (IsShuttingDown) return;
             Binder("ui.shortcutsuffix").Detect();
+            if (IsShuttingDown) return;
             Binder("gpu.gamebar").Detect();
+            if (IsShuttingDown) return;
             Binder("gpu.flipmodel").Detect();
+            if (IsShuttingDown) return;
             Binder("gpu.nvecc").Detect();
+            if (IsShuttingDown) return;
             Binder("gpu.nvpowerhard").Detect();
+            if (IsShuttingDown) return;
             Binder("gpu.nvtelemetry").Detect();
+            if (IsShuttingDown) return;
             Binder("extra.driversearch").Detect();
+            if (IsShuttingDown) return;
             Binder("extra.backgroundapps").Detect();
+            if (IsShuttingDown) return;
             Binder("extra.searchweb").Detect();
+            if (IsShuttingDown) return;
             Binder("extra.maintenance").Detect();
+            if (IsShuttingDown) return;
             Binder("extra.sysrestore").Detect();
+            if (IsShuttingDown) return;
             Binder("extra.nagle").Detect();
+            if (IsShuttingDown) return;
             Binder("extra.appcompat").Detect();
+            if (IsShuttingDown) return;
             Binder("extra.kernellatency").Detect();
+            if (IsShuttingDown) return;
             Binder("main.ipilatency").Detect();
+            if (IsShuttingDown) return;
             Binder("extra.sleepstudy").Detect();
+            if (IsShuttingDown) return;
             Binder("main.searchindex").Detect();
+            if (IsShuttingDown) return;
             Binder("extra.telemetry").Detect();
+            if (IsShuttingDown) return;
             Binder("extra.widgets").Detect();
-            await Task.Yield();
-            if (IsDisposed || Disposing) return;
+            if (IsShuttingDown) return;
 
             foreach (string id in _simpleTweakIds)
             {
                 Binder(id).Detect();
+                if (IsShuttingDown) return;
             }
             #endregion
-            detectWatch.Stop();
-            Log.Debug("UI", $"detect loop: {detectWatch.ElapsedMilliseconds} мс");
         }
 
         /// <summary>
@@ -530,16 +623,28 @@ namespace WOTBO
         }
 
         /// <summary>GPU-детекты и WMI-запрос имени GPU — тоже после первого кадра.</summary>
-        private void DetectGpuTweaks()
+        private async Task DetectGpuTweaksAsync()
         {
             #region получаем инфу о видеодырке
-            gpu = AppServices.Gpu.GetName();
-            if (AppServices.Gpu.IsNvidiaPresent())
+            string gpuName = null;
+            bool nvidiaPresent = false;
+            await Task.Run(delegate
+            {
+                gpuName = AppServices.Gpu.GetName();
+                nvidiaPresent = AppServices.Gpu.IsNvidiaPresent();
+            });
+            if (IsShuttingDown) return;
+            gpu = gpuName;
+            if (nvidiaPresent)
             {
                 nvidia = true;
                 Log.Info("GPU", $"GPU IS NVIDIA? - {nvidia}, gpu is - {gpu}");
 
-                TweakState hdcpState = AppServices.TweakCatalog.Get("gpu.hdcp").Detect(AppServices.TweakContext);
+                TweakState hdcpState = await Task.Run(delegate
+                {
+                    return AppServices.TweakCatalog.Get("gpu.hdcp").Detect(AppServices.TweakContext);
+                });
+                if (IsShuttingDown) return;
                 AppServices.Tweaks.Reconcile("gpu.hdcp", hdcpState == TweakState.Applied);
                 if (hdcpState == TweakState.Applied)
                 {
@@ -549,7 +654,11 @@ namespace WOTBO
                     back_gpu_2.Visible = true;
                 } //hdcp check
 
-                TweakState nvidiaState = AppServices.TweakCatalog.Get("gpu.nvidia").Detect(AppServices.TweakContext);
+                TweakState nvidiaState = await Task.Run(delegate
+                {
+                    return AppServices.TweakCatalog.Get("gpu.nvidia").Detect(AppServices.TweakContext);
+                });
+                if (IsShuttingDown) return;
                 AppServices.Tweaks.Reconcile("gpu.nvidia", nvidiaState == TweakState.Applied);
                 if (nvidiaState == TweakState.Applied)
                 {
@@ -561,7 +670,7 @@ namespace WOTBO
                 // Поиск NvCameraEnable.exe по DriverStore и его запуск — тяжёлые:
                 // раньше это выполнялось в UI-потоке через GetResult() и на
                 // машинах с NVIDIA окно могло зависнуть навсегда.
-                Task.Run(delegate
+                _ = Task.Run(delegate
                 {
                     TweakState anselState;
                     var anselWatch = Stopwatch.StartNew();
@@ -645,6 +754,7 @@ namespace WOTBO
                 // на слабых машинах он конкурирует с UI-потоком за процессор.
                 await Task.Delay(200);
                 string state = await AppServices.ReservedStorage.GetStateAsync();
+                if (IsShuttingDown) return;
                 bool disabled = AppServices.ReservedStorage.IsDisabled(state);
 
                 if (disabled)
@@ -669,7 +779,10 @@ namespace WOTBO
             catch (Exception ex)
             {
                 Log.Warn("Tweak:main.reservedstorage", "не удалось получить состояние: " + ex.Message);
-                checkBox_dism.Enabled = true;
+                if (!IsShuttingDown)
+                {
+                    checkBox_dism.Enabled = true;
+                }
             }
         }
 

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
@@ -86,13 +86,20 @@ namespace WOTBO.UI
             get { return _id; }
         }
 
-        /// <summary>Detect при старте. Возвращает true, если твик применён.</summary>
+        /// <summary>
+        /// Detect при старте. Возвращает true, если твик применён.
+        /// Можно вызывать из фонового потока: UI обновляется через Post.
+        /// </summary>
         public bool Detect()
         {
             var watch = Stopwatch.StartNew();
             TweakState state = Tweak().Detect(AppServices.TweakContext);
             watch.Stop();
+            return CompleteDetect(state, watch);
+        }
 
+        private bool CompleteDetect(TweakState state, Stopwatch watch)
+        {
             Log.Debug(
                 "Tweak:" + _id,
                 "detect=" + state + " за " + watch.ElapsedMilliseconds + " мс");
@@ -197,6 +204,37 @@ namespace WOTBO.UI
             return _checkBox == null || _checkBox.IsDisposed || _checkBox.Disposing;
         }
 
+        private bool IsOnUiThread()
+        {
+            if (_ui != null)
+            {
+                return ReferenceEquals(SynchronizationContext.Current, _ui);
+            }
+
+            return !_checkBox.InvokeRequired;
+        }
+
+        private void PostToUi(Action action)
+        {
+            if (_ui != null)
+            {
+                _ui.Post(delegate { action(); }, null);
+                return;
+            }
+
+            Control root = _checkBox.FindForm();
+            if (root != null && root.IsHandleCreated)
+            {
+                try
+                {
+                    root.BeginInvoke(action);
+                }
+                catch
+                {
+                }
+            }
+        }
+
         /// <summary>Твик не применим на этой системе: строку оставляем, но выключаем.</summary>
         private void ShowUnavailable()
         {
@@ -205,16 +243,9 @@ namespace WOTBO.UI
                 return;
             }
 
-            if (_checkBox.InvokeRequired)
+            if (!IsOnUiThread())
             {
-                try
-                {
-                    _checkBox.BeginInvoke(new Action(ShowUnavailable));
-                }
-                catch
-                {
-                }
-
+                PostToUi(new Action(ShowUnavailable));
                 return;
             }
 
@@ -234,16 +265,9 @@ namespace WOTBO.UI
                 return;
             }
 
-            if (_checkBox.InvokeRequired)
+            if (!IsOnUiThread())
             {
-                try
-                {
-                    _checkBox.BeginInvoke(new Action(ShowApplied));
-                }
-                catch
-                {
-                }
-
+                PostToUi(new Action(ShowApplied));
                 return;
             }
 
