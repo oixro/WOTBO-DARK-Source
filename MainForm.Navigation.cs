@@ -193,7 +193,7 @@ namespace WOTBO
         /// </summary>
         private void RestoreLastTab()
         {
-            if (ScreenshotMode)
+            if (ScreenshotMode || !AppSettings.RememberLastTab)
             {
                 return;
             }

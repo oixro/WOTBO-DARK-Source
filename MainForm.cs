@@ -63,6 +63,11 @@ namespace WOTBO
         private PictureBox back_gpu_10;
         private LogViewerForm _logViewer;
 
+        private const int MinWindowWidth = 390;
+        // 305 px не хватало: пункт «Настройки» в левом меню касался
+        // кнопки «Применить» (её верх на 52 px выше низа панели).
+        private const int DefaultWindowHeight = 340;
+
         public static class SysFolder
         {
             public static string C => AppPaths.SystemDrive;
@@ -163,7 +168,9 @@ namespace WOTBO
             ButtonClose.Click += (s, a) => Exit();
             FormPainter.HeaderHeight = Dpi.Scale(this, 36);
             FormPainter.Apply(this, Color.FromArgb(44, 57, 67), Color.FromArgb(35, 44, 55)); //old
-            Size = new System.Drawing.Size(390, 305);
+            Size = new Size(
+                Dpi.Scale(this, MinWindowWidth),
+                Dpi.Scale(this, DefaultWindowHeight));
 
             // Ресайз: рамки у окна нет, края ловит ShadowForm, а раскладку
             // пересчитываем здесь.
@@ -306,7 +313,8 @@ namespace WOTBO
 
             // Запоминаем открытый раздел, чтобы вернуться в него при
             // следующем запуске. В режиме скриншотов не трогаем настройку.
-            if (!ScreenshotMode && !string.IsNullOrEmpty(NewPanel.Name))
+            if (!ScreenshotMode && AppSettings.RememberLastTab
+                && !string.IsNullOrEmpty(NewPanel.Name))
             {
                 AppSettings.LastTab = NewPanel.Name;
             }
@@ -414,8 +422,8 @@ namespace WOTBO
         {
             if (PanelMain == null) return;
 
-            int minWidth = Dpi.Scale(this, 390);
-            int minHeight = Dpi.Scale(this, 305);
+            int minWidth = Dpi.Scale(this, MinWindowWidth);
+            int minHeight = Dpi.Scale(this, DefaultWindowHeight);
 
             // Ширина фиксирована: окно тянется только по вертикали.
             int width = Math.Max(minWidth, PanelMain.Right);
@@ -450,9 +458,12 @@ namespace WOTBO
                 return;
             }
 
-            int dpi = DeviceDpi > 0 ? DeviceDpi : 96;
-            int logical = (int)Math.Round(ClientSize.Height * 96.0 / dpi);
-            AppSettings.WindowHeight = logical > 305 ? logical : 0;
+            // Делим на полный масштаб (системный DPI × масштаб интерфейса):
+            // иначе при выбранном масштабе высота росла бы при каждом запуске.
+            float scale = Dpi.Factor(this);
+            if (scale <= 0f) scale = 1f;
+            int logical = (int)Math.Round(ClientSize.Height / scale);
+            AppSettings.WindowHeight = logical > DefaultWindowHeight ? logical : 0;
         }
 
         /// <summary>Границы панели вкладки для текущего размера окна.</summary>

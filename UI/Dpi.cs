@@ -16,6 +16,54 @@ namespace WOTBO.UI
         private static float _designWidth;
         private static float _referenceWidth;
         private static float? _userScale;
+        private static float? _systemScale;
+
+        /// <summary>
+        /// Системный масштаб Windows (1.0 = 100 %, 1.75 = 175 %), без
+        /// пользовательской настройки WOTBO.
+        /// </summary>
+        public static float SystemScale
+        {
+            get
+            {
+                if (_systemScale == null)
+                {
+                    try
+                    {
+                        using (Graphics graphics = Graphics.FromHwnd(IntPtr.Zero))
+                        {
+                            _systemScale = graphics.DpiX / 96f;
+                        }
+                    }
+                    catch
+                    {
+                        _systemScale = 1f;
+                    }
+                }
+
+                return _systemScale.Value;
+            }
+        }
+
+        /// <summary>Системный масштаб Windows в процентах (100, 125, 175…).</summary>
+        public static int SystemScalePercent
+        {
+            get { return (int)Math.Round(SystemScale * 100f); }
+        }
+
+        /// <summary>Итоговый масштаб окна: Windows × настройка WOTBO.</summary>
+        public static float EffectiveScale
+        {
+            get { return SystemScale * UserScale; }
+        }
+
+        /// <summary>Итоговый масштаб в процентах для показа в настройках.</summary>
+        public static int EffectiveScalePercent(int choicePercent)
+        {
+            return (int)Math.Round(
+                SystemScalePercent * choicePercent / 100.0,
+                MidpointRounding.AwayFromZero);
+        }
 
         /// <summary>
         /// Пользовательский масштаб интерфейса из настроек (1.0 = 100 %).
@@ -165,17 +213,7 @@ namespace WOTBO.UI
             {
                 if (_screenFactor == null)
                 {
-                    try
-                    {
-                        using (Graphics graphics = Graphics.FromHwnd(IntPtr.Zero))
-                        {
-                            _screenFactor = graphics.DpiX / 96f * UserScale;
-                        }
-                    }
-                    catch
-                    {
-                        _screenFactor = 1f;
-                    }
+                    _screenFactor = EffectiveScale;
                 }
 
                 return _screenFactor.Value;

@@ -171,6 +171,31 @@ namespace WOTBO.App
         }
 
         /// <summary>
+        /// Запоминать последнюю открытую вкладку и возвращаться в неё при
+        /// запуске. По умолчанию включено.
+        /// </summary>
+        public static bool RememberLastTab
+        {
+            get
+            {
+                object value = AppServices.Registry.GetValue(
+                    RegistryHive.CurrentUser,
+                    RootPath,
+                    WOTBO.Services.Registry.RegistryPaths.RememberLastTab);
+
+                return value == null || Convert.ToInt32(value) == 1;
+            }
+            set
+            {
+                AppServices.Registry.WriteValue(
+                    RegistryHive.CurrentUser,
+                    RootPath,
+                    WOTBO.Services.Registry.RegistryPaths.RememberLastTab,
+                    value ? 1 : 0);
+            }
+        }
+
+        /// <summary>
         /// Масштаб интерфейса в процентах: 100, 110, 125 или 150.
         /// Применяется при следующем запуске.
         /// </summary>

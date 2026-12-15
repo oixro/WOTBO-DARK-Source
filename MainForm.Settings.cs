@@ -25,7 +25,9 @@ namespace WOTBO
         private Button settingsChannelBetaButton;
         private Label settingsLogSizeLabel;
         private DarkTrackBar settingsLogSizeSlider;
+        private Label settingsScaleInfoLabel;
         private Button[] settingsScaleButtons;
+        private CheckBox settingsRememberTabCheck;
         private bool betaUpdateBusy;
         private bool betaUpdateCheckRunning;
 
@@ -56,9 +58,32 @@ namespace WOTBO
             MoveToSettings(checkBox_animation, 30, 20);
             MoveToSettings(FindRollback("back_animations"), 30, 0);
 
-            panel_settings.Controls.Add(CreateSettingsHeader("Журнал", 96));
+            settingsRememberTabCheck = new CheckBox
+            {
+                AutoSize = true,
+                BackColor = Color.Transparent,
+                Checked = AppSettings.RememberLastTab,
+                ForeColor = Color.White,
+                Font = panel_ui_1.Font,
+                Location = new Point(Dpi.Px(20), Dpi.Px(90)),
+                Name = "settings_remember_tab",
+                Text = "Запоминать последнюю вкладку",
+                UseVisualStyleBackColor = true,
+            };
+            settingsRememberTabCheck.CheckedChanged += delegate
+            {
+                AppSettings.RememberLastTab = settingsRememberTabCheck.Checked;
+                Log.Info(
+                    "UI",
+                    settingsRememberTabCheck.Checked
+                        ? "запоминание последней вкладки включено"
+                        : "запоминание последней вкладки выключено");
+            };
+            panel_settings.Controls.Add(settingsRememberTabCheck);
 
-            settingsLogsButton = CreateSettingsButton("Открыть журнал", 116, 170);
+            panel_settings.Controls.Add(CreateSettingsHeader("Журнал", 120));
+
+            settingsLogsButton = CreateSettingsButton("Открыть журнал", 140, 170);
             settingsLogsButton.Name = "settings_logs";
             toolTip1.SetToolTip(settingsLogsButton, "Открыть журнал WOTBO (F12)");
             settingsLogsButton.Click += delegate
@@ -75,7 +100,7 @@ namespace WOTBO
                 BackColor = Color.Transparent,
                 ForeColor = Color.White,
                 Font = panel_ui_1.Font,
-                Location = new Point(Dpi.Px(20), Dpi.Px(146)),
+                Location = new Point(Dpi.Px(20), Dpi.Px(170)),
                 Name = "settings_log_size_label",
                 Text = "Максимальный размер журнала: " + logMb + " МБ",
             };
@@ -84,7 +109,7 @@ namespace WOTBO
             settingsLogSizeSlider = new DarkTrackBar
             {
                 Name = "settings_log_size",
-                Location = new Point(Dpi.Px(20), Dpi.Px(162)),
+                Location = new Point(Dpi.Px(20), Dpi.Px(186)),
                 Size = new Size(Dpi.Px(235), Dpi.Px(22)),
                 Minimum = AppSettings.MinLogMaxMb,
                 Maximum = AppSettings.MaxLogMaxMb,
@@ -108,9 +133,9 @@ namespace WOTBO
                 "При достижении лимита старые записи удаляются с начала файла");
             panel_settings.Controls.Add(settingsLogSizeSlider);
 
-            panel_settings.Controls.Add(CreateSettingsHeader("Обновления", 192));
+            panel_settings.Controls.Add(CreateSettingsHeader("Обновления", 216));
 
-            settingsChannelStableButton = CreateSettingsButton("Стабильный", 212, 115);
+            settingsChannelStableButton = CreateSettingsButton("Стабильный", 236, 115);
             settingsChannelStableButton.Name = "settings_channel_stable";
             toolTip1.SetToolTip(
                 settingsChannelStableButton,
@@ -118,7 +143,7 @@ namespace WOTBO
             settingsChannelStableButton.Click += delegate { SetBetaChannel(false); };
             panel_settings.Controls.Add(settingsChannelStableButton);
 
-            settingsChannelBetaButton = CreateSettingsButton("Beta", 212, 84);
+            settingsChannelBetaButton = CreateSettingsButton("Beta", 236, 84);
             settingsChannelBetaButton.Name = "settings_channel_beta";
             settingsChannelBetaButton.Left = Dpi.Px(141);
             toolTip1.SetToolTip(
@@ -127,7 +152,7 @@ namespace WOTBO
             settingsChannelBetaButton.Click += delegate { SetBetaChannel(true); };
             panel_settings.Controls.Add(settingsChannelBetaButton);
 
-            settingsBetaButton = CreateSettingsButton("Обновиться до beta версии", 242, 190);
+            settingsBetaButton = CreateSettingsButton("Обновиться до beta версии", 266, 190);
             settingsBetaButton.Name = "settings_beta";
             toolTip1.SetToolTip(
                 settingsBetaButton,
@@ -135,7 +160,7 @@ namespace WOTBO
             settingsBetaButton.Click += SettingsBetaButton_Click;
             panel_settings.Controls.Add(settingsBetaButton);
 
-            panel_settings.Controls.Add(CreateSettingsHeader("Интерфейс", 278));
+            panel_settings.Controls.Add(CreateSettingsHeader("Интерфейс", 302));
 
             var scaleLabel = new Label
             {
@@ -143,28 +168,45 @@ namespace WOTBO
                 BackColor = Color.Transparent,
                 ForeColor = Color.White,
                 Font = panel_ui_1.Font,
-                Location = new Point(Dpi.Px(20), Dpi.Px(296)),
+                Location = new Point(Dpi.Px(20), Dpi.Px(320)),
                 Name = "settings_scale_label",
                 Text = "Масштаб интерфейса (после перезапуска):",
             };
             panel_settings.Controls.Add(scaleLabel);
 
+            settingsScaleInfoLabel = new Label
+            {
+                AutoSize = true,
+                BackColor = Color.Transparent,
+                ForeColor = Color.FromArgb(170, 184, 198),
+                Font = panel_ui_1.Font,
+                Location = new Point(Dpi.Px(20), Dpi.Px(336)),
+                Name = "settings_scale_info",
+            };
+            panel_settings.Controls.Add(settingsScaleInfoLabel);
+
             settingsScaleButtons = new Button[AppSettings.UiScaleChoices.Length];
             for (int i = 0; i < AppSettings.UiScaleChoices.Length; i++)
             {
                 int percent = AppSettings.UiScaleChoices[i];
-                Button scaleButton = CreateSettingsButton(percent + "%", 314, 54);
+                int effective = Dpi.EffectiveScalePercent(percent);
+                Button scaleButton = CreateSettingsButton(effective + "%", 356, 58);
                 scaleButton.Name = "settings_scale_" + percent;
-                scaleButton.Left = Dpi.Px(20 + i * 58);
+                scaleButton.Left = Dpi.Px(20 + i * 62);
                 scaleButton.Tag = percent;
                 toolTip1.SetToolTip(
                     scaleButton,
-                    "Масштаб всего интерфейса WOTBO; применится после перезапуска");
+                    "Итоговый масштаб " + effective + "% (Windows "
+                    + Dpi.SystemScalePercent + "% × " + percent
+                    + "% WOTBO); применится после перезапуска");
                 scaleButton.Click += delegate(object sender, EventArgs args)
                 {
                     int selected = (int)((Button)sender).Tag;
                     AppSettings.UiScalePercent = selected;
-                    Log.Info("UI", "масштаб интерфейса: " + selected + "% (после перезапуска)");
+                    Log.Info(
+                        "UI",
+                        "масштаб интерфейса: " + selected + "% от Windows, итог "
+                        + Dpi.EffectiveScalePercent(selected) + "% (после перезапуска)");
                     UpdateScaleUi();
                 };
                 settingsScaleButtons[i] = scaleButton;
@@ -205,9 +247,17 @@ namespace WOTBO
 
         private void UpdateScaleUi()
         {
-            if (settingsScaleButtons == null) return;
-
             int current = AppSettings.UiScalePercent;
+            int system = Dpi.SystemScalePercent;
+            int effective = Dpi.EffectiveScalePercent(current);
+
+            if (settingsScaleInfoLabel != null && !settingsScaleInfoLabel.IsDisposed)
+            {
+                settingsScaleInfoLabel.Text =
+                    "Windows " + system + "% × " + current + "% = " + effective + "%";
+            }
+
+            if (settingsScaleButtons == null) return;
             foreach (Button button in settingsScaleButtons)
             {
                 if (button == null || button.IsDisposed) continue;
