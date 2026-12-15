@@ -45,6 +45,13 @@ namespace WOTBO.Services.Registry
         void WriteValue(RegistryHive hive, string keyPath, string name, object value);
 
         /// <summary>
+        /// Необязательная запись: ошибка доступа не роняет твик и не пишется
+        /// как ошибка, а возвращает <c>false</c>. Нужна для best-effort
+        /// значений вроде кнопки виджетов, которую Windows может защищать.
+        /// </summary>
+        bool TryWriteValue(RegistryHive hive, string keyPath, string name, object value, RegistryValueKind kind);
+
+        /// <summary>
         /// Запись в уже открытый ключ. <c>null</c> — тихий пропуск, как
         /// <c>key?.SetValue(...)</c> в прежнем коде. В лог попадают old → new
         /// и полное имя ключа (<see cref="RegistryKey.Name"/>).

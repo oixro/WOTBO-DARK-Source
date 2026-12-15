@@ -39,14 +39,10 @@ namespace WOTBO.Services.Tweaks
         {
             context.Registry.WriteValue(RegistryHive.LocalMachine, Policy, PolicyName, 0, RegistryValueKind.DWord);
 
-            try
+            if (!context.Registry.TryWriteValue(
+                RegistryHive.CurrentUser, Advanced, ButtonName, 0, RegistryValueKind.DWord))
             {
-                context.Registry.WriteValue(
-                    RegistryHive.CurrentUser, Advanced, ButtonName, 0, RegistryValueKind.DWord);
-            }
-            catch (Exception exception)
-            {
-                context.Log.Debug(Id, "кнопку виджетов скрыть не удалось: " + exception.Message);
+                context.Log.Debug(Id, "кнопку виджетов скрыть не удалось: значение защищено Windows");
             }
         }
 

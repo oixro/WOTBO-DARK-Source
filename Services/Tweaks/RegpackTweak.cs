@@ -32,15 +32,15 @@ namespace WOTBO.Services.Tweaks
 
             if (win10)
             {
-                RunReg(context, Path.Combine(root, "w10", "w10_AIO.reg"), false, true);
+                RunReg(context, Path.Combine(root, "w10", "w10_AIO.reg"), true);
             }
             else
             {
-                RunReg(context, Path.Combine(root, "w11", "w11_AIO.reg"), true, true);
+                RunReg(context, Path.Combine(root, "w11", "w11_AIO.reg"), true);
             }
 
-            RunReg(context, Path.Combine(root, "foldernetworkX.reg"), true, true);
-            RunReg(context, Path.Combine(root, "REG_AIO.reg"), false, true);
+            RunReg(context, Path.Combine(root, "foldernetworkX.reg"), true);
+            RunReg(context, Path.Combine(root, "REG_AIO.reg"), true);
 
             context.Registry.WriteValue(
                 RegistryHive.CurrentUser,
@@ -57,18 +57,18 @@ namespace WOTBO.Services.Tweaks
 
             if (win10)
             {
-                RunReg(context, Path.Combine(root, "w10", "w10_AIO_RESTORE.reg"), false, false);
+                RunReg(context, Path.Combine(root, "w10", "w10_AIO_RESTORE.reg"), false);
             }
             else
             {
                 // В regpack.zip нет win11widgets_restore.bat: на Win11
                 // откатываем только существующий w11_AIO_RESTORE.reg.
                 // Точные прежние значения (включая виджеты) вернёт бэкап.
-                RunReg(context, Path.Combine(root, "w11", "w11_AIO_RESTORE.reg"), true, false);
+                RunReg(context, Path.Combine(root, "w11", "w11_AIO_RESTORE.reg"), false);
             }
 
-            RunReg(context, Path.Combine(root, "foldernetworkX_restore.reg"), true, false);
-            RunReg(context, Path.Combine(root, "REG_AIO_RESTORE.reg"), false, false);
+            RunReg(context, Path.Combine(root, "foldernetworkX_restore.reg"), false);
+            RunReg(context, Path.Combine(root, "REG_AIO_RESTORE.reg"), false);
 
             context.Registry.WriteValue(
                 RegistryHive.CurrentUser,
@@ -78,7 +78,7 @@ namespace WOTBO.Services.Tweaks
                 RegistryValueKind.DWord);
         }
 
-        private static void RunReg(TweakContext context, string path, bool elevated, bool required)
+        private static void RunReg(TweakContext context, string path, bool required)
         {
             if (!File.Exists(path))
             {
@@ -92,22 +92,7 @@ namespace WOTBO.Services.Tweaks
             }
 
             context.BackupRegFile(path);
-            string command = "regedit.exe /s \"" + path + "\"";
-            if (elevated)
-            {
-                context.Processes.RunSuper(command, context.Workspace.SuExecutable);
-                return;
-            }
-
-            var result = context.Processes
-                .RunAsync("cmd.exe", "/c " + command, 120000, null)
-                .GetAwaiter()
-                .GetResult();
-            if (result.ExitCode != 0)
-            {
-                throw new TweakApplyException(
-                    "regedit завершился с кодом " + result.ExitCode + " для " + path + ": " + result.Text);
-            }
+            RegistryRegFile.Import(context.Processes, context.Log, "Tweak:main.regpack", path);
         }
 
     }

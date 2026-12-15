@@ -101,15 +101,7 @@ namespace WOTBO.Services.Tweaks
 
         private static void RunRegedit(TweakContext context, string path)
         {
-            var result = context.Processes
-                .RunAsync("regedit.exe", "/s \"" + path + "\"", 60000, null)
-                .GetAwaiter()
-                .GetResult();
-            if (result.ExitCode != 0)
-            {
-                throw new TweakApplyException(
-                    "regedit завершился с кодом " + result.ExitCode + " для " + path + ": " + result.Text);
-            }
+            RegistryRegFile.Import(context.Processes, context.Log, "Tweak:ui.explorerdetails", path);
         }
 
         private static void RestartExplorer(TweakContext context)

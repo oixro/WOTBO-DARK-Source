@@ -121,6 +121,9 @@ namespace WOTBO
                 Log.Initialize(new AppLogger(AppPaths.LogFilePath));
                 AppDiagnostics.WriteSessionHeader("tweak-test");
 
+                AppServices.Workspace.Prepare();
+                AppServices.ResourceExtractor.Extract(AppServices.Workspace);
+
                 TweakContext context = AppServices.TweakContext;
                 ITweak tweak = AppServices.TweakCatalog.Get(id);
 

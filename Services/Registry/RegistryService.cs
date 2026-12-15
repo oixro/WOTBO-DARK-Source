@@ -189,6 +189,14 @@ namespace WOTBO.Services.Registry
             }
             catch (Exception ex) when (IsRegistryFailure(ex))
             {
+                if (IsAccessDenied(ex)
+                    && RegistryElevation.TryWriteValue(_log, hive, path, valueName, value, kind))
+                {
+                    _log.Info(Category, "запись " + Format(null, hive, path, valueName)
+                        + " выполнена через su.exe (было: " + DescribeBefore(before) + ")");
+                    return;
+                }
+
                 throw Fail("запись", hive, path, valueName, ex);
             }
         }
@@ -196,6 +204,42 @@ namespace WOTBO.Services.Registry
         public void WriteValue(RegistryHive hive, string keyPath, string name, object value)
         {
             WriteValue(hive, keyPath, name, value, InferKind(value));
+        }
+
+        public bool TryWriteValue(RegistryHive hive, string keyPath, string name, object value, RegistryValueKind kind)
+        {
+            string valueName = NormalizeName(name);
+            string path = Normalize(keyPath);
+
+            RegistryValueSnapshot before = ReadValue(hive, path, valueName);
+            TweakBackupSession.RecordValue(before);
+
+            try
+            {
+                using (RegistryKey baseKey = RegistryKey.OpenBaseKey(hive, View))
+                using (RegistryKey key = baseKey.CreateSubKey(path))
+                {
+                    key.SetValue(valueName, value ?? string.Empty, kind);
+                }
+
+                RegistryValueSnapshot after = RegistryValueSnapshot.Present(hive, path, valueName, kind, value);
+                _log.Info(Category, "запись " + after + " (было: " + DescribeBefore(before) + ")");
+                return true;
+            }
+            catch (Exception ex) when (IsRegistryFailure(ex))
+            {
+                if (IsAccessDenied(ex)
+                    && RegistryElevation.TryWriteValue(_log, hive, path, valueName, value, kind))
+                {
+                    _log.Info(Category, "запись " + Format(null, hive, path, valueName)
+                        + " выполнена через su.exe (было: " + DescribeBefore(before) + ")");
+                    return true;
+                }
+
+                _log.Debug(Category, "необязательная запись " + Format(null, hive, path, valueName)
+                    + " пропущена: " + ex.Message);
+                return false;
+            }
         }
 
         public void WriteValue(RegistryKey key, string name, object value, RegistryValueKind kind)
@@ -221,6 +265,14 @@ namespace WOTBO.Services.Registry
             }
             catch (Exception ex) when (IsRegistryFailure(ex))
             {
+                if (IsAccessDenied(ex)
+                    && RegistryElevation.TryWriteValue(_log, hive, path, valueName, value, kind))
+                {
+                    _log.Info(Category, "запись " + Format(null, hive, path, valueName)
+                        + " выполнена через su.exe (было: " + DescribeBefore(before) + ")");
+                    return;
+                }
+
                 throw Fail("запись", hive, path, valueName, ex);
             }
         }
@@ -257,6 +309,14 @@ namespace WOTBO.Services.Registry
             }
             catch (Exception ex) when (IsRegistryFailure(ex))
             {
+                if (IsAccessDenied(ex)
+                    && RegistryElevation.TryDeleteValue(_log, hive, path, valueName))
+                {
+                    _log.Info(Category, Format("удаление значения", hive, path, valueName)
+                        + " выполнено через su.exe (было: " + DescribeBefore(before) + ")");
+                    return;
+                }
+
                 throw Fail("удаление значения", hive, path, valueName, ex);
             }
         }
@@ -345,6 +405,14 @@ namespace WOTBO.Services.Registry
             }
             catch (Exception ex) when (IsRegistryFailure(ex))
             {
+                if (IsAccessDenied(ex)
+                    && RegistryElevation.TryDeleteValue(_log, hive, path, valueName))
+                {
+                    _log.Info(Category, Format("удаление значения", hive, path, valueName)
+                        + " выполнено через su.exe (было: " + DescribeBefore(before) + ")");
+                    return;
+                }
+
                 throw Fail("удаление значения", hive, path, valueName, ex);
             }
         }
@@ -375,6 +443,16 @@ namespace WOTBO.Services.Registry
             }
             catch (Exception ex) when (IsRegistryFailure(ex))
             {
+                if (IsAccessDenied(ex))
+                {
+                    if (RegistryElevation.TryDeleteKey(_log, hive, path))
+                    {
+                        _log.Info(Category, "удаление ключа " + Format(null, hive, path, null)
+                            + " выполнено через su.exe");
+                        return;
+                    }
+                }
+
                 throw Fail("удаление ключа", hive, path, null, ex);
             }
         }
@@ -569,6 +647,11 @@ namespace WOTBO.Services.Registry
                 || ex is ArgumentException
                 || ex is ObjectDisposedException
                 || ex is InvalidOperationException;
+        }
+
+        private static bool IsAccessDenied(Exception ex)
+        {
+            return ex is UnauthorizedAccessException || ex is SecurityException;
         }
 
         private RegistryOperationException Fail(

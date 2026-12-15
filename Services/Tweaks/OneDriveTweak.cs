@@ -141,8 +141,9 @@ namespace WOTBO.Services.Tweaks
             "$ErrorActionPreference = 'SilentlyContinue'\r\n" +
             "$log = Join-Path $env:TEMP 'wotbo-onedrive.log'\r\n" +
             "function Log($m) { Add-Content -Path $log -Value ((Get-Date -Format 'HH:mm:ss') + ' ' + $m) }\r\n" +
+            "$su = Join-Path $env:windir 'oixro\\su.exe'\r\n" +
             "Log 'start'\r\n" +
-            "Get-Process OneDrive | Stop-Process -Force\r\n" +
+            "Get-Process OneDrive,OneDriveSetup -ErrorAction SilentlyContinue | Stop-Process -Force\r\n" +
             "$setups = @()\r\n" +
             "$setups += (Join-Path $env:windir 'System32\\OneDriveSetup.exe')\r\n" +
             "$setups += (Join-Path $env:windir 'SysWOW64\\OneDriveSetup.exe')\r\n" +
@@ -150,6 +151,15 @@ namespace WOTBO.Services.Tweaks
             "foreach ($s in ($setups | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -Unique)) {\r\n" +
             "  Log ('uninstall ' + $s)\r\n" +
             "  Start-Process -FilePath $s -ArgumentList '/uninstall' -Wait -ErrorAction SilentlyContinue\r\n" +
+            "}\r\n" +
+            "foreach ($f in @((Join-Path $env:windir 'System32\\OneDriveSetup.exe'), (Join-Path $env:windir 'SysWOW64\\OneDriveSetup.exe'))) {\r\n" +
+            "  if (-not (Test-Path -LiteralPath $f)) { continue }\r\n" +
+            "  Remove-Item -LiteralPath $f -Force -ErrorAction SilentlyContinue\r\n" +
+            "  if ((Test-Path -LiteralPath $f) -and (Test-Path -LiteralPath $su)) {\r\n" +
+            "    Log ('su rm ' + $f)\r\n" +
+            "    & cmd.exe /c ('\"' + $su + '\" /wrs cmd.exe /c del /f /q \"' + $f + '\"') | Out-Null\r\n" +
+            "  }\r\n" +
+            "  if (Test-Path -LiteralPath $f) { Log ('still ' + $f) } else { Log ('rm ' + $f) }\r\n" +
             "}\r\n" +
             "Get-AppxPackage -AllUsers *OneDrive* | Remove-AppxPackage -AllUsers -ErrorAction SilentlyContinue\r\n" +
             "$dirs = @(\r\n" +
@@ -173,7 +183,7 @@ namespace WOTBO.Services.Tweaks
             "  }\r\n" +
             "}\r\n" +
             "Get-ScheduledTask -TaskPath '\\Microsoft\\OneDrive\\*' | Unregister-ScheduledTask -Confirm:$false\r\n" +
-            "Get-Process OneDrive | Stop-Process -Force\r\n" +
+            "Get-Process OneDrive,OneDriveSetup -ErrorAction SilentlyContinue | Stop-Process -Force\r\n" +
             "Log 'done'\r\n";
     }
 }

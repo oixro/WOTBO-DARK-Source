@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Reflection;
+using System.Security;
 using System.Text;
 using System.Threading;
 using Microsoft.Win32;
@@ -516,10 +517,21 @@ namespace WOTBO.Services.State
 
         private static RegistryKeyShape CaptureShape(RegistryHive hive, string keyPath)
         {
-            using (RegistryKey baseKey = RegistryKey.OpenBaseKey(hive, RegistryView.Registry64))
-            using (RegistryKey key = baseKey.OpenSubKey(keyPath, false))
+            try
             {
-                return key == null ? null : CaptureShape(key, keyPath);
+                using (RegistryKey baseKey = RegistryKey.OpenBaseKey(hive, RegistryView.Registry64))
+                using (RegistryKey key = baseKey.OpenSubKey(keyPath, false))
+                {
+                    return key == null ? null : CaptureShape(key, keyPath);
+                }
+            }
+            catch (Exception ex) when (ex is UnauthorizedAccessException || ex is SecurityException)
+            {
+                // Некоторые защищённые подветки (например, Session Manager\kernel)
+                // не читаются даже на чтение. Форма нужна только для необязательной
+                // чистки лишних значений, поэтому не валим из-за неё бэкап.
+                Log.Warn(LogCategory, $"форма ветки {hive}\\{keyPath} недоступна: {ex.Message}");
+                return null;
             }
         }
 
@@ -533,12 +545,19 @@ namespace WOTBO.Services.State
 
             foreach (string subName in key.GetSubKeyNames())
             {
-                using (RegistryKey subKey = key.OpenSubKey(subName, false))
+                try
                 {
-                    if (subKey != null)
+                    using (RegistryKey subKey = key.OpenSubKey(subName, false))
                     {
-                        shape.SubKeys.Add(CaptureShape(subKey, path + "\\" + subName));
+                        if (subKey != null)
+                        {
+                            shape.SubKeys.Add(CaptureShape(subKey, path + "\\" + subName));
+                        }
                     }
+                }
+                catch (Exception ex) when (ex is UnauthorizedAccessException || ex is SecurityException)
+                {
+                    Log.Warn(LogCategory, $"форма подветки {path}\\{subName} недоступна: {ex.Message}");
                 }
             }
 
