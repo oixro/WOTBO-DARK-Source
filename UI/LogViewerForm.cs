@@ -50,8 +50,8 @@ namespace WOTBO.UI
         private readonly LogListView _list;
         private readonly Panel _header;
         private readonly Label _title;
-        private readonly PinButton _pinButton;
-        private readonly Button _closeButton;
+        private readonly HeaderButton _pinButton;
+        private readonly HeaderButton _closeButton;
         private readonly List<Chip> _chips = new List<Chip>();
         private readonly TextBox _searchBox;
         private readonly Button _openLogButton;
@@ -136,27 +136,19 @@ namespace WOTBO.UI
                 BackColor = Color.Transparent,
                 Location = new Point(Dpi.Px(13), Dpi.Px(8)),
             };
-            _closeButton = new Button
+            _closeButton = new HeaderButton(HeaderIcon.Close)
             {
-                Text = "✖",
-                FlatStyle = FlatStyle.Flat,
-                Font = _titleFont,
-                ForeColor = Color.FromArgb(205, 215, 225),
-                BackColor = HeaderBottomColor,
-                TabStop = true,
-                Cursor = Cursors.Hand,
+                Name = "log_close",
+                AccessibleName = "Закрыть журнал",
             };
-            _closeButton.FlatAppearance.BorderSize = 0;
-            _closeButton.FlatAppearance.MouseOverBackColor = Color.FromArgb(180, 70, 70);
-            _closeButton.FlatAppearance.MouseDownBackColor = Color.FromArgb(150, 52, 52);
-            _closeButton.Click += delegate { Close(); };
+            _closeButton.Activated += delegate { Close(); };
 
-            _pinButton = new PinButton
+            _pinButton = new HeaderButton(HeaderIcon.Pin)
             {
                 Name = "log_pin",
                 AccessibleName = "Закрепить поверх окон",
             };
-            _pinButton.Toggled += delegate
+            _pinButton.Activated += delegate
             {
                 TopMost = !TopMost;
                 _pinButton.Pinned = TopMost;
@@ -1005,30 +997,39 @@ namespace WOTBO.UI
             }
         }
 
-        /// <summary>
-        /// Кнопка-булавка в шапке журнала: переключает TopMost. Иконка
-        /// рисуется кодом (контурная булавка под 45°), без ресурсов.
-        /// </summary>
-        private sealed class PinButton : Control
+        private enum HeaderIcon
         {
+            Pin,
+            Close,
+        }
+
+        /// <summary>
+        /// Кнопка шапки журнала без собственной заливки: фоном служит
+        /// градиент шапки, а иконка (булавка или крестик) рисуется кодом.
+        /// </summary>
+        private sealed class HeaderButton : Control
+        {
+            private readonly HeaderIcon _icon;
             private bool _pinned;
             private bool _hover;
             private bool _pressed;
 
-            public PinButton()
+            public HeaderButton(HeaderIcon icon)
             {
+                _icon = icon;
                 SetStyle(
                     ControlStyles.UserPaint
                     | ControlStyles.AllPaintingInWmPaint
                     | ControlStyles.OptimizedDoubleBuffer
+                    | ControlStyles.SupportsTransparentBackColor
                     | ControlStyles.Selectable,
                     true);
-                BackColor = HeaderBottomColor;
+                BackColor = Color.Transparent;
                 Cursor = Cursors.Hand;
                 TabStop = true;
             }
 
-            public event EventHandler Toggled;
+            public event EventHandler Activated;
 
             public bool Pinned
             {
@@ -1041,10 +1042,21 @@ namespace WOTBO.UI
                 }
             }
 
-            private void Toggle()
+            private void Activate()
             {
-                EventHandler handler = Toggled;
+                EventHandler handler = Activated;
                 if (handler != null) handler(this, EventArgs.Empty);
+            }
+
+            protected override void OnPaintBackground(PaintEventArgs e)
+            {
+                // Рисуем тот же вертикальный градиент, что у шапки: без
+                // прямоугольника другого цвета вокруг кнопки.
+                using (var brush = new LinearGradientBrush(
+                    ClientRectangle, HeaderTopColor, HeaderBottomColor, LinearGradientMode.Vertical))
+                {
+                    e.Graphics.FillRectangle(brush, ClientRectangle);
+                }
             }
 
             protected override void OnMouseEnter(EventArgs e)
@@ -1078,7 +1090,7 @@ namespace WOTBO.UI
                 _pressed = false;
                 if (ClientRectangle.Contains(e.Location))
                 {
-                    Toggle();
+                    Activate();
                 }
 
                 Invalidate();
@@ -1097,7 +1109,7 @@ namespace WOTBO.UI
                 if (e.KeyCode == Keys.Space || e.KeyCode == Keys.Enter)
                 {
                     e.Handled = true;
-                    Toggle();
+                    Activate();
                 }
             }
 
@@ -1117,22 +1129,44 @@ namespace WOTBO.UI
             {
                 base.OnPaint(e);
 
-                Color back = _pinned
-                    ? (_pressed ? Color.FromArgb(43, 62, 82) : Color.FromArgb(52, 78, 104))
-                    : (_pressed
-                        ? Color.FromArgb(33, 46, 52)
-                        : (_hover ? Color.FromArgb(52, 66, 82) : HeaderBottomColor));
-                using (var brush = new SolidBrush(back))
+                Graphics g = e.Graphics;
+                if (_hover || _pressed)
                 {
-                    e.Graphics.FillRectangle(brush, ClientRectangle);
+                    if (_icon == HeaderIcon.Close)
+                    {
+                        Color hoverBack = _pressed
+                            ? Color.FromArgb(150, 52, 52)
+                            : Color.FromArgb(180, 70, 70);
+                        using (var brush = new SolidBrush(hoverBack))
+                        {
+                            g.FillRectangle(brush, ClientRectangle);
+                        }
+                    }
+                    else
+                    {
+                        int alpha = _pressed ? 46 : 26;
+                        using (var brush = new SolidBrush(Color.FromArgb(alpha, 255, 255, 255)))
+                        {
+                            g.FillRectangle(brush, ClientRectangle);
+                        }
+                    }
                 }
 
-                Graphics g = e.Graphics;
                 g.SmoothingMode = SmoothingMode.AntiAlias;
+                Color iconColor;
+                if (_icon == HeaderIcon.Close)
+                {
+                    iconColor = _hover || _pressed
+                        ? Color.White
+                        : Color.FromArgb(205, 215, 225);
+                }
+                else
+                {
+                    iconColor = _pinned
+                        ? Color.FromArgb(121, 192, 255)
+                        : (_hover || _pressed ? Color.White : Color.FromArgb(205, 215, 225));
+                }
 
-                Color iconColor = _pinned || _hover
-                    ? Color.White
-                    : Color.FromArgb(205, 215, 225);
                 float s = Math.Min(Width, Height) / 36f;
                 if (s <= 0f) return;
 
@@ -1144,54 +1178,64 @@ namespace WOTBO.UI
 
                     GraphicsState state = g.Save();
                     g.TranslateTransform(Width / 2f, Height / 2f);
-                    // Булавка: игла влево-вниз, шляпка вправо-вверх (как в референсе).
-                    g.RotateTransform(-45f);
 
-                    // Игла.
-                    g.DrawLine(pen, -10.5f * s, 0f, -4f * s, 0f);
-
-                    // Корпус: плоская левая грань и округлый выступ вправо.
-                    using (var body = new GraphicsPath())
+                    if (_icon == HeaderIcon.Close)
                     {
-                        body.StartFigure();
-                        body.AddLine(-4f * s, -5.2f * s, -1.5f * s, -5.2f * s);
-                        body.AddBezier(
-                            -1.5f * s, -5.2f * s,
-                            1.6f * s, -5.2f * s,
-                            3.2f * s, -2.4f * s,
-                            3.2f * s, 0f);
-                        body.AddBezier(
-                            3.2f * s, 0f,
-                            3.2f * s, 2.4f * s,
-                            1.6f * s, 5.2f * s,
-                            -1.5f * s, 5.2f * s);
-                        body.AddLine(-1.5f * s, 5.2f * s, -4f * s, 5.2f * s);
-                        body.CloseFigure();
-                        g.DrawPath(pen, body);
+                        g.DrawLine(pen, -5.5f * s, -5.5f * s, 5.5f * s, 5.5f * s);
+                        g.DrawLine(pen, 5.5f * s, -5.5f * s, -5.5f * s, 5.5f * s);
+                        g.Restore(state);
                     }
-
-                    // Шейка.
-                    g.DrawLine(pen, 3.2f * s, -2f * s, 7f * s, -2f * s);
-                    g.DrawLine(pen, 3.2f * s, 2f * s, 7f * s, 2f * s);
-
-                    // Шляпка: вытянутый скруглённый контур.
-                    using (var cap = new GraphicsPath())
+                    else
                     {
-                        float left = 7f * s;
-                        float top = -5.2f * s;
-                        float capWidth = 3.4f * s;
-                        float capHeight = 10.4f * s;
-                        float radius = 1.7f * s;
-                        float d = radius * 2f;
-                        cap.AddArc(left, top, d, d, 180, 90);
-                        cap.AddArc(left + capWidth - d, top, d, d, 270, 90);
-                        cap.AddArc(left + capWidth - d, top + capHeight - d, d, d, 0, 90);
-                        cap.AddArc(left, top + capHeight - d, d, d, 90, 90);
-                        cap.CloseFigure();
-                        g.DrawPath(pen, cap);
-                    }
+                        // Булавка: игла влево-вниз, шляпка вправо-вверх.
+                        g.RotateTransform(-45f);
 
-                    g.Restore(state);
+                        // Игла.
+                        g.DrawLine(pen, -10.5f * s, 0f, -4f * s, 0f);
+
+                        // Корпус: плоская левая грань и округлый выступ вправо.
+                        using (var body = new GraphicsPath())
+                        {
+                            body.StartFigure();
+                            body.AddLine(-4f * s, -5.2f * s, -1.5f * s, -5.2f * s);
+                            body.AddBezier(
+                                -1.5f * s, -5.2f * s,
+                                1.6f * s, -5.2f * s,
+                                3.2f * s, -2.4f * s,
+                                3.2f * s, 0f);
+                            body.AddBezier(
+                                3.2f * s, 0f,
+                                3.2f * s, 2.4f * s,
+                                1.6f * s, 5.2f * s,
+                                -1.5f * s, 5.2f * s);
+                            body.AddLine(-1.5f * s, 5.2f * s, -4f * s, 5.2f * s);
+                            body.CloseFigure();
+                            g.DrawPath(pen, body);
+                        }
+
+                        // Шейка.
+                        g.DrawLine(pen, 3.2f * s, -2f * s, 7f * s, -2f * s);
+                        g.DrawLine(pen, 3.2f * s, 2f * s, 7f * s, 2f * s);
+
+                        // Шляпка: вытянутый скруглённый контур.
+                        using (var cap = new GraphicsPath())
+                        {
+                            float left = 7f * s;
+                            float top = -5.2f * s;
+                            float capWidth = 3.4f * s;
+                            float capHeight = 10.4f * s;
+                            float radius = 1.7f * s;
+                            float d = radius * 2f;
+                            cap.AddArc(left, top, d, d, 180, 90);
+                            cap.AddArc(left + capWidth - d, top, d, d, 270, 90);
+                            cap.AddArc(left + capWidth - d, top + capHeight - d, d, d, 0, 90);
+                            cap.AddArc(left, top + capHeight - d, d, d, 90, 90);
+                            cap.CloseFigure();
+                            g.DrawPath(pen, cap);
+                        }
+
+                        g.Restore(state);
+                    }
                 }
 
                 if (Focused)
