@@ -302,11 +302,14 @@ namespace WOTBO
                 // уже не может ничего «мигнуть» на видимой части.
                 LayoutForSize();
                 await FadeInAsync();
+                if (IsDisposed || Disposing) return;
+                long fadeMs = watch.ElapsedMilliseconds;
 
                 SetupSettingsPanel();
                 SetupExtraTabs();
                 LayoutForSize();
                 SetupTweakTooltipsToggle();
+                long panelsMs = watch.ElapsedMilliseconds;
 
                 SetupSimpleTweaks();
                 // Attach после создания динамических строк, иначе простые
@@ -316,6 +319,7 @@ namespace WOTBO
                 {
                     PanelScroller.ResetContent(panel);
                 }
+                long simpleMs = watch.ElapsedMilliseconds;
 
                 AppServices.Startup.MigrateState();
 
@@ -332,17 +336,26 @@ namespace WOTBO
 
                 AppServices.ResourceExtractor.Extract(workspace);
                 #endregion
+                long workspaceMs = watch.ElapsedMilliseconds;
 
                 pcInfo = new PcInfoView(panel_5, CopyPcReport);
                 pcInfo.ShowLoading("Получаем информацию о ПК…");
                 LoadSystemInfoAsync();
+                long pcInfoMs = watch.ElapsedMilliseconds;
 
-                DetectAllTweaks();
+                await DetectAllTweaks();
+                if (IsDisposed || Disposing) return;
                 BeginInvoke(new Action(DetectHeavyTweaks));
                 DetectGpuTweaks();
                 _ = CheckForUpdatesAsync();
+                long detectMs = watch.ElapsedMilliseconds;
 
-                Log.Debug("Startup", $"FinishStartup: {watch.ElapsedMilliseconds} мс");
+                Log.Debug(
+                    "Startup",
+                    $"FinishStartup: {watch.ElapsedMilliseconds} мс "
+                    + $"(fade={fadeMs}, panels={panelsMs - fadeMs}, simple={simpleMs - panelsMs}, "
+                    + $"workspace={workspaceMs - simpleMs}, pcInfo={pcInfoMs - workspaceMs}, "
+                    + $"detect+gpu={detectMs - pcInfoMs})");
             }
             catch (Exception exception)
             {
@@ -365,16 +378,27 @@ namespace WOTBO
 
             try
             {
-                // Даём окну нарисовать фон и контролы, пока оно ещё прозрачно.
+                // Синхронно рисуем первый кадр, пока окно ещё прозрачно.
+                // Длительность fade считаем по Stopwatch, а не по числу
+                // шагов: Task.Delay на Windows округляется/сливается, и
+                // цикл из 20 шагов растягивался почти на полсекунды.
+                // 180 мс с шагом ~15 мс — плавно и предсказуемо.
                 Refresh();
                 Update();
-                await Task.Delay(40);
 
-                for (int step = 1; step <= 20; step++)
+                const int fadeMs = 180;
+                var fade = Stopwatch.StartNew();
+                while (true)
                 {
                     if (IsDisposed) return;
-                    Opacity = step / 20.0;
-                    await Task.Delay(8);
+                    double progress = Math.Min(1.0, fade.ElapsedMilliseconds / (double)fadeMs);
+                    Opacity = Math.Max(0.04, progress);
+                    if (progress >= 1.0)
+                    {
+                        break;
+                    }
+
+                    await Task.Delay(15);
                 }
 
                 Opacity = 1;
@@ -444,8 +468,10 @@ namespace WOTBO
         /// <summary>
         /// Все Detect-ы твиков. Выполняются после первого кадра, чтобы окно
         /// появлялось сразу; в логе видно, сколько занял каждый тяжёлый твик.
+        /// Между крупными группами отдаём очередь сообщений, чтобы окно
+        /// оставалось отзывчивым, пока проверяются медленные твики.
         /// </summary>
-        private void DetectAllTweaks()
+        private async Task DetectAllTweaks()
         {
             #region отключаем чеки
             var detectWatch = Stopwatch.StartNew();
@@ -515,6 +541,8 @@ namespace WOTBO
             bool defenderApplied = Binder("main.defender").Detect();
             Binder("ui.bluefolders").Detect();
             Binder("ui.wotbocontext").Detect();
+            await Task.Yield();
+            if (IsDisposed || Disposing) return;
             if (defenderApplied && DefenderSafeMode.IsArmed)
             {
                 Log.Warn("Tweak:main.defender", "ожидает перезагрузки в безопасный режим");
@@ -529,6 +557,8 @@ namespace WOTBO
                 Log.Info("App", "запущены из конткестного");
                 back_ui_8.Visible = false;
             }
+            await Task.Yield();
+            if (IsDisposed || Disposing) return;
 
             Binder("pro.unlocker").Detect();
             Binder("ui.ffmpeg").Detect();
@@ -570,6 +600,8 @@ namespace WOTBO
             Binder("main.searchindex").Detect();
             Binder("extra.telemetry").Detect();
             Binder("extra.widgets").Detect();
+            await Task.Yield();
+            if (IsDisposed || Disposing) return;
 
             foreach (string id in _simpleTweakIds)
             {
@@ -705,6 +737,9 @@ namespace WOTBO
 
             try
             {
+                // Не запускаем PowerShell одновременно со стартом detect-цикла:
+                // на слабых машинах он конкурирует с UI-потоком за процессор.
+                await Task.Delay(200);
                 string state = await AppServices.ReservedStorage.GetStateAsync();
                 bool disabled = AppServices.ReservedStorage.IsDisabled(state);
 

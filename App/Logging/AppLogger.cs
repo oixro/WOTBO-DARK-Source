@@ -8,10 +8,11 @@ namespace WOTBO.App.Logging
     /// <summary>
     /// Пишет лог в один файл, построчно, с блокировкой.
     ///
-    /// Файл открывается и закрывается на каждую запись: так работают
-    /// <c>Get-Content -Wait</c> (F12), чтение лога после падения и копирование
-    /// файла при закрытии. Писать синхронно выгоднее, чем через очередь:
-    /// при крахе приложения последние строки не теряются.
+    /// Файл остаётся открытым с <c>FileShare.ReadWrite | FileShare.Delete</c>:
+    /// так работают <c>Get-Content -Wait</c> (F12), чтение лога после падения
+    /// и копирование файла при закрытии, но не тратится время на открытие и
+    /// закрытие файла для каждой строки. <c>AutoFlush</c> сохраняет каждую
+    /// запись сразу, поэтому при крахе приложения строки не теряются.
     ///
     /// Формат простой записи (<see cref="Write(string)"/>) — как в старом
     /// <c>writelog()</c>:
@@ -21,6 +22,7 @@ namespace WOTBO.App.Logging
     {
         private readonly object _sync = new object();
         private readonly string _filePath;
+        private StreamWriter _writer;
         private LogLevel _minimumLevel;
 
         private const long MaxLogBytes = 5L * 1024L * 1024L;
@@ -194,20 +196,60 @@ namespace WOTBO.App.Logging
             {
                 try
                 {
-                    using (var writer = new StreamWriter(_filePath, true, Encoding.UTF8))
+                    // Держим файл открытым: открытие/закрытие на каждую строку
+                    // заметно тормозило detect-цикл на старте. FileShare.ReadWrite
+                    // оставляет доступными F12 (Get-Content -Wait), копирование
+                    // и чтение лога во время работы. AutoFlush сохраняет каждую
+                    // строку сразу, как и раньше.
+                    if (_writer != null && !File.Exists(_filePath))
                     {
-                        writer.WriteLine(line);
+                        CloseWriter();
                     }
+
+                    if (_writer == null)
+                    {
+                        var stream = new FileStream(
+                            _filePath,
+                            FileMode.Append,
+                            FileAccess.Write,
+                            FileShare.ReadWrite | FileShare.Delete);
+                        _writer = new StreamWriter(stream, Encoding.UTF8) { AutoFlush = true };
+                    }
+
+                    _writer.WriteLine(line);
                 }
                 catch (IOException)
                 {
-                    // Лог не должен ронять приложение: файл может быть занят
-                    // (открыт на чтение, удалён очисткой temp) — пропускаем запись.
+                    // Лог не должен ронять приложение: файл мог быть занят или
+                    // удалён очисткой temp — закрываем и попробуем открыть заново
+                    // на следующей строке.
+                    CloseWriter();
                 }
                 catch (UnauthorizedAccessException)
                 {
+                    CloseWriter();
+                }
+                catch (ObjectDisposedException)
+                {
+                    CloseWriter();
                 }
             }
+        }
+
+        private void CloseWriter()
+        {
+            try
+            {
+                if (_writer != null)
+                {
+                    _writer.Dispose();
+                }
+            }
+            catch
+            {
+            }
+
+            _writer = null;
         }
     }
 }
