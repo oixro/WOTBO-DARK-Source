@@ -136,10 +136,31 @@ namespace WOTBO.Services.Tweaks
         {
             context.Registry.DeleteValue(RegistryHive.CurrentUser, CursorsKey + @"\Schemes", SchemeName);
 
+            if (!context.Store.HasBackup(Id))
+            {
+                // Старая установка без бэкапа: убираем записанные значения
+                // курсоров — Windows вернётся к системным курсорам.
+                foreach (KeyValuePair<string, string> pair in Values)
+                {
+                    context.Registry.DeleteValue(RegistryHive.CurrentUser, CursorsKey, pair.Value);
+                }
+
+                context.Registry.DeleteValue(RegistryHive.CurrentUser, CursorsKey, string.Empty);
+                DeleteDirectories();
+                RefreshCursors();
+                return;
+            }
+
             // Значения HKCU\Control Panel\Cursors вернёт штатный бэкап твика
             // сразу после этого метода. Файлы удаляем синхронно, без гонки
-            // с фоновым Task.Run.
+            // с фоновым Task.Run; обновление курсоров вызывает afterRollback.
             DeleteDirectories();
+        }
+
+        /// <summary>Обновить курсоры после восстановления старых значений из бэкапа.</summary>
+        public static void RefreshSystemCursors()
+        {
+            RefreshCursors();
         }
 
         private static void DeleteDirectories()
