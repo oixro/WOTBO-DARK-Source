@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Management;
@@ -11,22 +12,38 @@ namespace WOTBO.Services.Tweaks
     /// </summary>
     public sealed class MmAgentTweak : TweakBase
     {
+        private const string LogName = "Tweak:main.mmagent";
+
         public override string Id { get { return "main.mmagent"; } }
         public override string Category { get { return "Main"; } }
 
+        private sealed class MmAgentSettings
+        {
+            public bool? ApplicationPreLaunch { get; set; }
+            public bool? MemoryCompression { get; set; }
+            public bool? PageCombining { get; set; }
+            public int? MaxOperationAPIFiles { get; set; }
+        }
+
         public override TweakState Detect(TweakContext context)
         {
-            // Быстрый путь: WMI-провайдер отвечает за миллисекунды и обычно
-            // не врёт, когда твик уже применён.
-            TweakState wmi = DetectViaWmi(context);
-            if (wmi == TweakState.Applied)
+            // WMI-провайдер отвечает за миллисекунды, поэтому сначала
+            // используем его. PowerShell нужен только как резерв для
+            // сборок, где PS_MMAgent отдаёт неполные значения.
+            MmAgentSettings settings;
+            if (TryGetSettings(context, out settings))
             {
-                return TweakState.Applied;
+                context.Log.Debug(
+                    LogName,
+                    "WMI: ApplicationPreLaunch=" + settings.ApplicationPreLaunch
+                    + ", MemoryCompression=" + settings.MemoryCompression
+                    + ", PageCombining=" + settings.PageCombining);
+
+                return settings.ApplicationPreLaunch == true && settings.PageCombining == false
+                    ? TweakState.Applied
+                    : TweakState.NotApplied;
             }
 
-            // Если WMI говорит «нет», проверяем через PowerShell: на части
-            // сборок Win10 провайдер отдаёт неполные значения, из-за чего
-            // применённый твик выглядел неприменённым.
             bool? applicationPreLaunch;
             bool? memoryCompression;
             bool? pageCombining;
@@ -34,7 +51,7 @@ namespace WOTBO.Services.Tweaks
             if (TryReadSettings(context, out applicationPreLaunch, out memoryCompression, out pageCombining))
             {
                 context.Log.Debug(
-                    "Tweak:main.mmagent",
+                    LogName,
                     "ApplicationPreLaunch=" + applicationPreLaunch
                     + ", MemoryCompression=" + memoryCompression
                     + ", PageCombining=" + pageCombining);
@@ -44,47 +61,94 @@ namespace WOTBO.Services.Tweaks
                     : TweakState.NotApplied;
             }
 
-            return wmi;
+            return context.Store.IsApplied(Id) ? TweakState.Applied : TweakState.NotApplied;
         }
 
-        private static TweakState DetectViaWmi(TweakContext context)
+        /// <summary>
+        /// Читает PS_MMAgent.Get через WMI. Возвращает false, если провайдер
+        /// недоступен или не отдал обязательные поля.
+        /// </summary>
+        private static bool TryGetSettings(TweakContext context, out MmAgentSettings settings)
         {
+            settings = null;
+
             try
             {
                 var scope = new ManagementScope(@"root\Microsoft\Windows\PS_MMAgent");
                 scope.Connect();
+
                 using (var cls = new ManagementClass(scope, new ManagementPath("PS_MMAgent"), null))
                 {
                     ManagementBaseObject inParams = cls.GetMethodParameters("Get");
                     using (ManagementBaseObject outParams = cls.InvokeMethod("Get", inParams, null))
                     {
-                        var output = outParams["cmdletOutput"] as ManagementBaseObject;
-                        if (output != null)
+                        if (outParams == null)
                         {
-                            bool apl = Convert.ToBoolean(output["ApplicationPreLaunch"]);
-                            bool pc = Convert.ToBoolean(output["PageCombining"]);
-
-                            context.Log.Debug(
-                                "Tweak:main.mmagent",
-                                "WMI: ApplicationPreLaunch=" + apl + ", PageCombining=" + pc);
-
-                            return apl && !pc ? TweakState.Applied : TweakState.NotApplied;
+                            return false;
                         }
+
+                        var output = outParams["cmdletOutput"] as ManagementBaseObject;
+                        if (output == null)
+                        {
+                            return false;
+                        }
+
+                        var result = new MmAgentSettings
+                        {
+                            ApplicationPreLaunch = ReadWmiBool(output, "ApplicationPreLaunch"),
+                            MemoryCompression = ReadWmiBool(output, "MemoryCompression"),
+                            PageCombining = ReadWmiBool(output, "PageCombining"),
+                            MaxOperationAPIFiles = ReadWmiInt(output, "MaxOperationAPIFiles"),
+                        };
+
+                        if (!result.ApplicationPreLaunch.HasValue
+                            || !result.MemoryCompression.HasValue
+                            || !result.PageCombining.HasValue)
+                        {
+                            return false;
+                        }
+
+                        settings = result;
+                        return true;
                     }
                 }
             }
             catch (Exception exception)
             {
-                context.Log.Debug("Tweak:main.mmagent", "detect: " + exception.Message);
+                context.Log.Debug(LogName, "WMI Get: " + exception.Message);
+                return false;
             }
+        }
 
-            return context.Store.IsApplied("main.mmagent") ? TweakState.Applied : TweakState.NotApplied;
+        private static bool? ReadWmiBool(ManagementBaseObject output, string name)
+        {
+            try
+            {
+                object value = output[name];
+                return value == null ? (bool?)null : Convert.ToBoolean(value);
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private static int? ReadWmiInt(ManagementBaseObject output, string name)
+        {
+            try
+            {
+                object value = output[name];
+                return value == null ? (int?)null : Convert.ToInt32(value, CultureInfo.InvariantCulture);
+            }
+            catch
+            {
+                return null;
+            }
         }
 
         /// <summary>
-        /// Читает настройки mmagent через PowerShell в JSON: WMI-провайдер
-        /// PS_MMAgent на части систем отвечает неполно, а JSON одинаков
-        /// на всех языках (имена свойств не локализуются).
+        /// Резервное чтение через PowerShell: нужно только там, где
+        /// WMI-провайдер PS_MMAgent отвечает неполно.
         /// </summary>
         private static bool TryReadSettings(
             TweakContext context,
@@ -115,7 +179,7 @@ namespace WOTBO.Services.Tweaks
             }
             catch (Exception exception)
             {
-                context.Log.Debug("Tweak:main.mmagent", "Get-MMAgent: " + exception.Message);
+                context.Log.Debug(LogName, "Get-MMAgent: " + exception.Message);
                 return false;
             }
         }
@@ -131,6 +195,30 @@ namespace WOTBO.Services.Tweaks
             string tail = json.Substring(index + marker.Length).TrimStart();
             if (tail.StartsWith("true", StringComparison.OrdinalIgnoreCase)) return true;
             if (tail.StartsWith("false", StringComparison.OrdinalIgnoreCase)) return false;
+
+            return null;
+        }
+
+        private static int? ReadInt(string json, string name)
+        {
+            if (string.IsNullOrEmpty(json)) return null;
+
+            string marker = "\"" + name + "\":";
+            int index = json.IndexOf(marker, StringComparison.OrdinalIgnoreCase);
+            if (index < 0) return null;
+
+            string tail = json.Substring(index + marker.Length).TrimStart();
+            int end = 0;
+            while (end < tail.Length && (char.IsDigit(tail[end]) || (end == 0 && tail[end] == '-')))
+            {
+                end++;
+            }
+
+            int value;
+            if (end > 0 && int.TryParse(tail.Substring(0, end), NumberStyles.Integer, CultureInfo.InvariantCulture, out value))
+            {
+                return value;
+            }
 
             return null;
         }
@@ -156,7 +244,15 @@ namespace WOTBO.Services.Tweaks
 
             bool isSsd = IsSystemDiskSsd(context);
 
-            string settingsBefore = TryGetSettingsJson(context);
+            MmAgentSettings before;
+            if (!TryGetSettings(context, out before))
+            {
+                before = null;
+            }
+
+            string settingsBefore = before != null && before.MaxOperationAPIFiles.HasValue
+                ? ToJson(before)
+                : TryGetSettingsJsonFallback(context);
             if (!string.IsNullOrEmpty(settingsBefore))
             {
                 context.Store.WriteExtra(Id, "mmagentBefore", settingsBefore);
@@ -176,14 +272,143 @@ namespace WOTBO.Services.Tweaks
 
             bool win10 = context.WindowsVersion.Detect().IsWindows10;
 
-            // Команды ждём, а не отправляем «в никуда»: иначе Detect сразу
-            // после применения видел старые значения и твик выглядел неприменённым.
-            RunPowerShell(context, "Enable-MMAgent -ApplicationPreLaunch");
-            RunPowerShell(context, win10
-                ? "Disable-MMAgent -MemoryCompression"
-                : "Enable-MMAgent -MemoryCompression");
-            RunPowerShell(context, "Disable-MMAgent -PageCombining");
-            RunPowerShell(context, "Set-MMAgent -MaxOperationAPIFiles " + mmMemory);
+            // WMI-методы PS_MMAgent заменяют четыре отдельных запуска
+            // PowerShell. Каждый вызов провайдера всё равно занимает
+            // секунды, поэтому меняем только отличающиеся значения и
+            // объединяем однотипные изменения в один вызов Enable/Disable.
+            ApplySettings(
+                context,
+                true,
+                !win10,
+                false,
+                mmMemory,
+                before);
+        }
+
+        public override void Rollback(TweakContext context)
+        {
+            // Prefetcher-значения восстановит бэкап TweakScope. Настройки
+            // mmagent возвращаем из сохранённого JSON (или к дефолтам).
+            string json = context.Store.ReadExtra(Id, "mmagentBefore") as string;
+            if (string.IsNullOrWhiteSpace(json))
+            {
+                json = "{\"ApplicationPreLaunch\":true,\"MemoryCompression\":true,\"PageCombining\":false,\"MaxOperationAPIFiles\":128}";
+            }
+
+            bool? pre = ReadBool(json, "ApplicationPreLaunch");
+            bool? mem = ReadBool(json, "MemoryCompression");
+            bool? page = ReadBool(json, "PageCombining");
+            int? maxFiles = ReadInt(json, "MaxOperationAPIFiles");
+
+            MmAgentSettings current;
+            if (!TryGetSettings(context, out current))
+            {
+                current = null;
+            }
+
+            ApplySettings(
+                context,
+                pre.HasValue ? pre.Value : true,
+                mem.HasValue ? mem.Value : true,
+                page.HasValue ? page.Value : false,
+                maxFiles.HasValue && maxFiles.Value > 0 ? maxFiles.Value : 128,
+                current);
+        }
+
+        /// <summary>
+        /// Приводит настройки mmagent к нужным значениям минимальным числом
+        /// WMI-вызовов. Если текущее состояние неизвестно, выполняет все
+        /// операции без сравнения.
+        /// </summary>
+        private static void ApplySettings(
+            TweakContext context,
+            bool applicationPreLaunch,
+            bool memoryCompression,
+            bool pageCombining,
+            int maxOperationApiFiles,
+            MmAgentSettings current)
+        {
+            bool changePre = current == null || current.ApplicationPreLaunch != applicationPreLaunch;
+            bool changeMem = current == null || current.MemoryCompression != memoryCompression;
+            bool changePage = current == null || current.PageCombining != pageCombining;
+
+            bool enablePre = changePre && applicationPreLaunch;
+            bool disablePre = changePre && !applicationPreLaunch;
+            bool enableMem = changeMem && memoryCompression;
+            bool disableMem = changeMem && !memoryCompression;
+            bool enablePage = changePage && pageCombining;
+            bool disablePage = changePage && !pageCombining;
+
+            if (enablePre || enableMem || enablePage)
+            {
+                InvokeMmAgent(context, "Enable", delegate(ManagementBaseObject parameters)
+                {
+                    if (enablePre) parameters["ApplicationPreLaunch"] = true;
+                    if (enableMem) parameters["MemoryCompression"] = true;
+                    if (enablePage) parameters["PageCombining"] = true;
+                });
+            }
+
+            if (disablePre || disableMem || disablePage)
+            {
+                InvokeMmAgent(context, "Disable", delegate(ManagementBaseObject parameters)
+                {
+                    if (disablePre) parameters["ApplicationPreLaunch"] = true;
+                    if (disableMem) parameters["MemoryCompression"] = true;
+                    if (disablePage) parameters["PageCombining"] = true;
+                });
+            }
+
+            if (current == null || current.MaxOperationAPIFiles != maxOperationApiFiles)
+            {
+                InvokeMmAgent(context, "Set", delegate(ManagementBaseObject parameters)
+                {
+                    parameters["MaxOperationAPIFiles"] = (uint)maxOperationApiFiles;
+                });
+            }
+        }
+
+        private static void InvokeMmAgent(
+            TweakContext context,
+            string method,
+            Action<ManagementBaseObject> fillParameters)
+        {
+            try
+            {
+                var scope = new ManagementScope(@"root\Microsoft\Windows\PS_MMAgent");
+                scope.Connect();
+
+                using (var cls = new ManagementClass(scope, new ManagementPath("PS_MMAgent"), null))
+                {
+                    ManagementBaseObject inParams = cls.GetMethodParameters(method);
+                    fillParameters(inParams);
+
+                    using (ManagementBaseObject outParams = cls.InvokeMethod(method, inParams, null))
+                    {
+                        object returnValue = outParams != null ? outParams["ReturnValue"] : null;
+                        if (returnValue != null)
+                        {
+                            uint code = Convert.ToUInt32(returnValue, CultureInfo.InvariantCulture);
+                            if (code != 0)
+                            {
+                                throw new TweakApplyException(
+                                    "Команда mmagent " + method + " завершилась с кодом " + code + ".");
+                            }
+                        }
+                    }
+                }
+            }
+            catch (TweakApplyException)
+            {
+                throw;
+            }
+            catch (Exception exception)
+            {
+                context.Log.Error(LogName, "Ошибка WMI mmagent " + method, exception);
+                throw new TweakApplyException(
+                    "Не удалось выполнить настройку mmagent: " + method + ".",
+                    exception);
+            }
         }
 
         /// <summary>
@@ -195,7 +420,7 @@ namespace WOTBO.Services.Tweaks
             try
             {
                 var searcher = new ManagementObjectSearcher(
-                    @"root\\Microsoft\\Windows\\Storage",
+                    @"root\Microsoft\Windows\Storage",
                     "SELECT DeviceId, MediaType FROM MSFT_PhysicalDisk");
 
                 int best = 0;
@@ -218,11 +443,11 @@ namespace WOTBO.Services.Tweaks
                     }
                 }
 
-                context.Log.Debug("Tweak:main.mmagent", "MediaType диска: " + best);
+                context.Log.Debug(LogName, "MediaType диска: " + best);
             }
             catch (Exception exception)
             {
-                context.Log.Debug("Tweak:main.mmagent", "не удалось определить тип диска: " + exception.Message);
+                context.Log.Debug(LogName, "не удалось определить тип диска: " + exception.Message);
             }
 
             // Не смогли определить — считаем SSD: для SSD-набора префетчера
@@ -230,31 +455,20 @@ namespace WOTBO.Services.Tweaks
             return true;
         }
 
-        private static void RunPowerShell(TweakContext context, string command)
+        private static string ToJson(MmAgentSettings settings)
         {
-            var result = context.Processes
-                .RunAsync(
-                    "powershell.exe",
-                    "-NoProfile -Command \"" + command + "\"",
-                    30000,
-                    System.Text.Encoding.UTF8)
-                .GetAwaiter()
-                .GetResult();
-
-            if (!string.IsNullOrWhiteSpace(result.Text))
-            {
-                context.Log.Debug("Tweak:main.mmagent", command + ": " + result.Text.Trim());
-            }
-
-            if (result.ExitCode != 0)
-            {
-                throw new TweakApplyException(
-                    "Команда mmagent завершилась с кодом " + result.ExitCode + ": " + command
-                    + "\n" + result.Text);
-            }
+            return "{\"ApplicationPreLaunch\":"
+                + (settings.ApplicationPreLaunch == true ? "true" : "false")
+                + ",\"MemoryCompression\":"
+                + (settings.MemoryCompression == true ? "true" : "false")
+                + ",\"PageCombining\":"
+                + (settings.PageCombining == true ? "true" : "false")
+                + ",\"MaxOperationAPIFiles\":"
+                + settings.MaxOperationAPIFiles.Value.ToString(CultureInfo.InvariantCulture)
+                + "}";
         }
 
-        private static string TryGetSettingsJson(TweakContext context)
+        private static string TryGetSettingsJsonFallback(TweakContext context)
         {
             try
             {
@@ -273,35 +487,50 @@ namespace WOTBO.Services.Tweaks
             }
             catch (Exception exception)
             {
-                context.Log.Warn("Tweak:main.mmagent", "не удалось сохранить исходные настройки: " + exception.Message);
+                context.Log.Warn(LogName, "не удалось сохранить исходные настройки: " + exception.Message);
             }
 
             return null;
         }
 
-        public override void Rollback(TweakContext context)
-        {
-            // Prefetcher-значения восстановит бэкап TweakScope. Настройки
-            // mmagent возвращаем из сохранённого JSON (или к дефолтам).
-            string json = context.Store.ReadExtra(Id, "mmagentBefore") as string;
-            if (string.IsNullOrWhiteSpace(json))
-            {
-                json = "{\"ApplicationPreLaunch\":true,\"MemoryCompression\":true,\"PageCombining\":false,\"MaxOperationAPIFiles\":128}";
-            }
-
-            string base64 = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(json));
-            string command =
-                "$m=([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('" + base64 + "'))|ConvertFrom-Json);" +
-                "if($m.ApplicationPreLaunch){Enable-MMAgent -ApplicationPreLaunch}else{Disable-MMAgent -ApplicationPreLaunch};" +
-                "if($m.MemoryCompression){Enable-MMAgent -MemoryCompression}else{Disable-MMAgent -MemoryCompression};" +
-                "if($m.PageCombining){Enable-MMAgent -PageCombining}else{Disable-MMAgent -PageCombining};" +
-                "if($m.MaxOperationAPIFiles){Set-MMAgent -MaxOperationAPIFiles ([int]$m.MaxOperationAPIFiles)}";
-
-            RunPowerShell(context, command);
-        }
-
         private static int ReadRamGb(TweakContext context)
         {
+            try
+            {
+                var searcher = new ManagementObjectSearcher(
+                    @"root\CIMV2",
+                    "SELECT Capacity FROM Win32_PhysicalMemory");
+
+                long total = 0;
+                using (ManagementObjectCollection items = searcher.Get())
+                {
+                    foreach (ManagementBaseObject item in items)
+                    {
+                        using (item)
+                        {
+                            object capacity = item["Capacity"];
+                            if (capacity != null)
+                            {
+                                total += Convert.ToInt64(capacity, CultureInfo.InvariantCulture);
+                            }
+                        }
+                    }
+                }
+
+                if (total > 0)
+                {
+                    int gb = (int)(total / (1024L * 1024L * 1024L));
+                    if (gb > 0)
+                    {
+                        return gb;
+                    }
+                }
+            }
+            catch (Exception exception)
+            {
+                context.Log.Debug(LogName, "WMI Win32_PhysicalMemory: " + exception.Message);
+            }
+
             string output = context.Processes
                 .ReadOutputAsync(
                     "powershell.exe",
@@ -318,7 +547,7 @@ namespace WOTBO.Services.Tweaks
                 }
             }
 
-            context.Log.Warn("Tweak:main.mmagent", "не удалось определить объём RAM, используется 4 ГБ");
+            context.Log.Warn(LogName, "не удалось определить объём RAM, используется 4 ГБ");
             return 4;
         }
     }
