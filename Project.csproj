@@ -95,6 +95,12 @@
     <Compile Include="App\Logging\Log.cs" />
     <Compile Include="App\Logging\LogLevel.cs" />
     <Compile Include="App\Logging\TweakScope.cs" />
+    <Compile Include="Services\Logging\LogEntry.cs" />
+    <Compile Include="Services\Logging\LogStore.cs" />
+    <Compile Include="Services\Logging\LogFilter.cs" />
+    <Compile Include="Services\Logging\LogRow.cs" />
+    <Compile Include="Services\Logging\LogMessageWrapper.cs" />
+    <Compile Include="Services\Logging\LogTailReader.cs" />
     <Compile Include="Services\Hardware\DisplayService.cs" />
     <Compile Include="Services\Hardware\GpuService.cs" />
     <Compile Include="Services\Hardware\PcReport.cs" />
@@ -239,6 +245,8 @@
     <Compile Include="UI\Dpi.cs" />
     <Compile Include="UI\DefenderProgressForm.cs" />
     <Compile Include="UI\DefenderResultForm.cs" />
+    <Compile Include="UI\LogListView.cs" />
+    <Compile Include="UI\LogViewerForm.cs" />
     <Compile Include="UI\NavigationController.cs" />
     <Compile Include="MainForm.cs">
       <SubType>Form</SubType>

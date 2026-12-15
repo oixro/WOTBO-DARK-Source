@@ -61,6 +61,7 @@ namespace WOTBO
         private PictureBox back_ui_tooltips_desc;
         private CheckBox checkBox_flipmodel;
         private PictureBox back_gpu_10;
+        private LogViewerForm _logViewer;
 
         public static class SysFolder
         {
@@ -94,6 +95,26 @@ namespace WOTBO
             }
 
             return value.Revision > 0 ? value.ToString(4) : value.ToString(3);
+        }
+
+        /// <summary>Открыть журнал WOTBO или поднять уже открытое окно (F12).</summary>
+        private void ShowLogViewer()
+        {
+            if (_logViewer == null || _logViewer.IsDisposed)
+            {
+                _logViewer = new LogViewerForm(logfile);
+                _logViewer.FormClosed += delegate { _logViewer = null; };
+                _logViewer.Show(this);
+                return;
+            }
+
+            if (_logViewer.WindowState == FormWindowState.Minimized)
+            {
+                _logViewer.WindowState = FormWindowState.Normal;
+            }
+
+            _logViewer.Activate();
+            _logViewer.BringToFront();
         }
 
         #region default crap
@@ -157,15 +178,9 @@ namespace WOTBO
             {
                 if (e.KeyValue == (char)Keys.F12)
                 {
-                    Process.Start(new ProcessStartInfo
-                    {
-                        FileName = "powershell",
-                        Arguments = $"/command chcp 65001; Get-Content -Path \"{logfile}\" -Wait -Encoding UTF8",
-                        UseShellExecute = false,
-                        RedirectStandardOutput = false,
-                        RedirectStandardError = false,
-                        CreateNoWindow = false
-                    });
+                    e.Handled = true;
+                    e.SuppressKeyPress = true;
+                    ShowLogViewer();
                 }
 
                 if (e.KeyValue == (char)Keys.F11)

@@ -1,0 +1,446 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using WOTBO.App.Logging;
+using WOTBO.Services.Logging;
+
+internal static class Program
+{
+    private static int _failed;
+    private static int _passed;
+
+    private static int Main()
+    {
+        Run("parse leveled line", ParseLeveledLine);
+        Run("parse plain line", ParsePlainLine);
+        Run("merge prefixed stack lines", MergePrefixedStackLines);
+        Run("attach unprefixed continuation", AttachUnprefixedContinuation);
+        Run("do not merge different timestamps", DoNotMergeDifferentTimestamps);
+        Run("ignore empty lines", IgnoreEmptyLines);
+        Run("multi-select level filter", MultiSelectLevelFilter);
+        Run("search message and category", SearchMessageAndCategory);
+        Run("counts follow search but not level mask", CountsFollowSearchButNotLevelMask);
+        Run("date headers on day change", DateHeadersOnDayChange);
+        Run("wrapping at spaces and long tokens", WrappingAtSpacesAndLongTokens);
+        Run("wrapping keeps indentation", WrappingKeepsIndentation);
+        Run("wrapping keeps line breaks and tabs", WrappingKeepsLineBreaksAndTabs);
+        Run("tail initial load with BOM", TailInitialLoadWithBom);
+        Run("tail appends new lines", TailAppendsNewLines);
+        Run("tail buffers partial line", TailBuffersPartialLine);
+        Run("tail decodes split UTF-8", TailDecodesSplitUtf8);
+        Run("tail resets on truncation", TailResetsOnTruncation);
+        Run("tail resets after delete and recreate", TailResetsAfterDeleteAndRecreate);
+        Run("tail merges multi-line record across polls", TailMergesMultilineAcrossPolls);
+        Run("tail waits for file to appear", TailWaitsForFileToAppear);
+
+        Console.WriteLine();
+        Console.WriteLine("Passed: " + _passed + ", failed: " + _failed);
+        return _failed == 0 ? 0 : 1;
+    }
+
+    private static void Run(string name, Action test)
+    {
+        try
+        {
+            test();
+            _passed++;
+            Console.WriteLine("PASS " + name);
+        }
+        catch (Exception exception)
+        {
+            _failed++;
+            Console.WriteLine("FAIL " + name + ": " + exception.Message);
+        }
+    }
+
+    private static void AssertEqual<T>(T expected, T actual, string what)
+    {
+        if (!EqualityComparer<T>.Default.Equals(expected, actual))
+        {
+            throw new Exception(what + ": expected <" + expected + ">, got <" + actual + ">");
+        }
+    }
+
+    private static void AssertTrue(bool condition, string what)
+    {
+        if (!condition)
+        {
+            throw new Exception(what);
+        }
+    }
+
+    private static void AssertSequence(IEnumerable<string> expected, IEnumerable<string> actual, string what)
+    {
+        string[] left = expected.ToArray();
+        string[] right = actual.ToArray();
+        if (!left.SequenceEqual(right))
+        {
+            throw new Exception(what + ": expected [" + string.Join(" | ", left) + "], got [" + string.Join(" | ", right) + "]");
+        }
+    }
+
+    private static void Append(LogStore store, string line, List<LogEntry> added, ref bool changed)
+    {
+        store.AppendLine(line, added, ref changed);
+    }
+
+    private static void ParseLeveledLine()
+    {
+        var store = new LogStore();
+        var added = new List<LogEntry>();
+        bool changed = false;
+        string line = "2026-12-15 13:09:46.6545 - [INFO ] [Tweak:ui.win11header] применение начато";
+        Append(store, line, added, ref changed);
+
+        AssertEqual(1, store.Entries.Count, "entries");
+        LogEntry entry = store.Entries[0];
+        AssertEqual(LogLevel.Info, entry.Level.Value, "level");
+        AssertEqual("Tweak:ui.win11header", entry.Category, "category");
+        AssertEqual("применение начато", entry.Message, "message");
+        AssertEqual(line, entry.RawText, "raw");
+        AssertEqual("2026-12-15 13:09:46.6545", entry.Timestamp.Value.ToString("yyyy-MM-dd HH:mm:ss.ffff"), "timestamp");
+        AssertTrue(!changed, "single line is not a merge");
+    }
+
+    private static void ParsePlainLine()
+    {
+        var store = new LogStore();
+        var added = new List<LogEntry>();
+        bool changed = false;
+        string line = "2026-11-11 20:24:51.4461 - старый текст";
+        Append(store, line, added, ref changed);
+
+        LogEntry entry = store.Entries[0];
+        AssertTrue(!entry.Level.HasValue, "plain has no level");
+        AssertEqual("старый текст", entry.Message, "message");
+        AssertEqual(LogLevel.Info, entry.EffectiveLevel, "effective level");
+        AssertEqual("", entry.Category, "category");
+    }
+
+    private static void MergePrefixedStackLines()
+    {
+        var store = new LogStore();
+        var added = new List<LogEntry>();
+        bool changed = false;
+        string first = "2026-12-15 13:09:47.1000 - [ERROR] [Tweak:test] не удалось";
+        string second = "2026-12-15 13:09:47.1000 - [ERROR] [Tweak:test] System.Exception: boom";
+        Append(store, first, added, ref changed);
+        Append(store, second, added, ref changed);
+
+        AssertEqual(1, store.Entries.Count, "merged entries");
+        AssertEqual(1, added.Count, "added entries");
+        AssertTrue(changed, "last entry changed");
+        AssertEqual("не удалось\nSystem.Exception: boom", store.Entries[0].Message, "merged message");
+        AssertEqual(first + "\n" + second, store.Entries[0].RawText, "merged raw");
+    }
+
+    private static void AttachUnprefixedContinuation()
+    {
+        var store = new LogStore();
+        var added = new List<LogEntry>();
+        bool changed = false;
+        Append(store, "2026-12-15 13:09:47.1000 - [WARN ] [App] начало", added, ref changed);
+        Append(store, "    at Foo.Bar()", added, ref changed);
+
+        AssertEqual(1, store.Entries.Count, "entries");
+        AssertEqual(LogLevel.Warn, store.Entries[0].Level.Value, "level kept");
+        AssertEqual("начало\n    at Foo.Bar()", store.Entries[0].Message, "message");
+    }
+
+    private static void DoNotMergeDifferentTimestamps()
+    {
+        var store = new LogStore();
+        var added = new List<LogEntry>();
+        bool changed = false;
+        Append(store, "2026-12-15 13:09:47.1000 - [INFO ] [App] one", added, ref changed);
+        Append(store, "2026-12-15 13:09:47.2000 - [INFO ] [App] two", added, ref changed);
+        AssertEqual(2, store.Entries.Count, "entries");
+    }
+
+    private static void IgnoreEmptyLines()
+    {
+        var store = new LogStore();
+        var added = new List<LogEntry>();
+        bool changed = false;
+        Append(store, "", added, ref changed);
+        Append(store, "2026-12-15 13:09:47.1000 - [INFO ] [App] one", added, ref changed);
+        Append(store, "", added, ref changed);
+        AssertEqual(1, store.Entries.Count, "entries");
+        AssertEqual("one", store.Entries[0].Message, "message");
+    }
+
+    private static IReadOnlyList<LogEntry> SampleEntries()
+    {
+        var store = new LogStore();
+        var added = new List<LogEntry>();
+        bool changed = false;
+        Append(store, "2026-12-15 13:00:00.0001 - [ERROR] [Tweak:main.mmagent] ошибка", added, ref changed);
+        Append(store, "2026-12-15 13:00:01.0002 - [WARN ] [Registry] предупреждение", added, ref changed);
+        Append(store, "2026-12-15 13:00:02.0003 - [INFO ] [Session] mmagent готов", added, ref changed);
+        Append(store, "2026-12-15 13:00:03.0004 - [DEBUG] [Tweak:main.mmagent] debug", added, ref changed);
+        Append(store, "2026-12-15 13:00:04.0005 - [TRACE] [App] trace", added, ref changed);
+        Append(store, "2026-12-15 13:00:05.0006 - старая запись", added, ref changed);
+        return store.Entries;
+    }
+
+    private static void MultiSelectLevelFilter()
+    {
+        IReadOnlyList<LogEntry> entries = SampleEntries();
+        AssertEqual(2, LogFilter.BuildRows(entries, LogLevelFilter.Error | LogLevelFilter.Warn, "").Count(r => !r.IsHeader), "error+warn");
+        AssertEqual(2, LogFilter.BuildRows(entries, LogLevelFilter.Info, "").Count(r => !r.IsHeader), "info includes plain");
+        AssertEqual(6, LogFilter.BuildRows(entries, LogLevelFilter.None, "").Count(r => !r.IsHeader), "none means all");
+    }
+
+    private static void SearchMessageAndCategory()
+    {
+        IReadOnlyList<LogEntry> entries = SampleEntries();
+        AssertEqual(3, LogFilter.BuildRows(entries, LogLevelFilter.None, "MMAGENT").Count(r => !r.IsHeader), "category+message search");
+        AssertEqual(1, LogFilter.BuildRows(entries, LogLevelFilter.None, "ГОТОВ").Count(r => !r.IsHeader), "message search");
+        AssertEqual(0, LogFilter.BuildRows(entries, LogLevelFilter.None, "нет такого").Count, "no matches");
+    }
+
+    private static void CountsFollowSearchButNotLevelMask()
+    {
+        IReadOnlyList<LogEntry> entries = SampleEntries();
+        LogLevelCounts counts = LogFilter.Count(entries, "");
+        AssertEqual(6, counts.Total, "total");
+        AssertEqual(1, counts.Error, "error");
+        AssertEqual(1, counts.Warn, "warn");
+        AssertEqual(2, counts.Info, "info+plain");
+        AssertEqual(1, counts.Debug, "debug");
+        AssertEqual(1, counts.Trace, "trace");
+
+        LogLevelCounts filtered = LogFilter.Count(entries, "mmagent");
+        AssertEqual(3, filtered.Total, "search total");
+        AssertEqual(1, filtered.Info, "search info");
+        AssertEqual(1, filtered.Debug, "search debug");
+    }
+
+    private static void DateHeadersOnDayChange()
+    {
+        var store = new LogStore();
+        var added = new List<LogEntry>();
+        bool changed = false;
+        Append(store, "2026-12-15 23:59:59.0001 - [INFO ] [App] old", added, ref changed);
+        Append(store, "2026-12-16 00:00:01.0002 - [WARN ] [App] new", added, ref changed);
+        Append(store, "2026-12-16 00:00:02.0003 - [WARN ] [App] new2", added, ref changed);
+
+        List<LogRow> rows = LogFilter.BuildRows(store.Entries, LogLevelFilter.None, "");
+        AssertEqual(5, rows.Count, "rows");
+        AssertTrue(rows[0].IsHeader && rows[0].Date.Day == 15, "first header");
+        AssertTrue(rows[2].IsHeader && rows[2].Date.Day == 16, "second header");
+        AssertEqual("new", rows[3].Entry.Message, "entry after header");
+
+        List<LogRow> warnOnly = LogFilter.BuildRows(store.Entries, LogLevelFilter.Warn, "");
+        AssertEqual(3, warnOnly.Count, "warn rows");
+        AssertTrue(warnOnly[0].IsHeader && warnOnly[0].Date.Day == 16, "first header starts at first visible date");
+    }
+
+    private static void WrappingAtSpacesAndLongTokens()
+    {
+        AssertSequence(new[] { "alpha beta", "gamma", "delta" },
+            LogMessageWrapper.Wrap("alpha beta gamma delta", 10), "word wrap");
+        const string token = @"C:\very\long\path\without\spaces";
+        string[] chunks = LogMessageWrapper.Wrap(token, 10);
+        AssertTrue(chunks.All(c => c.Length <= 10), "hard break width");
+        AssertEqual(token, string.Concat(chunks), "hard break keeps text");
+    }
+
+    private static void WrappingKeepsIndentation()
+    {
+        string input = "    one two three four";
+        AssertSequence(new[] { "    one two", "    three", "    four" },
+            LogMessageWrapper.Wrap(input, 12), "indent wrap");
+    }
+
+    private static void WrappingKeepsLineBreaksAndTabs()
+    {
+        AssertSequence(new[] { "a", "    b" },
+            LogMessageWrapper.Wrap("a\r\n\tb", 20), "line breaks and tabs");
+        AssertSequence(new[] { "" },
+            LogMessageWrapper.Wrap("", 20), "empty message");
+    }
+
+    private static string TempLogPath()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "wotbo-log-tests-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        return Path.Combine(dir, "wotbo.log");
+    }
+
+    private static void TailInitialLoadWithBom()
+    {
+        string path = TempLogPath();
+        try
+        {
+            File.WriteAllText(path,
+                "2026-12-15 13:00:00.0001 - [INFO ] [App] one\r\n2026-12-15 13:00:01.0002 - [ERROR] [App] two\r\n",
+                new UTF8Encoding(true));
+            var reader = new LogTailReader(path);
+            LogPollResult first = reader.Poll();
+            AssertTrue(first.Reset, "initial reset");
+            AssertEqual(2, reader.Entries.Count, "entries");
+            AssertEqual("one", reader.Entries[0].Message, "first message");
+            LogPollResult second = reader.Poll();
+            AssertTrue(!second.Reset, "no second reset");
+            AssertEqual(0, second.Added.Count, "no added");
+            AssertEqual(2, reader.Entries.Count, "no duplicates");
+        }
+        finally { Cleanup(path); }
+    }
+
+    private static void TailAppendsNewLines()
+    {
+        string path = TempLogPath();
+        try
+        {
+            File.WriteAllText(path, "2026-12-15 13:00:00.0001 - [INFO ] [App] one\n", new UTF8Encoding(false));
+            var reader = new LogTailReader(path);
+            reader.Poll();
+            File.AppendAllText(path, "2026-12-15 13:00:01.0002 - [WARN ] [App] two\n", new UTF8Encoding(false));
+            LogPollResult poll = reader.Poll();
+            AssertEqual(1, poll.Added.Count, "added");
+            AssertEqual("two", poll.Added[0].Message, "new message");
+            AssertTrue(!poll.Reset, "incremental");
+            AssertEqual(2, reader.Entries.Count, "entries");
+        }
+        finally { Cleanup(path); }
+    }
+
+    private static void TailBuffersPartialLine()
+    {
+        string path = TempLogPath();
+        try
+        {
+            File.WriteAllText(path, "2026-12-15 13:00:00.0001 - [INFO ] [App] one\n", new UTF8Encoding(false));
+            var reader = new LogTailReader(path);
+            reader.Poll();
+            File.AppendAllText(path, "2026-12-15 13:00:01.0002 - [INFO ] [App] hel", new UTF8Encoding(false));
+            LogPollResult first = reader.Poll();
+            AssertEqual(0, first.Added.Count, "partial line waits");
+            AssertEqual(1, reader.Entries.Count, "entries unchanged");
+            File.AppendAllText(path, "lo\n", new UTF8Encoding(false));
+            LogPollResult second = reader.Poll();
+            AssertEqual(1, second.Added.Count, "completed line");
+            AssertEqual("hello", second.Added[0].Message, "message");
+        }
+        finally { Cleanup(path); }
+    }
+
+    private static void TailDecodesSplitUtf8()
+    {
+        string path = TempLogPath();
+        try
+        {
+            File.WriteAllText(path, "", new UTF8Encoding(false));
+            var reader = new LogTailReader(path);
+            reader.Poll();
+
+            string line = "2026-12-15 13:00:00.0001 - [INFO ] [App] привет\n";
+            byte[] bytes = Encoding.UTF8.GetBytes(line);
+            int split = bytes.Length - 2;
+            using (var stream = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete))
+            {
+                stream.Write(bytes, 0, split);
+            }
+            AssertEqual(0, reader.Poll().Added.Count, "incomplete utf8 waits");
+            using (var stream = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete))
+            {
+                stream.Write(bytes, split, bytes.Length - split);
+            }
+            LogPollResult poll = reader.Poll();
+            AssertEqual(1, poll.Added.Count, "completed utf8");
+            AssertEqual("привет", poll.Added[0].Message, "decoded text");
+        }
+        finally { Cleanup(path); }
+    }
+
+    private static void TailResetsOnTruncation()
+    {
+        string path = TempLogPath();
+        try
+        {
+            File.WriteAllText(path,
+                "2026-12-15 13:00:00.0001 - [INFO ] [App] one\n2026-12-15 13:00:01.0002 - [INFO ] [App] two\n",
+                new UTF8Encoding(false));
+            var reader = new LogTailReader(path);
+            reader.Poll();
+            AssertEqual(2, reader.Entries.Count, "initial entries");
+            File.WriteAllText(path, "2026-12-15 13:00:02.0003 - [INFO ] [App] new\n", new UTF8Encoding(false));
+            LogPollResult poll = reader.Poll();
+            AssertTrue(poll.Reset, "reset flag");
+            AssertEqual(1, reader.Entries.Count, "reloaded entries");
+            AssertEqual("new", reader.Entries[0].Message, "new content");
+        }
+        finally { Cleanup(path); }
+    }
+
+    private static void TailResetsAfterDeleteAndRecreate()
+    {
+        string path = TempLogPath();
+        try
+        {
+            File.WriteAllText(path, "2026-12-15 13:00:00.0001 - [INFO ] [App] one\n", new UTF8Encoding(false));
+            var reader = new LogTailReader(path);
+            reader.Poll();
+            File.Delete(path);
+            LogPollResult missing = reader.Poll();
+            AssertTrue(missing.FileMissing, "missing flag");
+            AssertEqual(1, reader.Entries.Count, "old entries kept while missing");
+            File.WriteAllText(path, "2026-12-15 13:00:01.0002 - [INFO ] [App] recreated\n", new UTF8Encoding(false));
+            LogPollResult recreated = reader.Poll();
+            AssertTrue(recreated.Reset, "reset after recreate");
+            AssertEqual(1, reader.Entries.Count, "only recreated entries");
+            AssertEqual("recreated", reader.Entries[0].Message, "new message");
+        }
+        finally { Cleanup(path); }
+    }
+
+    private static void TailMergesMultilineAcrossPolls()
+    {
+        string path = TempLogPath();
+        try
+        {
+            File.WriteAllText(path, "2026-12-15 13:00:00.0001 - [ERROR] [App] fail\n", new UTF8Encoding(false));
+            var reader = new LogTailReader(path);
+            reader.Poll();
+            File.AppendAllText(path, "2026-12-15 13:00:00.0001 - [ERROR] [App] stack line\n", new UTF8Encoding(false));
+            LogPollResult poll = reader.Poll();
+            AssertTrue(poll.LastEntryChanged, "last entry changed");
+            AssertEqual(0, poll.Added.Count, "no new entry");
+            AssertEqual("fail\nstack line", reader.Entries[0].Message, "merged message");
+        }
+        finally { Cleanup(path); }
+    }
+
+    private static void TailWaitsForFileToAppear()
+    {
+        string path = TempLogPath();
+        try
+        {
+            var reader = new LogTailReader(path);
+            LogPollResult missing = reader.Poll();
+            AssertTrue(missing.FileMissing, "missing");
+            AssertTrue(!missing.Reset, "no reset while missing");
+            File.WriteAllText(path, "2026-12-15 13:00:00.0001 - [INFO ] [App] one\n", new UTF8Encoding(false));
+            LogPollResult appeared = reader.Poll();
+            AssertTrue(appeared.Reset, "reset on appear");
+            AssertEqual(1, reader.Entries.Count, "entries");
+        }
+        finally { Cleanup(path); }
+    }
+
+    private static void Cleanup(string path)
+    {
+        try
+        {
+            string dir = Path.GetDirectoryName(path);
+            if (Directory.Exists(dir)) Directory.Delete(dir, true);
+        }
+        catch
+        {
+        }
+    }
+}

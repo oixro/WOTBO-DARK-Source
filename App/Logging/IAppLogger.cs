@@ -8,7 +8,7 @@ namespace WOTBO.App.Logging
     /// </summary>
     public interface IAppLogger
     {
-        /// <summary>Куда пишется лог. Используется F12-хвостом и диагностикой.</summary>
+        /// <summary>Куда пишется лог. Используется окном журнала F12 и диагностикой.</summary>
         string FilePath { get; }
 
         /// <summary>

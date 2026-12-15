@@ -1,0 +1,825 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Text;
+using System.Windows.Forms;
+using WOTBO.App;
+using WOTBO.App.Logging;
+using WOTBO.Services.Logging;
+
+namespace WOTBO.UI
+{
+    /// <summary>
+    /// Окно журнала WOTBO (F12): живой хвост wotbo.log, фильтр по уровню,
+    /// поиск, цвета уровней и копирование. Немодальное, одно на приложение.
+    /// </summary>
+    public sealed class LogViewerForm : ShadowForm
+    {
+        private static readonly Color WindowBackColor = Color.FromArgb(24, 30, 36);
+        private static readonly Color HeaderTopColor = Color.FromArgb(44, 57, 67);
+        private static readonly Color HeaderBottomColor = Color.FromArgb(35, 44, 55);
+        private static readonly Color HeaderBorderColor = Color.FromArgb(17, 22, 28);
+        private static readonly Color TextColor = Color.FromArgb(215, 223, 231);
+        private static readonly Color MutedColor = Color.FromArgb(125, 139, 152);
+        private static readonly Color SuccessColor = Color.FromArgb(123, 200, 147);
+        private static readonly Color WarnColor = Color.FromArgb(240, 180, 90);
+        private static readonly Color ErrorColor = Color.FromArgb(255, 120, 120);
+        private static readonly Color ChipBackColor = Color.FromArgb(30, 38, 46);
+        private static readonly Color ChipActiveBackColor = Color.FromArgb(43, 62, 82);
+        private static readonly Color ChipBorderColor = Color.FromArgb(48, 59, 70);
+        private static readonly Color ChipHoverColor = Color.FromArgb(37, 48, 60);
+        private static readonly Color SearchBackColor = Color.FromArgb(16, 21, 26);
+        private static readonly Color ActionBackColor = Color.FromArgb(42, 59, 77);
+        private static readonly Color ActionHoverColor = Color.FromArgb(52, 73, 94);
+        private static readonly Color ActionBorderColor = Color.FromArgb(62, 86, 110);
+        private static readonly Color LatestBackColor = Color.FromArgb(52, 78, 104);
+        private static readonly Color LatestBorderColor = Color.FromArgb(91, 127, 160);
+
+        private const int WindowWidth = 920;
+        private const int WindowHeight = 620;
+        private const int HeaderHeight = 36;
+        private const int SearchCueBanner = 0x1501;
+
+        private readonly string _logFilePath;
+        private readonly LogListView _list;
+        private readonly Panel _header;
+        private readonly Label _title;
+        private readonly Button _closeButton;
+        private readonly List<Chip> _chips = new List<Chip>();
+        private readonly TextBox _searchBox;
+        private readonly Button _copyButton;
+        private readonly Button _latestButton;
+        private readonly Label _shownLabel;
+        private readonly Label _followLabel;
+        private readonly Timer _pollTimer;
+        private readonly Timer _searchTimer;
+        private readonly Timer _noticeTimer;
+        private readonly ContextMenuStrip _menu;
+        private readonly ToolStripMenuItem _copyEntryMenuItem;
+        private readonly ToolStripMenuItem _copyAllMenuItem;
+        private readonly WheelMessageFilter _wheelFilter;
+        private readonly Font _titleFont;
+        private readonly Font _chipFont;
+        private readonly Font _uiFont;
+        private readonly Font _actionFont;
+        private readonly Font _smallFont;
+
+        private readonly List<LogRow> _displayedRows = new List<LogRow>();
+        private LogTailReader _reader;
+        private LogLevelFilter _selectedLevels;
+        private string _searchText = string.Empty;
+        private int _displayedEntryCount;
+        private int _newEntries;
+        private DateTime? _lastDisplayedDate;
+        private bool _fileMissing;
+        private bool _started;
+
+        public LogViewerForm(string logFilePath)
+        {
+            _logFilePath = string.IsNullOrEmpty(logFilePath) ? AppPaths.LogFilePath : logFilePath;
+
+            Text = "Журнал WOTBO";
+            FormBorderStyle = FormBorderStyle.None;
+            StartPosition = FormStartPosition.CenterParent;
+            ShowInTaskbar = false;
+            MaximizeBox = false;
+            MinimizeBox = false;
+            KeyPreview = true;
+            Resizable = true;
+            AutoScaleMode = AutoScaleMode.None;
+            BackColor = WindowBackColor;
+            ForeColor = TextColor;
+
+            _titleFont = new Font("Tahoma", 10.5f, FontStyle.Bold, GraphicsUnit.Point);
+            _chipFont = new Font("Tahoma", 8.25f, FontStyle.Bold, GraphicsUnit.Point);
+            _uiFont = new Font("Tahoma", 9.25f, FontStyle.Regular, GraphicsUnit.Point);
+            _actionFont = new Font("Tahoma", 8.25f, FontStyle.Bold, GraphicsUnit.Point);
+            _smallFont = new Font("Tahoma", 8.25f, FontStyle.Regular, GraphicsUnit.Point);
+            Font = _uiFont;
+
+            AppIcon.Apply(this);
+
+            int width = Dpi.Px(WindowWidth);
+            int height = Dpi.Px(WindowHeight);
+            MinimumSize = new Size(width, Dpi.Px(390));
+            Size = new Size(width, height);
+
+            _header = new Panel { Location = new Point(0, 0), Size = new Size(width, Dpi.Px(HeaderHeight)) };
+            _header.Paint += PaintHeader;
+            _title = new Label
+            {
+                AutoSize = true,
+                Text = "Журнал WOTBO",
+                Font = _titleFont,
+                ForeColor = Color.White,
+                BackColor = Color.Transparent,
+                Location = new Point(Dpi.Px(13), Dpi.Px(8)),
+            };
+            _closeButton = new Button
+            {
+                Text = "✖",
+                FlatStyle = FlatStyle.Flat,
+                Font = _titleFont,
+                ForeColor = Color.FromArgb(205, 215, 225),
+                BackColor = HeaderBottomColor,
+                TabStop = true,
+                Cursor = Cursors.Hand,
+            };
+            _closeButton.FlatAppearance.BorderSize = 0;
+            _closeButton.FlatAppearance.MouseOverBackColor = Color.FromArgb(180, 70, 70);
+            _closeButton.FlatAppearance.MouseDownBackColor = Color.FromArgb(150, 52, 52);
+            _closeButton.Click += delegate { Close(); };
+            _header.Controls.Add(_title);
+            _header.Controls.Add(_closeButton);
+            WindowDragBehavior.Attach(new List<Control> { _header, _title });
+            Controls.Add(_header);
+
+            AddChip("Все", LogLevelFilter.None, true, Color.FromArgb(215, 223, 231));
+            AddChip("ERROR", LogLevelFilter.Error, false, Color.FromArgb(255, 111, 111));
+            AddChip("WARN", LogLevelFilter.Warn, false, Color.FromArgb(240, 180, 90));
+            AddChip("INFO", LogLevelFilter.Info, false, Color.FromArgb(121, 192, 255));
+            AddChip("DEBUG", LogLevelFilter.Debug, false, Color.FromArgb(150, 162, 174));
+            AddChip("TRACE", LogLevelFilter.Trace, false, Color.FromArgb(120, 132, 144));
+
+            _searchBox = new TextBox
+            {
+                BorderStyle = BorderStyle.FixedSingle,
+                BackColor = SearchBackColor,
+                ForeColor = TextColor,
+                Font = _uiFont,
+            };
+            _searchBox.HandleCreated += delegate
+            {
+                try
+                {
+                    NativeMethods.SendMessageText(
+                        _searchBox.Handle, SearchCueBanner, new IntPtr(1), "Поиск по тексту и категории");
+                }
+                catch
+                {
+                }
+            };
+            _searchBox.TextChanged += delegate
+            {
+                _searchTimer.Stop();
+                _searchTimer.Start();
+            };
+            _searchBox.KeyDown += delegate(object sender, KeyEventArgs args)
+            {
+                if (args.KeyCode == Keys.Enter)
+                {
+                    args.Handled = true;
+                    args.SuppressKeyPress = true;
+                    ApplyFilter();
+                }
+            };
+            Controls.Add(_searchBox);
+
+            _copyButton = CreateActionButton("Копировать", true);
+            _copyButton.Click += delegate { CopyAllVisible(); };
+            Controls.Add(_copyButton);
+
+            _list = new LogListView();
+            _list.FollowChanged += delegate
+            {
+                if (_list.AutoFollow) _newEntries = 0;
+                UpdateStatus();
+            };
+            _menu = new ContextMenuStrip();
+            _copyEntryMenuItem = new ToolStripMenuItem("Копировать запись");
+            _copyEntryMenuItem.Click += delegate { _list.CopySelected(); };
+            _copyAllMenuItem = new ToolStripMenuItem("Копировать всё отфильтрованное");
+            _copyAllMenuItem.Click += delegate { CopyAllVisible(); };
+            _menu.Items.Add(_copyEntryMenuItem);
+            _menu.Items.Add(_copyAllMenuItem);
+            _menu.Opening += delegate
+            {
+                _copyEntryMenuItem.Enabled = _list.SelectedEntry != null;
+                _copyAllMenuItem.Enabled = _displayedEntryCount > 0;
+            };
+            _list.ContextMenuStrip = _menu;
+            Controls.Add(_list);
+
+            _shownLabel = new Label
+            {
+                AutoSize = false,
+                Font = _smallFont,
+                ForeColor = MutedColor,
+                BackColor = Color.Transparent,
+                TextAlign = ContentAlignment.MiddleLeft,
+                Text = "Журнал пока пуст",
+            };
+            Controls.Add(_shownLabel);
+
+            _followLabel = new Label
+            {
+                AutoSize = false,
+                Font = _smallFont,
+                ForeColor = SuccessColor,
+                BackColor = Color.Transparent,
+                TextAlign = ContentAlignment.MiddleRight,
+                Text = "Обновляется автоматически",
+            };
+            Controls.Add(_followLabel);
+
+            _latestButton = CreateActionButton("К последним ↓", false);
+            _latestButton.Font = _actionFont;
+            _latestButton.BackColor = LatestBackColor;
+            _latestButton.FlatAppearance.BorderColor = LatestBorderColor;
+            _latestButton.FlatAppearance.MouseOverBackColor = ActionHoverColor;
+            _latestButton.Visible = false;
+            _latestButton.Click += delegate
+            {
+                _list.GoToLatest();
+                _newEntries = 0;
+                UpdateStatus();
+            };
+            Controls.Add(_latestButton);
+
+            _pollTimer = new Timer { Interval = 350 };
+            _pollTimer.Tick += delegate { PollLog(); };
+            _searchTimer = new Timer { Interval = 160 };
+            _searchTimer.Tick += delegate
+            {
+                _searchTimer.Stop();
+                ApplyFilter();
+            };
+            _noticeTimer = new Timer { Interval = 1800 };
+            _noticeTimer.Tick += delegate
+            {
+                _noticeTimer.Stop();
+                UpdateStatus();
+            };
+
+            _wheelFilter = new WheelMessageFilter(this, _list);
+            Application.AddMessageFilter(_wheelFilter);
+
+            Resize += delegate { LayoutControls(); };
+            KeyDown += OnFormKeyDown;
+            Shown += delegate { StartLog(); };
+            FormClosed += delegate
+            {
+                Application.RemoveMessageFilter(_wheelFilter);
+                _pollTimer.Stop();
+                _searchTimer.Stop();
+                _noticeTimer.Stop();
+            };
+
+            LayoutControls();
+        }
+
+        protected override void OnLoad(EventArgs e)
+        {
+            base.OnLoad(e);
+
+            Screen screen = Screen.FromPoint(Cursor.Position);
+            int maxHeight = Math.Max(Dpi.Px(420), screen.WorkingArea.Height - Dpi.Px(40));
+            MaximumSize = new Size(Dpi.Px(WindowWidth), maxHeight);
+            int desiredHeight = Math.Min(Dpi.Px(WindowHeight), maxHeight);
+            Size = new Size(Dpi.Px(WindowWidth), desiredHeight);
+            LayoutControls();
+        }
+
+        private void StartLog()
+        {
+            if (_started)
+            {
+                return;
+            }
+
+            _started = true;
+            _reader = new LogTailReader(_logFilePath);
+            LogPollResult first = _reader.Poll();
+            _fileMissing = first.FileMissing;
+
+            UpdateCounts();
+            RebuildView(true);
+            _newEntries = 0;
+            UpdateStatus();
+            _pollTimer.Start();
+            _list.Focus();
+        }
+
+        private void AddChip(string prefix, LogLevelFilter mask, bool isAll, Color color)
+        {
+            var button = new Button
+            {
+                FlatStyle = FlatStyle.Flat,
+                Font = _chipFont,
+                Text = prefix,
+                Cursor = Cursors.Hand,
+                TabStop = true,
+                UseVisualStyleBackColor = false,
+            };
+            button.FlatAppearance.BorderSize = 1;
+            button.FlatAppearance.MouseOverBackColor = ChipHoverColor;
+            button.FlatAppearance.MouseDownBackColor = ChipActiveBackColor;
+
+            var chip = new Chip
+            {
+                Button = button,
+                Mask = mask,
+                IsAll = isAll,
+                Prefix = prefix,
+                Color = color,
+            };
+            button.Click += delegate { ToggleChip(chip); };
+            _chips.Add(chip);
+            Controls.Add(button);
+        }
+
+        private Button CreateActionButton(string text, bool compact)
+        {
+            var button = new Button
+            {
+                Text = text,
+                FlatStyle = FlatStyle.Flat,
+                Font = compact ? _actionFont : _smallFont,
+                ForeColor = Color.FromArgb(230, 238, 246),
+                BackColor = ActionBackColor,
+                Cursor = Cursors.Hand,
+                TabStop = true,
+                UseVisualStyleBackColor = false,
+            };
+            button.FlatAppearance.BorderSize = 1;
+            button.FlatAppearance.BorderColor = ActionBorderColor;
+            button.FlatAppearance.MouseOverBackColor = ActionHoverColor;
+            button.FlatAppearance.MouseDownBackColor = Color.FromArgb(33, 47, 62);
+            return button;
+        }
+
+        private void ToggleChip(Chip chip)
+        {
+            if (chip.IsAll)
+            {
+                _selectedLevels = LogLevelFilter.None;
+            }
+            else
+            {
+                _selectedLevels ^= chip.Mask;
+            }
+
+            UpdateChipStyles();
+            ApplyFilter();
+        }
+
+        private void ApplyFilter()
+        {
+            if (_reader == null)
+            {
+                return;
+            }
+
+            _searchTimer.Stop();
+            string text = (_searchBox.Text ?? string.Empty).Trim();
+            _searchText = text;
+
+            UpdateCounts();
+            RebuildView(true);
+            _newEntries = 0;
+            UpdateStatus();
+        }
+
+        private void UpdateCounts()
+        {
+            if (_reader == null)
+            {
+                return;
+            }
+
+            LogLevelCounts counts = LogFilter.Count(_reader.Entries, _searchText);
+            for (int i = 0; i < _chips.Count; i++)
+            {
+                Chip chip = _chips[i];
+                int count;
+                if (chip.IsAll) count = counts.Total;
+                else if (chip.Mask == LogLevelFilter.Error) count = counts.Error;
+                else if (chip.Mask == LogLevelFilter.Warn) count = counts.Warn;
+                else if (chip.Mask == LogLevelFilter.Info) count = counts.Info;
+                else if (chip.Mask == LogLevelFilter.Debug) count = counts.Debug;
+                else count = counts.Trace;
+
+                chip.Button.Text = chip.Prefix + " " + count;
+            }
+
+            UpdateChipStyles();
+            LayoutChips();
+        }
+
+        private void UpdateChipStyles()
+        {
+            for (int i = 0; i < _chips.Count; i++)
+            {
+                Chip chip = _chips[i];
+                bool active = chip.IsAll
+                    ? _selectedLevels == LogLevelFilter.None
+                    : (_selectedLevels & chip.Mask) != 0;
+
+                Color color = active
+                    ? chip.Color
+                    : Blend(chip.Color, ChipBackColor, 0.55f);
+                chip.Button.ForeColor = color;
+                chip.Button.BackColor = active ? ChipActiveBackColor : ChipBackColor;
+                chip.Button.FlatAppearance.BorderColor = active ? chip.Color : ChipBorderColor;
+            }
+        }
+
+        private void LayoutChips()
+        {
+            int x = Dpi.Px(12);
+            int y = Dpi.Px(44);
+            int gap = Dpi.Px(6);
+            int height = Dpi.Px(27);
+
+            for (int i = 0; i < _chips.Count; i++)
+            {
+                Button button = _chips[i].Button;
+                Size measured = TextRenderer.MeasureText(
+                    button.Text,
+                    button.Font,
+                    new Size(1000, 1000),
+                    TextFormatFlags.NoPadding | TextFormatFlags.SingleLine);
+                int width = Math.Max(Dpi.Px(54), measured.Width + Dpi.Px(20));
+                button.Bounds = new Rectangle(x, y, width, height);
+                x += width + gap;
+            }
+        }
+
+        private void LayoutControls()
+        {
+            if (_header == null || ClientSize.Width <= 0 || ClientSize.Height <= 0)
+            {
+                return;
+            }
+
+            int width = ClientSize.Width;
+            int height = ClientSize.Height;
+
+            _header.Bounds = new Rectangle(0, 0, width, Dpi.Px(HeaderHeight));
+            _title.Location = new Point(Dpi.Px(13), Math.Max(0, (Dpi.Px(HeaderHeight) - _title.Height) / 2));
+            _closeButton.Bounds = new Rectangle(
+                width - Dpi.Px(40), 0, Dpi.Px(40), Dpi.Px(HeaderHeight));
+
+            LayoutChips();
+
+            int searchTop = Dpi.Px(80);
+            int searchHeight = Dpi.Px(28);
+            int copyWidth = Dpi.Px(142);
+            int copyLeft = width - Dpi.Px(14) - copyWidth;
+            int searchY = searchTop + Math.Max(0, (searchHeight - _searchBox.PreferredHeight) / 2);
+            _searchBox.Bounds = new Rectangle(
+                Dpi.Px(12), searchY, Math.Max(Dpi.Px(120), copyLeft - Dpi.Px(22)), _searchBox.PreferredHeight);
+            _copyButton.Bounds = new Rectangle(copyLeft, searchTop, copyWidth, searchHeight);
+
+            int statusTop = height - Dpi.Px(34);
+            int listTop = Dpi.Px(116);
+            _list.Bounds = new Rectangle(
+                Dpi.Px(8),
+                listTop,
+                Math.Max(Dpi.Px(160), width - Dpi.Px(16)),
+                Math.Max(Dpi.Px(40), statusTop - listTop - Dpi.Px(6)));
+
+            _shownLabel.Bounds = new Rectangle(Dpi.Px(14), statusTop, Dpi.Px(310), Dpi.Px(23));
+            int latestWidth = Dpi.Px(166);
+            _latestButton.Bounds = new Rectangle(
+                width - Dpi.Px(14) - latestWidth, statusTop - Dpi.Px(2), latestWidth, Dpi.Px(26));
+            _followLabel.Bounds = new Rectangle(
+                _latestButton.Left - Dpi.Px(12) - Dpi.Px(270),
+                statusTop,
+                Dpi.Px(270),
+                Dpi.Px(23));
+        }
+
+        private void PaintHeader(object sender, PaintEventArgs e)
+        {
+            Rectangle bounds = _header.ClientRectangle;
+            if (bounds.Width <= 0 || bounds.Height <= 0)
+            {
+                return;
+            }
+
+            using (var brush = new LinearGradientBrush(
+                bounds, HeaderTopColor, HeaderBottomColor, LinearGradientMode.Vertical))
+            {
+                e.Graphics.FillRectangle(brush, bounds);
+            }
+
+            using (var pen = new Pen(HeaderBorderColor))
+            {
+                e.Graphics.DrawLine(pen, 0, bounds.Height - 1, bounds.Width, bounds.Height - 1);
+            }
+        }
+
+        private void OnFormKeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.KeyCode == Keys.Escape)
+            {
+                e.Handled = true;
+                e.SuppressKeyPress = true;
+                Close();
+            }
+            else if (e.KeyCode == Keys.F12)
+            {
+                e.Handled = true;
+                e.SuppressKeyPress = true;
+                Activate();
+            }
+        }
+
+        private void PollLog()
+        {
+            if (_reader == null)
+            {
+                return;
+            }
+
+            LogPollResult result;
+            try
+            {
+                result = _reader.Poll();
+            }
+            catch (Exception exception)
+            {
+                ShowNotice("Ошибка чтения журнала: " + exception.Message, ErrorColor, false);
+                return;
+            }
+
+            if (!string.IsNullOrEmpty(result.ErrorMessage))
+            {
+                ShowNotice("Ошибка чтения журнала: " + result.ErrorMessage, ErrorColor, false);
+                return;
+            }
+
+            _fileMissing = result.FileMissing;
+
+            if (result.Reset)
+            {
+                UpdateCounts();
+                RebuildView(true);
+                _newEntries = 0;
+                UpdateStatus();
+                return;
+            }
+
+            if (result.LastEntryChanged)
+            {
+                UpdateCounts();
+                RebuildView(false);
+                UpdateStatus();
+                return;
+            }
+
+            if (result.Added.Count > 0)
+            {
+                UpdateCounts();
+                AppendEntries(result.Added);
+            }
+
+            UpdateStatus();
+        }
+
+        private void RebuildView(bool resetFollow)
+        {
+            if (_reader == null)
+            {
+                return;
+            }
+
+            List<LogRow> rows = LogFilter.BuildRows(_reader.Entries, _selectedLevels, _searchText);
+            _displayedRows.Clear();
+            _displayedRows.AddRange(rows);
+            _displayedEntryCount = 0;
+            _lastDisplayedDate = null;
+
+            for (int i = 0; i < rows.Count; i++)
+            {
+                if (rows[i].IsHeader) continue;
+                _displayedEntryCount++;
+                if (rows[i].Entry.Timestamp.HasValue)
+                {
+                    _lastDisplayedDate = rows[i].Entry.Timestamp.Value.Date;
+                }
+            }
+
+            UpdateEmptyText();
+            _list.SetRows(_displayedRows, resetFollow);
+        }
+
+        private void AppendEntries(IReadOnlyList<LogEntry> added)
+        {
+            var newRows = new List<LogRow>();
+            int visible = 0;
+            DateTime? lastDate = _lastDisplayedDate;
+
+            for (int i = 0; i < added.Count; i++)
+            {
+                LogEntry entry = added[i];
+                if (!LogFilter.Matches(entry, _selectedLevels, _searchText))
+                {
+                    continue;
+                }
+
+                if (entry.Timestamp.HasValue)
+                {
+                    DateTime date = entry.Timestamp.Value.Date;
+                    if (!lastDate.HasValue || lastDate.Value != date)
+                    {
+                        newRows.Add(LogRow.Header(date));
+                        lastDate = date;
+                    }
+                }
+
+                newRows.Add(LogRow.ForEntry(entry));
+                visible++;
+            }
+
+            _lastDisplayedDate = lastDate;
+            if (newRows.Count == 0)
+            {
+                return;
+            }
+
+            _displayedRows.AddRange(newRows);
+            _displayedEntryCount += visible;
+            UpdateEmptyText();
+            _list.AppendRows(newRows);
+
+            if (!_list.AutoFollow)
+            {
+                _newEntries += visible;
+            }
+        }
+
+        private void UpdateEmptyText()
+        {
+            bool filtered = _selectedLevels != LogLevelFilter.None || _searchText.Length > 0;
+            if (_fileMissing && _reader != null && _reader.Entries.Count == 0)
+            {
+                _list.SetEmptyText("Файл журнала пока не создан");
+            }
+            else if (filtered && _reader != null && _reader.Entries.Count > 0)
+            {
+                _list.SetEmptyText("Нет записей по выбранному фильтру");
+            }
+            else
+            {
+                _list.SetEmptyText("Журнал пока пуст");
+            }
+        }
+
+        private void UpdateStatus()
+        {
+            if (_reader == null)
+            {
+                return;
+            }
+
+            if (_fileMissing)
+            {
+                if (_reader.Entries.Count == 0)
+                {
+                    _shownLabel.Text = "Журнал пока пуст — файл ещё не создан";
+                    _shownLabel.ForeColor = MutedColor;
+                }
+                else
+                {
+                    _shownLabel.Text = "Файл недоступен — показаны последние загруженные записи";
+                    _shownLabel.ForeColor = WarnColor;
+                }
+            }
+            else
+            {
+                _shownLabel.Text = "Показано " + _displayedEntryCount + " из " + _reader.Entries.Count;
+                _shownLabel.ForeColor = MutedColor;
+            }
+
+            bool follow = _list.AutoFollow;
+            _followLabel.Text = follow
+                ? "Обновляется автоматически"
+                : (_newEntries > 0
+                    ? "Новых записей: " + _newEntries
+                    : "Автопрокрутка остановлена");
+            _followLabel.ForeColor = follow ? SuccessColor : WarnColor;
+
+            _latestButton.Visible = !follow || _newEntries > 0;
+            _latestButton.Text = _newEntries > 0
+                ? "К последним ↓  " + _newEntries
+                : "К последним ↓";
+        }
+
+        private void CopyAllVisible()
+        {
+            if (_displayedEntryCount == 0)
+            {
+                return;
+            }
+
+            var builder = new StringBuilder();
+            for (int i = 0; i < _displayedRows.Count; i++)
+            {
+                LogRow row = _displayedRows[i];
+                if (row.IsHeader) continue;
+                if (builder.Length > 0) builder.AppendLine();
+                builder.Append(row.Entry.RawText);
+            }
+
+            try
+            {
+                Clipboard.SetText(builder.ToString());
+                ShowNotice("Скопировано записей: " + _displayedEntryCount, SuccessColor, true);
+            }
+            catch (Exception exception)
+            {
+                ShowNotice("Не удалось скопировать: " + exception.Message, ErrorColor, true);
+            }
+        }
+
+        private void ShowNotice(string text, Color color, bool temporary)
+        {
+            _shownLabel.Text = text;
+            _shownLabel.ForeColor = color;
+            _noticeTimer.Stop();
+            if (temporary) _noticeTimer.Start();
+        }
+
+        private static Color Blend(Color color, Color background, float amount)
+        {
+            amount = Math.Max(0f, Math.Min(1f, amount));
+            return Color.FromArgb(
+                (int)Math.Round(color.R * amount + background.R * (1f - amount)),
+                (int)Math.Round(color.G * amount + background.G * (1f - amount)),
+                (int)Math.Round(color.B * amount + background.B * (1f - amount)));
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                Application.RemoveMessageFilter(_wheelFilter);
+                _pollTimer.Stop();
+                _searchTimer.Stop();
+                _noticeTimer.Stop();
+                _pollTimer.Dispose();
+                _searchTimer.Dispose();
+                _noticeTimer.Dispose();
+                _menu.Dispose();
+            }
+
+            base.Dispose(disposing);
+
+            if (disposing)
+            {
+                _titleFont.Dispose();
+                _chipFont.Dispose();
+                _uiFont.Dispose();
+                _actionFont.Dispose();
+                _smallFont.Dispose();
+            }
+        }
+
+        private sealed class Chip
+        {
+            public Button Button;
+            public LogLevelFilter Mask;
+            public bool IsAll;
+            public string Prefix;
+            public Color Color;
+        }
+
+        /// <summary>
+        /// Колесо над списком должно прокручивать журнал, даже если фокус
+        /// остался в поиске или на кнопке фильтра.
+        /// </summary>
+        private sealed class WheelMessageFilter : IMessageFilter
+        {
+            private const int WmMouseWheel = 0x020A;
+            private readonly LogViewerForm _form;
+            private readonly LogListView _list;
+
+            public WheelMessageFilter(LogViewerForm form, LogListView list)
+            {
+                _form = form;
+                _list = list;
+            }
+
+            public bool PreFilterMessage(ref Message message)
+            {
+                if (message.Msg != WmMouseWheel || _form == null || _form.IsDisposed || !_form.Visible)
+                {
+                    return false;
+                }
+
+                Point point = _list.PointToClient(Cursor.Position);
+                if (!_list.ClientRectangle.Contains(point))
+                {
+                    return false;
+                }
+
+                int delta = unchecked((short)((long)message.WParam >> 16));
+                _list.HandleWheel(delta);
+                return true;
+            }
+        }
+    }
+}

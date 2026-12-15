@@ -48,7 +48,8 @@ namespace WOTBO.App
 
         /// <summary>
         /// Основной лог. Путь сохранён прежним (<c>%TEMP%\wotbo.log</c>), чтобы
-        /// F12, <c>build/run.ps1</c> и привычный сценарий диагностики работали как раньше.
+        /// окно журнала F12, <c>build/run.ps1</c> и привычный сценарий диагностики
+        /// работали как раньше.
         /// </summary>
         public static string LogFilePath { get; } = Path.Combine(Temp, "wotbo.log");
 
