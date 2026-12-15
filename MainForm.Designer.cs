@@ -251,13 +251,11 @@ namespace WOTBO
             this.back_dop_15 = new System.Windows.Forms.PictureBox();
             this.back_gpu_5 = new System.Windows.Forms.PictureBox();
             this.checkBox_nvecc = new System.Windows.Forms.CheckBox();
-            this.checkBox_nvpower = new System.Windows.Forms.CheckBox();
             this.checkBox_nvhard = new System.Windows.Forms.CheckBox();
             this.checkBox_nvtelemetry = new System.Windows.Forms.CheckBox();
             this.checkBox_ipilatency = new System.Windows.Forms.CheckBox();
             this.checkBox_sleepstudy = new System.Windows.Forms.CheckBox();
             this.back_gpu_6 = new System.Windows.Forms.PictureBox();
-            this.back_gpu_7 = new System.Windows.Forms.PictureBox();
             this.back_gpu_8 = new System.Windows.Forms.PictureBox();
             this.back_gpu_9 = new System.Windows.Forms.PictureBox();
             this.back_main_20 = new System.Windows.Forms.PictureBox();
@@ -1834,11 +1832,9 @@ namespace WOTBO
             this.panel2.Controls.Add(this.checkBox_gamebar);
             this.panel2.Controls.Add(this.back_gpu_5);
             this.panel2.Controls.Add(this.checkBox_nvecc);
-            this.panel2.Controls.Add(this.checkBox_nvpower);
             this.panel2.Controls.Add(this.checkBox_nvhard);
             this.panel2.Controls.Add(this.checkBox_nvtelemetry);
             this.panel2.Controls.Add(this.back_gpu_6);
-            this.panel2.Controls.Add(this.back_gpu_7);
             this.panel2.Controls.Add(this.back_gpu_8);
             this.panel2.Controls.Add(this.back_gpu_9);
             this.panel2.Font = new System.Drawing.Font("Tahoma", 8.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
@@ -2682,39 +2678,12 @@ namespace WOTBO
             this.back_gpu_6.Visible = false;
             this.back_gpu_6.MouseUp += new System.Windows.Forms.MouseEventHandler(this.PictureBox_MouseUp);
             // 
-            // checkBox_nvpower
-            // 
-            this.checkBox_nvpower.AutoSize = true;
-            this.checkBox_nvpower.BackColor = System.Drawing.Color.Transparent;
-            this.checkBox_nvpower.ForeColor = System.Drawing.Color.White;
-            this.checkBox_nvpower.Location = new System.Drawing.Point(20, 185);
-            this.checkBox_nvpower.Name = "checkBox_nvpower";
-            this.checkBox_nvpower.Size = new System.Drawing.Size(220, 17);
-            this.checkBox_nvpower.TabIndex = 55;
-            this.checkBox_nvpower.Tag = "";
-            this.checkBox_nvpower.Text = "Энергосбережение NVIDIA: максимум";
-            this.toolTip1.SetToolTip(this.checkBox_nvpower, "PowerMizer на максимум, динамические p-state отключены: частоты не сбрасываются в простое. Вырастут температура и потребление.");
-            this.checkBox_nvpower.UseVisualStyleBackColor = true;
-            this.checkBox_nvpower.CheckedChanged += new System.EventHandler(this.CheckBox_CheckedChanged);
-            // 
-            // back_gpu_7
-            // 
-            this.back_gpu_7.BackgroundImage = global::WOTBO.Properties.Resources.back;
-            this.back_gpu_7.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
-            this.back_gpu_7.Location = new System.Drawing.Point(0, 185);
-            this.back_gpu_7.Name = "back_gpu_7";
-            this.back_gpu_7.Size = new System.Drawing.Size(15, 15);
-            this.back_gpu_7.TabIndex = 38;
-            this.back_gpu_7.TabStop = false;
-            this.back_gpu_7.Visible = false;
-            this.back_gpu_7.MouseUp += new System.Windows.Forms.MouseEventHandler(this.PictureBox_MouseUp);
-            // 
             // checkBox_nvhard
             // 
             this.checkBox_nvhard.AutoSize = true;
             this.checkBox_nvhard.BackColor = System.Drawing.Color.Transparent;
             this.checkBox_nvhard.ForeColor = System.Drawing.Color.White;
-            this.checkBox_nvhard.Location = new System.Drawing.Point(20, 205);
+            this.checkBox_nvhard.Location = new System.Drawing.Point(20, 185);
             this.checkBox_nvhard.Name = "checkBox_nvhard";
             this.checkBox_nvhard.Size = new System.Drawing.Size(220, 17);
             this.checkBox_nvhard.TabIndex = 56;
@@ -2728,7 +2697,7 @@ namespace WOTBO
             // 
             this.back_gpu_8.BackgroundImage = global::WOTBO.Properties.Resources.back;
             this.back_gpu_8.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
-            this.back_gpu_8.Location = new System.Drawing.Point(0, 205);
+            this.back_gpu_8.Location = new System.Drawing.Point(0, 185);
             this.back_gpu_8.Name = "back_gpu_8";
             this.back_gpu_8.Size = new System.Drawing.Size(15, 15);
             this.back_gpu_8.TabIndex = 39;
@@ -2741,7 +2710,7 @@ namespace WOTBO
             this.checkBox_nvtelemetry.AutoSize = true;
             this.checkBox_nvtelemetry.BackColor = System.Drawing.Color.Transparent;
             this.checkBox_nvtelemetry.ForeColor = System.Drawing.Color.White;
-            this.checkBox_nvtelemetry.Location = new System.Drawing.Point(20, 225);
+            this.checkBox_nvtelemetry.Location = new System.Drawing.Point(20, 205);
             this.checkBox_nvtelemetry.Name = "checkBox_nvtelemetry";
             this.checkBox_nvtelemetry.Size = new System.Drawing.Size(220, 17);
             this.checkBox_nvtelemetry.TabIndex = 57;
@@ -2755,7 +2724,7 @@ namespace WOTBO
             // 
             this.back_gpu_9.BackgroundImage = global::WOTBO.Properties.Resources.back;
             this.back_gpu_9.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
-            this.back_gpu_9.Location = new System.Drawing.Point(0, 225);
+            this.back_gpu_9.Location = new System.Drawing.Point(0, 205);
             this.back_gpu_9.Name = "back_gpu_9";
             this.back_gpu_9.Size = new System.Drawing.Size(15, 15);
             this.back_gpu_9.TabIndex = 40;
@@ -3146,13 +3115,11 @@ namespace WOTBO
         private System.Windows.Forms.PictureBox back_dop_18;
         private System.Windows.Forms.PictureBox back_dop_19;
         private System.Windows.Forms.CheckBox checkBox_nvecc;
-        private System.Windows.Forms.CheckBox checkBox_nvpower;
         private System.Windows.Forms.CheckBox checkBox_nvhard;
         private System.Windows.Forms.CheckBox checkBox_nvtelemetry;
         private System.Windows.Forms.CheckBox checkBox_ipilatency;
         private System.Windows.Forms.CheckBox checkBox_sleepstudy;
         private System.Windows.Forms.PictureBox back_gpu_6;
-        private System.Windows.Forms.PictureBox back_gpu_7;
         private System.Windows.Forms.PictureBox back_gpu_8;
         private System.Windows.Forms.PictureBox back_gpu_9;
         private System.Windows.Forms.PictureBox back_main_20;

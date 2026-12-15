@@ -444,7 +444,7 @@ namespace WOTBO
             back_gpu_10 = new PictureBox
             {
                 Name = "back_gpu_10",
-                Location = new Point(Dpi.Px(0), Dpi.Px(245)),
+                Location = new Point(Dpi.Px(0), Dpi.Px(225)),
                 Size = new Size(Dpi.Px(15), Dpi.Px(15)),
                 SizeMode = PictureBoxSizeMode.StretchImage,
                 BackgroundImage = back_gpu_9.BackgroundImage,
@@ -462,7 +462,7 @@ namespace WOTBO
                 Size = new Size(Dpi.Px(252), Dpi.Px(32)),
                 ForeColor = Color.White,
                 BackColor = Color.Transparent,
-                Location = new Point(Dpi.Px(20), Dpi.Px(245)),
+                Location = new Point(Dpi.Px(20), Dpi.Px(225)),
                 Font = panel2.Font,
                 TabIndex = 101,
                 UseVisualStyleBackColor = true,
@@ -544,13 +544,6 @@ namespace WOTBO
             Bind("gpu.directplay", checkBox_directplay, back_gpu_1);
             Bind("gpu.gamebar", checkBox_gamebar, back_gpu_5, "окно Game Bar отключено");
             Bind("gpu.nvecc", checkBox_nvecc, back_gpu_6, "ECC и скрабберы отключены");
-            Bind("gpu.nvpower", checkBox_nvpower, back_gpu_7, "энергосбережение NVIDIA отключено",
-                confirmApply: () => MessageBox.Show(
-                    "Частоты видеокарты перестанут сбрасываться в простое.\n\n" +
-                    "В простое вырастут температура и потребление, на ноутбуках — заметно сильнее.\n" +
-                    "Твик работает до перезагрузки драйвера или системы.\n\n" +
-                    "Применить?",
-                    "Энергосбережение NVIDIA", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes);
             Bind("gpu.nvpowerhard", checkBox_nvhard, back_gpu_8, "непроверенные параметры NVIDIA включены",
                 confirmApply: () => MessageBox.Show(
                     "НЕПРОВЕРЕНО.\n\n" +

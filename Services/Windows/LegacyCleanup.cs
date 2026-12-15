@@ -17,6 +17,22 @@ namespace WOTBO.Services.Windows
     {
         private const string AlwaysOnTopId = "pro.alwaysontop";
         private const string NdisId = "extra.ndis";
+        private const string NvidiaPowerId = "gpu.nvpower";
+
+        private static readonly string[] NvidiaPowerValues =
+        {
+            "DisableDynamicPstate",
+            "PowerMizerEnable",
+            "PowerMizerLevel",
+            "PowerMizerLevelAC",
+            "PowerMizerHardLevel",
+            "PowerMizerHardLevelAC",
+            "PowerMizerDefault",
+            "PowerMizerDefaultAC",
+            "DisableAsyncPstates",
+            "RmPerfCfOverride",
+            "RmPerfCfPolicyOverrides",
+        };
         private const string NdisParameters = @"SYSTEM\CurrentControlSet\Services\NDIS\Parameters";
         private const string AlwaysOnTopExe = @"C:\Windows\AlwaysOnTop.exe";
         private const uint MoveFileDelayUntilReboot = 0x00000004;
@@ -150,6 +166,79 @@ namespace WOTBO.Services.Windows
             {
                 context.Log.Info("Cleanup", "удалены оставшиеся значения extra.ndis");
             }
+        }
+
+        /// <summary>
+        /// Твик «Энергосбережение NVIDIA: максимум» убран. Если он был
+        /// применён — возвращаем бэкап, если бэкапа нет — удаляем только
+        /// значения PowerMizer на NVIDIA-адаптерах и чистим состояние.
+        /// </summary>
+        public static void RemoveNvidiaPower(TweakContext context)
+        {
+            if (context == null)
+            {
+                return;
+            }
+
+            string[] adapters = NvidiaRegistry.AdapterPaths(context);
+            bool hasValues = false;
+            foreach (string adapter in adapters)
+            {
+                foreach (string name in NvidiaPowerValues)
+                {
+                    if (context.Registry.ValueExists(RegistryHive.LocalMachine, adapter, name))
+                    {
+                        hasValues = true;
+                        break;
+                    }
+                }
+
+                if (hasValues)
+                {
+                    break;
+                }
+            }
+
+            bool applied = context.Store.IsApplied(NvidiaPowerId);
+            bool hasBackup = context.Store.HasBackup(NvidiaPowerId);
+            if (!hasValues && !applied && !hasBackup)
+            {
+                return;
+            }
+
+            if (hasBackup)
+            {
+                if (context.Store.Restore(NvidiaPowerId))
+                {
+                    context.Log.Info("Cleanup", "твик gpu.nvpower откачен по бэкапу");
+                }
+                else
+                {
+                    context.Log.Error("Cleanup", "не удалось откатить gpu.nvpower по бэкапу (бэкап сохранён)", null);
+                }
+
+                return;
+            }
+
+            try
+            {
+                foreach (string adapter in adapters)
+                {
+                    foreach (string name in NvidiaPowerValues)
+                    {
+                        context.Registry.DeleteValue(RegistryHive.LocalMachine, adapter, name);
+                    }
+                }
+            }
+            catch (Exception exception)
+            {
+                context.Log.Error("Cleanup", "не удалось удалить значения gpu.nvpower", exception);
+            }
+
+            // Состояние старой установки без бэкапа: Restore штатно очистит
+            // его и не будет держать вечную ошибку.
+            context.Store.Restore(NvidiaPowerId);
+            context.Log.Info("Cleanup", "твик gpu.nvpower удалён из системы");
         }
     }
 }

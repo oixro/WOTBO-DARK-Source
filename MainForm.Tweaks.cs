@@ -98,7 +98,6 @@ namespace WOTBO
             Binder("gpu.gamebar").Apply();
             Binder("gpu.flipmodel").Apply();
             Binder("gpu.nvecc").Apply();
-            Binder("gpu.nvpower").Apply();
             Binder("gpu.nvpowerhard").Apply();
             Binder("gpu.nvtelemetry").Apply();
             #endregion

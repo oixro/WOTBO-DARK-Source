@@ -92,7 +92,6 @@ namespace WOTBO.Services.Tweaks
                 new ShortcutSuffixTweak(),
                 new NvidiaEccTweak(),
                 new NvidiaTelemetryTweak(),
-                new NvidiaPowerTweak(),
                 new NvidiaPowerHardTweak(),
                 new IpiLatencyTweak(),
                 new SleepStudyTweak(),

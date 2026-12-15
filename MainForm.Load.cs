@@ -207,6 +207,7 @@ namespace WOTBO
             // Убираем следы удалённого твика AlwaysOnTop у старых установок.
             WOTBO.Services.Windows.LegacyCleanup.RemoveAlwaysOnTop(AppServices.TweakContext);
             WOTBO.Services.Windows.LegacyCleanup.RemoveNdisWatchdogs(AppServices.TweakContext);
+            WOTBO.Services.Windows.LegacyCleanup.RemoveNvidiaPower(AppServices.TweakContext);
 
             Log.Debug("UI", $"dpi aware={NativeMethods.DpiAwareness()}, dpi={DeviceDpi}, screen={Screen.FromControl(this).Bounds}, client={ClientSize.Width}x{ClientSize.Height}, autoscale={AutoScaleDimensions}");
 
@@ -554,7 +555,6 @@ namespace WOTBO
             Binder("gpu.gamebar").Detect();
             Binder("gpu.flipmodel").Detect();
             Binder("gpu.nvecc").Detect();
-            Binder("gpu.nvpower").Detect();
             Binder("gpu.nvpowerhard").Detect();
             Binder("gpu.nvtelemetry").Detect();
             Binder("extra.driversearch").Detect();
@@ -687,7 +687,6 @@ namespace WOTBO
                 checkBox_dopNVIDIA_tweaks.Enabled = false;
                 checkBox_hdcp.Enabled = false;
                 checkBox_nvecc.Enabled = false;
-                checkBox_nvpower.Enabled = false;
                 checkBox_nvhard.Enabled = false;
                 checkBox_nvtelemetry.Enabled = false;
             }//не nvidia
