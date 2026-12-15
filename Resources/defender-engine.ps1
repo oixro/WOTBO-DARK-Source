@@ -534,7 +534,41 @@ function Remove-StageTasks {
     }
 }
 
+function Restore-WinDefendSafeBoot {
+    $file = Join-Path $script:Root 'windefend-safeboot.txt'
+    if (-not (Test-Path -LiteralPath $file)) { return }
+    try {
+        $root = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey('SYSTEM\CurrentControlSet\Control\SafeBoot', $true)
+        if ($root) {
+            foreach ($line in (Get-Content -LiteralPath $file -Encoding UTF8)) {
+                $parts = $line -split '=', 2
+                if ($parts.Count -ne 2) { continue }
+                $group = $parts[0].Trim()
+                if ($group -ne 'Minimal' -and $group -ne 'Network') { continue }
+                $value = $parts[1]
+                $sub = $group + '\WinDefend'
+                if ($value -eq '__ABSENT__') {
+                    try { $root.DeleteSubKeyTree($sub, $false) } catch { }
+                } else {
+                    $key = $root.CreateSubKey($sub)
+                    if ($key) {
+                        $key.SetValue('', $value)
+                        $key.Close()
+                    }
+                }
+            }
+            $root.Close()
+        }
+        Remove-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue
+        Write-Log 'windefend safeboot entry restored'
+    } catch {
+        Write-Log ('windefend safeboot restore failed: ' + $_.Exception.Message)
+    }
+}
+
 function Remove-ArmedHelpers {
+    Restore-WinDefendSafeBoot
+
     try {
         Remove-ItemProperty -LiteralPath ('Registry::' + $script:RunOnceKey) -Name $script:RunOnceValue -Force -ErrorAction SilentlyContinue
         Write-Log 'runonce helper removed'
@@ -694,6 +728,7 @@ function Invoke-Apply {
             Remove-StageTasks
             Remove-ArmedHelpers
         }
+        Register-ResultLauncher 'apply'
         Exec 'shutdown.exe' @('/r', '/t', '0', '/f', '/c', 'WOTBO: Defender changes failed, rebooting') | Out-Null
         return
     }
@@ -957,6 +992,8 @@ function Invoke-Restore {
             if (Remove-SafeBoot) {
                 Remove-StageTasks
             }
+            Remove-ArmedHelpers
+            Register-ResultLauncher 'restore'
             Exec 'shutdown.exe' @('/r', '/t', '0', '/f', '/c', 'WOTBO: Defender restore incomplete, rebooting') | Out-Null
         }
         return

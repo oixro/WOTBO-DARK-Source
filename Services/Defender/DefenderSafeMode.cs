@@ -33,6 +33,17 @@ namespace WOTBO.Services.Defender
                 return false;
             }
 
+            // Убираем WinDefend из автозапуска безопасного режима: иначе
+            // служба защитника стартует в safe mode и держит свою папку,
+            // а Tamper Protection не даёт её остановить.
+            RestoreWinDefendSafeBoot(log);
+            if (!HideWinDefendFromSafeMode(log))
+            {
+                log.Error(LogCategory, "не удалось убрать WinDefend из безопасного режима — подготовка отменена");
+                Abort(log);
+                return false;
+            }
+
             // Основной триггер в safe mode: одноразовая служба из SafeBoot\Minimal.
             if (!DefenderServiceControl.Install(log, phase))
             {
@@ -64,13 +75,9 @@ namespace WOTBO.Services.Defender
                 return false;
             }
 
-            if (!SetUserinitHook(log))
-            {
-                log.Error(LogCategory, "резервный хук Userinit не установлен — подготовка отменена");
-                Abort(log);
-                return false;
-            }
-
+            // Старый хук Userinit от прежних версий запускал видимый
+            // дубликат движка в безопасном режиме — убираем его.
+            RestoreUserinitHook(log);
             SetRunOnce(log);
 
             if (!Run(log, "bcdedit.exe", "/set {current} safeboot minimal"))
@@ -92,6 +99,7 @@ namespace WOTBO.Services.Defender
             DeleteTask(log, FinalizeTask);
             DefenderServiceControl.Remove(log);
             RestoreUserinitHook(log);
+            RestoreWinDefendSafeBoot(log);
             RemoveDesktopHelpers(log);
             RemoveRunOnce(log);
             Run(log, "bcdedit.exe", "/deletevalue {current} safeboot");
@@ -177,65 +185,6 @@ namespace WOTBO.Services.Defender
             catch (Exception exception)
             {
                 log.Warn(LogCategory, "не удалось добавить RunOnce: " + exception.Message);
-            }
-        }
-
-        /// <summary>
-        /// Резервный запуск в safe mode: Winlogon\Userinit выполняется при
-        /// любом входе, даже если планировщик или служба не сработали.
-        /// </summary>
-        private static bool SetUserinitHook(IAppLogger log)
-        {
-            try
-            {
-                string runner = DefenderPaths.LoginRunner;
-                if (!File.Exists(runner))
-                {
-                    log.Error(LogCategory, "раннер Userinit не найден: " + runner);
-                    return false;
-                }
-
-                using (Microsoft.Win32.RegistryKey key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(
-                    WinlogonKey, true))
-                {
-                    if (key == null)
-                    {
-                        log.Error(LogCategory, "ветка Winlogon недоступна");
-                        return false;
-                    }
-
-                    string current = Convert.ToString(key.GetValue(UserinitValue));
-                    if (string.IsNullOrWhiteSpace(current))
-                    {
-                        log.Error(LogCategory, "значение Userinit пустое");
-                        return false;
-                    }
-
-                    if (current.IndexOf(runner, StringComparison.OrdinalIgnoreCase) >= 0)
-                    {
-                        return true;
-                    }
-
-                    string originalFile = Path.Combine(DefenderPaths.Root, "userinit-original.txt");
-                    File.WriteAllText(originalFile, current, Encoding.Default);
-
-                    string updated = current.TrimEnd();
-                    if (!updated.EndsWith(",", StringComparison.Ordinal))
-                    {
-                        updated += ",";
-                    }
-
-                    updated += runner;
-                    key.SetValue(UserinitValue, updated, Microsoft.Win32.RegistryValueKind.String);
-                }
-
-                log.Info(LogCategory, "хук Winlogon\\Userinit установлен");
-                return true;
-            }
-            catch (Exception exception)
-            {
-                log.Error(LogCategory, "не удалось установить хук Userinit", exception);
-                return false;
             }
         }
 
@@ -371,7 +320,8 @@ namespace WOTBO.Services.Defender
             text.AppendLine("echo   ------------------------------------------------------------");
             text.AppendLine("echo.");
             text.AppendLine("if not exist \"%STATE%\" goto wait");
-            text.AppendLine("findstr /c:\"result=\" \"%STATE%\" >nul || goto wait");
+            // Ждём именно итоговую стадию: prepare тоже пишет result=ok.
+            text.AppendLine("findstr /r /c:\"^stage=applied\" /c:\"^stage=failed\" /c:\"^stage=restored\" /c:\"^stage=blocked\" /c:\"^stage=aborted\" \"%STATE%\" >nul || goto wait");
             text.AppendLine("echo   Готово. Нажмите любую клавишу, чтобы закрыть окно.");
             text.AppendLine("pause >nul");
             text.AppendLine("exit /b 0");
@@ -421,6 +371,174 @@ namespace WOTBO.Services.Defender
             }
         }
 
+        private const string SafeBootRegistryPath = @"SYSTEM\CurrentControlSet\Control\SafeBoot";
+        private const string WinDefendKeyName = "WinDefend";
+        private const string SafeBootAbsentMarker = "__ABSENT__";
+
+        /// <summary>
+        /// Сохранить записи SafeBoot\Minimal|Network\WinDefend и убрать их
+        /// на время операции. В безопасном режиме служба WinDefend иначе
+        /// запускается и держит папку защитника открытой.
+        /// </summary>
+        private static bool HideWinDefendFromSafeMode(IAppLogger log)
+        {
+            string[] groups = { "Minimal", "Network" };
+
+            try
+            {
+                string[] values = new string[groups.Length];
+                for (int i = 0; i < groups.Length; i++)
+                {
+                    values[i] = SafeBootAbsentMarker;
+                    using (Microsoft.Win32.RegistryKey groupKey =
+                        Microsoft.Win32.Registry.LocalMachine.OpenSubKey(SafeBootRegistryPath + "\\" + groups[i], false))
+                    {
+                        if (groupKey == null)
+                        {
+                            continue;
+                        }
+
+                        using (Microsoft.Win32.RegistryKey key =
+                            groupKey.OpenSubKey(WinDefendKeyName, false))
+                        {
+                            if (key == null)
+                            {
+                                continue;
+                            }
+
+                            string value = Convert.ToString(key.GetValue(string.Empty));
+                            if (string.IsNullOrWhiteSpace(value))
+                            {
+                                value = "Service";
+                            }
+
+                            values[i] = value.Replace("\r", " ").Replace("\n", " ").Trim();
+                        }
+                    }
+                }
+
+                var backup = new StringBuilder();
+                for (int i = 0; i < groups.Length; i++)
+                {
+                    backup.Append(groups[i]).Append('=').Append(values[i]).Append('\n');
+                }
+
+                File.WriteAllText(
+                    DefenderPaths.WinDefendSafeBootBackup,
+                    backup.ToString(),
+                    new UTF8Encoding(false));
+
+                using (Microsoft.Win32.RegistryKey root =
+                    Microsoft.Win32.Registry.LocalMachine.OpenSubKey(SafeBootRegistryPath, true))
+                {
+                    if (root == null)
+                    {
+                        log.Error(LogCategory, "ветка SafeBoot недоступна");
+                        return false;
+                    }
+
+                    for (int i = 0; i < groups.Length; i++)
+                    {
+                        if (values[i] == SafeBootAbsentMarker)
+                        {
+                            continue;
+                        }
+
+                        try
+                        {
+                            root.DeleteSubKeyTree(groups[i] + "\\" + WinDefendKeyName, false);
+                        }
+                        catch (Exception exception)
+                        {
+                            log.Error(
+                                LogCategory,
+                                "не удалось убрать WinDefend из SafeBoot\\" + groups[i],
+                                exception);
+                            return false;
+                        }
+                    }
+                }
+
+                log.Info(LogCategory, "WinDefend убран из автозапуска безопасного режима на время операции");
+                return true;
+            }
+            catch (Exception exception)
+            {
+                log.Error(LogCategory, "не удалось изменить автозапуск WinDefend в безопасном режиме", exception);
+                return false;
+            }
+        }
+
+        /// <summary>Вернуть записи WinDefend в SafeBoot после завершения операции.</summary>
+        private static void RestoreWinDefendSafeBoot(IAppLogger log)
+        {
+            string backup = DefenderPaths.WinDefendSafeBootBackup;
+            if (!File.Exists(backup))
+            {
+                return;
+            }
+
+            try
+            {
+                string[] lines = File.ReadAllLines(backup, Encoding.UTF8);
+                using (Microsoft.Win32.RegistryKey root =
+                    Microsoft.Win32.Registry.LocalMachine.OpenSubKey(SafeBootRegistryPath, true))
+                {
+                    if (root == null)
+                    {
+                        log.Warn(LogCategory, "ветка SafeBoot недоступна — WinDefend не возвращён");
+                        return;
+                    }
+
+                    foreach (string line in lines)
+                    {
+                        int separator = line.IndexOf('=');
+                        if (separator <= 0)
+                        {
+                            continue;
+                        }
+
+                        string group = line.Substring(0, separator).Trim();
+                        string value = line.Substring(separator + 1);
+                        if (!string.Equals(group, "Minimal", StringComparison.OrdinalIgnoreCase)
+                            && !string.Equals(group, "Network", StringComparison.OrdinalIgnoreCase))
+                        {
+                            continue;
+                        }
+
+                        string subKey = group + "\\" + WinDefendKeyName;
+                        if (value == SafeBootAbsentMarker)
+                        {
+                            try
+                            {
+                                root.DeleteSubKeyTree(subKey, false);
+                            }
+                            catch
+                            {
+                            }
+
+                            continue;
+                        }
+
+                        using (Microsoft.Win32.RegistryKey key = root.CreateSubKey(subKey))
+                        {
+                            if (key != null)
+                            {
+                                key.SetValue(string.Empty, value);
+                            }
+                        }
+                    }
+                }
+
+                File.Delete(backup);
+                log.Info(LogCategory, "WinDefend возвращён в автозапуск безопасного режима");
+            }
+            catch (Exception exception)
+            {
+                log.Warn(LogCategory, "не удалось вернуть WinDefend в SafeBoot: " + exception.Message);
+            }
+        }
+
         /// <summary>
         /// Удалить аварийный bat, если безопасный режим не взведён.
         /// Вызывается при старте и перед подготовкой движка.
@@ -431,6 +549,8 @@ namespace WOTBO.Services.Defender
             {
                 return;
             }
+
+            RestoreWinDefendSafeBoot(log);
 
             try
             {

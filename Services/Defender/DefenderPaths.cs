@@ -113,6 +113,16 @@ namespace WOTBO.Services.Defender
             get { return Path.Combine(Root, "journal.json"); }
         }
 
+        /// <summary>
+        /// Сохранённые записи SafeBoot\Minimal|Network\WinDefend: на время
+        /// операции защитник убирается из безопасного режима, чтобы его
+        /// служба не блокировала файлы.
+        /// </summary>
+        public static string WinDefendSafeBootBackup
+        {
+            get { return Path.Combine(Root, "windefend-safeboot.txt"); }
+        }
+
         public static string LogDirectory
         {
             get { return Path.Combine(Root, "logs"); }
