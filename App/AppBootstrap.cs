@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Specialized;
 using System.Net;
-using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using WOTBO.App.Logging;
@@ -11,29 +10,11 @@ namespace WOTBO.App
     /// <summary>Запуск приложения и глобальные обработчики исключений.</summary>
     public static class AppBootstrap
     {
-        private const int VkControl = 0x11;
-
-        [DllImport("user32.dll")]
-        private static extern short GetAsyncKeyState(int vKey);
-
-        /// <summary>
-        /// Ctrl был зажат в момент старта процесса. Флаг снимается
-        /// сразу при входе, чтобы не зависеть от того, когда пользователь
-        /// отпустит клавишу.
-        /// </summary>
-        public static bool CtrlHeldAtLaunch { get; private set; }
-
         public static void Run()
         {
-            CtrlHeldAtLaunch = (GetAsyncKeyState(VkControl) & 0x8000) != 0;
-
             Log.Initialize(new AppLogger(AppPaths.LogFilePath));
             AppDiagnostics.WriteSessionHeader("gui");
             Log.Debug("Startup", "процесс стартовал, лог инициализирован");
-            if (CtrlHeldAtLaunch)
-            {
-                Log.Info("App", "запуск с зажатым Ctrl: EULA и Defender будут применены автоматически");
-            }
 
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);

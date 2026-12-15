@@ -213,11 +213,6 @@ namespace WOTBO
 
             #region проверка запущенна ли + eula
             AppServices.Startup.EnsureSingleInstance(exename, exepath);
-            if (AppBootstrap.CtrlHeldAtLaunch && !AppServices.Startup.IsEulaAccepted())
-            {
-                AppServices.Startup.AcceptEula();
-                Log.Info("App", "EULA принято автоматически (запуск с зажатым Ctrl)");
-            }
             if (!AppServices.Startup.IsEulaAccepted())
             {
                 Log.Info("App", "eula null");
@@ -309,28 +304,6 @@ namespace WOTBO
                 await FadeInAsync();
                 if (IsDisposed || Disposing) return;
                 long fadeMs = watch.ElapsedMilliseconds;
-
-                if (AppBootstrap.CtrlHeldAtLaunch)
-                {
-                    TweakState altDefenderState = AppServices.TweakCatalog
-                        .Get("main.defender")
-                        .Detect(AppServices.TweakContext);
-                    if (altDefenderState != TweakState.Applied)
-                    {
-                        // Скрытый Ctrl-запуск: не тратим время на панели, detect
-                        // и фоновые проверки — сразу запускаем отключение Defender.
-                        // Если применение не удалось, продолжаем обычный запуск ниже.
-                        if (RunCtrlLaunchAutomation())
-                        {
-                            Log.Debug("Startup", "Ctrl-запуск: ПК перезагружается, обычная инициализация не нужна");
-                            return;
-                        }
-                    }
-                    else
-                    {
-                        Log.Info("App", "Ctrl при запуске: Windows Defender уже отключён — продолжаю обычный запуск");
-                    }
-                }
 
                 SetupSettingsPanel();
                 SetupExtraTabs();

@@ -95,28 +95,23 @@ namespace WOTBO.Services.Tweaks
 
         public override void Apply(TweakContext context)
         {
-            ApplyCore(context, true);
+            WindowsVersionInfo version = context.WindowsVersion.Detect();
+            ApplyCore(context, version, !version.IsWindows11);
         }
 
-        /// <summary>
-        /// Применение из скрытого Ctrl-запуска: не требуем заранее выключить
-        /// Tamper Protection и Real-time Protection. На Windows 11 движок
-        /// всё равно уходит в безопасный режим, где защиты не работают.
-        /// </summary>
-        public void ApplyUnattended(TweakContext context)
-        {
-            ApplyCore(context, false);
-        }
-
-        private void ApplyCore(TweakContext context, bool requireProtectionOff)
+        private void ApplyCore(
+            TweakContext context,
+            WindowsVersionInfo version,
+            bool requireProtectionOff)
         {
             LastOutcome = DefenderOutcome.None;
             LastDetails = null;
 
-            // Проверяем до любых изменений: если TP/RTP включены, Defender
-            // всё равно не даст себя выключить, и состояние не должно
-            // выглядеть как «подготовлено». Для Ctrl-запуска это не преграда:
-            // Windows 11 применяет изменения в безопасном режиме.
+            // На Windows 10 Tamper Protection не даёт выключить защитник из
+            // обычного режима, поэтому там по-прежнему просим выключить
+            // защиты вручную. На Windows 11 изменения применяются в
+            // безопасном режиме, где защиты не работают: выключать их
+            // вручную не нужно.
             DefenderProtectionState protection = DefenderStatus.GetProtection();
             if (protection.Available && (protection.TamperProtection || protection.RealTimeProtection))
             {
@@ -133,7 +128,7 @@ namespace WOTBO.Services.Tweaks
 
                 context.Log.Warn(
                     LogCategory,
-                    "Ctrl-запуск: защита от подделки или защита в реальном времени включена — "
+                    "защита от подделки или защита в реальном времени включена — "
                     + "применяю через безопасный режим");
             }
 
@@ -160,7 +155,6 @@ namespace WOTBO.Services.Tweaks
             // На Windows 11 защитник защищает свои службы даже после остановки,
             // поэтому всегда идём через безопасный режим. На Windows 10 хватает
             // обычного применения.
-            WindowsVersionInfo version = context.WindowsVersion.Detect();
             if (version.IsWindows11)
             {
                 context.Log.Info(LogCategory, "Windows 11 — применяем через безопасный режим");

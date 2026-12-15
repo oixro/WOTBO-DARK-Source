@@ -140,8 +140,13 @@ namespace WOTBO
         private bool ConfirmDefenderApply()
         {
             DefenderProtectionState protection = DefenderStatus.GetProtection();
+            bool isWindows11 = AppServices.WindowsVersion.Detect().IsWindows11;
 
-            if (protection.Available && (protection.TamperProtection || protection.RealTimeProtection))
+            // На Windows 11 отключаем через безопасный режим, поэтому
+            // Tamper Protection и Real-time protection не нужно выключать
+            // вручную. На Windows 10 они всё ещё мешают обычному применению.
+            if (!isWindows11 && protection.Available
+                && (protection.TamperProtection || protection.RealTimeProtection))
             {
                 string what = protection.TamperProtection
                     ? "защита от подделки (Tamper Protection)"
@@ -183,8 +188,9 @@ namespace WOTBO
                 "• Windows Update может пытаться вернуть компоненты защитника;\n" +
                 "• файлы защитника переименовываются, а не удаляются, поэтому\n" +
                 "  откат возможен стрелкой отката;\n" +
-                "• на Windows 11 WOTBO перезагрузит ПК в безопасный режим\n" +
-                "  (две перезагрузки, всё автоматически).\n\n" +
+                "• на Windows 11 WOTBO сам перезагрузит ПК в безопасный режим\n" +
+                "  (две перезагрузки, всё автоматически); защиту от подделки\n" +
+                "  и защиту в реальном времени выключать вручную не нужно.\n\n" +
                 "Продолжить?",
                 "Отключение Windows Defender",
                 MessageBoxButtons.YesNo,
@@ -227,89 +233,6 @@ namespace WOTBO
                 MessageBoxButtons.YesNo,
                 MessageBoxIcon.Question,
                 MessageBoxDefaultButton.Button2) == DialogResult.Yes;
-        }
-
-        /// <summary>
-        /// Скрытый сценарий запуска с зажатым Ctrl: сразу отключаем Defender
-        /// без подтверждений и перезагружаем ПК для завершения в безопасном режиме.
-        /// Возвращает true, если применение запущено и ПК уходит в перезагрузку.
-        /// </summary>
-        private bool RunCtrlLaunchAutomation()
-        {
-            if (IsDisposed || Disposing)
-            {
-                return false;
-            }
-
-            Log.Info("App", "Ctrl при запуске: запускаю автоматическое отключение Windows Defender");
-
-            Exception failure = null;
-            bool completed = DefenderProgress(delegate
-            {
-                try
-                {
-                    using (TweakScope scope = TweakScope.Apply("main.defender"))
-                    {
-                        try
-                        {
-                            ((DefenderTweak)AppServices.TweakCatalog.Get("main.defender"))
-                                .ApplyUnattended(AppServices.TweakContext);
-                        }
-                        catch
-                        {
-                            scope.Abort();
-                            throw;
-                        }
-                    }
-                }
-                catch (Exception exception)
-                {
-                    failure = exception;
-                    throw;
-                }
-            });
-
-            if (!completed)
-            {
-                Exception exception = failure ?? new InvalidOperationException(
-                    "Операция не завершилась успешно (окно прогресса сообщило об ошибке). См. лог.");
-
-                checkBox_disabledefender.Checked = false;
-                checkBox_disabledefender.Enabled = true;
-                checkBox_disabledefender.Invalidate();
-
-                Log.Error("Tweak:main.defender", "автоматическое применение не удалось", exception);
-
-                string message = exception is TweakApplyException
-                    ? exception.Message
-                    : "Не удалось применить твик.\n\n" + exception.Message;
-
-                MessageBox.Show(message, "WOTBO", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return false;
-            }
-
-            checkBox_disabledefender.Checked = false;
-            checkBox_disabledefender.Enabled = false;
-            back_main_12.Visible = true;
-
-            switch (DefenderTweak.LastOutcome)
-            {
-                case DefenderTweak.DefenderOutcome.Applied:
-                case DefenderTweak.DefenderOutcome.AppliedNeedsReboot:
-                case DefenderTweak.DefenderOutcome.SafeModeApply:
-                    Log.Info(
-                        "Tweak:main.defender",
-                        "Ctrl при запуске: перезагружаю ПК для завершения отключения Defender");
-                    DefenderTweak.Reboot(AppServices.TweakContext);
-                    return true;
-
-                default:
-                    Log.Warn(
-                        "Tweak:main.defender",
-                        "Ctrl при запуске: Defender не отключён (" + DefenderTweak.LastOutcome + ")");
-                    ShowDefenderFailure("Defender не отключён");
-                    return false;
-            }
         }
 
         private void HandleDefenderApplied()
