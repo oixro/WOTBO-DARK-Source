@@ -19,6 +19,7 @@ namespace WOTBO.Services.Network
         public string CreatedAt { get; set; }
         public string ReleaseName { get; set; }
         public string ReleaseNotes { get; set; }
+        public bool ChangesAreDelta { get; set; }
         public string Error { get; set; }
     }
 
@@ -166,10 +167,44 @@ namespace WOTBO.Services.Network
                 {
                     try
                     {
-                        string changelog = DownloadChangelog(network, result.LatestCommit);
+                        string latestChangelog = DownloadChangelog(network, result.LatestCommit);
                         string releaseName;
-                        result.ReleaseNotes = ExtractReleaseNotes(changelog, out releaseName);
+                        result.ReleaseNotes = ExtractReleaseNotes(latestChangelog, out releaseName);
                         result.ReleaseName = releaseName;
+                        result.ChangesAreDelta = false;
+
+                        // Если известен коммит установленной сборки, показываем
+                        // только новые пункты CHANGELOG относительно неё.
+                        if (result.CurrentCommit.Length > 0)
+                        {
+                            try
+                            {
+                                string currentChangelog = DownloadChangelog(network, result.CurrentCommit);
+                                string deltaRelease;
+                                bool delta;
+                                string deltaNotes = ExtractChangesSince(
+                                    currentChangelog,
+                                    latestChangelog,
+                                    out deltaRelease,
+                                    out delta);
+
+                                result.ReleaseName = deltaRelease;
+                                result.ChangesAreDelta = delta;
+                                result.ReleaseNotes = delta
+                                    ? (string.IsNullOrEmpty(deltaNotes)
+                                        ? "Нет новых пунктов в CHANGELOG.md — изменения в этой сборке не описаны."
+                                        : deltaNotes)
+                                    : deltaNotes;
+                            }
+                            catch (Exception exception)
+                            {
+                                // Старый коммит мог быть недоступен — показываем
+                                // весь раздел текущего релиза.
+                                result.ReleaseNotes = result.ReleaseNotes
+                                    + "\n\n(Не удалось сравнить с установленной сборкой: "
+                                    + exception.Message + ")";
+                            }
+                        }
                     }
                     catch (Exception exception)
                     {
@@ -224,40 +259,145 @@ namespace WOTBO.Services.Network
         /// </summary>
         public static string ExtractReleaseNotes(string markdown, out string title)
         {
+            string section = ExtractFirstSection(markdown, out title);
+            return CleanMarkdownText(section);
+        }
+
+        /// <summary>
+        /// Новые пункты последнего раздела CHANGELOG относительно раздела
+        /// из установленной сборки. Если заголовок релиза сменился (вышла
+        /// новая версия), возвращает весь новый раздел и delta = false.
+        /// Если новых пунктов нет, возвращает пустую строку и delta = true.
+        /// </summary>
+        public static string ExtractChangesSince(
+            string currentMarkdown,
+            string latestMarkdown,
+            out string releaseName,
+            out bool delta)
+        {
+            string currentTitle;
+            string currentSection = ExtractFirstSection(currentMarkdown, out currentTitle);
+            string latestTitle;
+            string latestSection = ExtractFirstSection(latestMarkdown, out latestTitle);
+            releaseName = latestTitle;
+            delta = false;
+
+            if (string.IsNullOrEmpty(currentTitle)
+                || !string.Equals(currentTitle, latestTitle, StringComparison.OrdinalIgnoreCase))
+            {
+                return CleanMarkdownText(latestSection);
+            }
+
+            delta = true;
+            List<string> currentBlocks = SplitBlocks(currentSection);
+            var oldKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            for (int i = 0; i < currentBlocks.Count; i++)
+            {
+                oldKeys.Add(NormalizeBlock(currentBlocks[i]));
+            }
+
+            List<string> latestBlocks = SplitBlocks(latestSection);
+            var added = new List<string>();
+            for (int i = 0; i < latestBlocks.Count; i++)
+            {
+                if (!oldKeys.Contains(NormalizeBlock(latestBlocks[i])))
+                {
+                    added.Add(CleanMarkdownText(latestBlocks[i]));
+                }
+            }
+
+            return string.Join("\n\n", added.ToArray());
+        }
+
+        private static string ExtractFirstSection(string markdown, out string title)
+        {
             title = string.Empty;
             string normalized = (markdown ?? string.Empty).Replace("\r\n", "\n").Replace('\r', '\n');
             string[] lines = normalized.Split('\n');
 
-            int start = -1;
+            int headingIndex = -1;
             for (int i = 0; i < lines.Length; i++)
             {
                 if (lines[i].TrimStart().StartsWith("## ", StringComparison.Ordinal))
                 {
                     title = lines[i].Trim().Substring(3).Trim();
-                    start = i + 1;
+                    headingIndex = i;
                     break;
                 }
             }
 
-            if (start < 0)
+            if (headingIndex < 0)
             {
-                start = 0;
+                return normalized.Trim();
             }
 
             var builder = new StringBuilder();
-            for (int i = start; i < lines.Length; i++)
+            for (int i = headingIndex + 1; i < lines.Length; i++)
             {
-                string line = lines[i].TrimEnd();
-                if (start > 0 && line.TrimStart().StartsWith("## ", StringComparison.Ordinal))
+                if (lines[i].TrimStart().StartsWith("## ", StringComparison.Ordinal))
                 {
                     break;
                 }
 
-                line = CleanMarkdownLine(line);
-                builder.AppendLine(line);
+                builder.AppendLine(lines[i]);
             }
 
             return builder.ToString().Trim();
+        }
+
+        private static string CleanMarkdownText(string text)
+        {
+            string normalized = (text ?? string.Empty).Replace("\r\n", "\n").Replace('\r', '\n');
+            string[] lines = normalized.Split('\n');
+            var builder = new StringBuilder();
+            for (int i = 0; i < lines.Length; i++)
+            {
+                builder.AppendLine(CleanMarkdownLine(lines[i]));
+            }
+
+            return builder.ToString().Trim();
+        }
+
+        private static List<string> SplitBlocks(string section)
+        {
+            var blocks = new List<string>();
+            string normalized = (section ?? string.Empty).Replace("\r\n", "\n").Replace('\r', '\n');
+            string[] lines = normalized.Split('\n');
+            var current = new StringBuilder();
+
+            for (int i = 0; i < lines.Length; i++)
+            {
+                string line = lines[i].TrimEnd();
+                if (line.Length == 0)
+                {
+                    FlushBlock(blocks, current);
+                    continue;
+                }
+
+                if (current.Length > 0 && !char.IsWhiteSpace(line[0]))
+                {
+                    FlushBlock(blocks, current);
+                }
+
+                if (current.Length > 0) current.Append('\n');
+                current.Append(line);
+            }
+
+            FlushBlock(blocks, current);
+            return blocks;
+        }
+
+        private static void FlushBlock(List<string> blocks, StringBuilder current)
+        {
+            if (current.Length == 0) return;
+            blocks.Add(current.ToString());
+            current.Length = 0;
+        }
+
+        private static string NormalizeBlock(string block)
+        {
+            string[] words = (block ?? string.Empty).Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
+            return string.Join(" ", words);
         }
 
         private static string CleanMarkdownLine(string line)

@@ -16,7 +16,8 @@ namespace WOTBO.UI
             string heading,
             string subtitle,
             string releaseName,
-            string notes)
+            string notes,
+            bool changesAreDelta = false)
         {
             Text = windowTitle;
             FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -53,7 +54,13 @@ namespace WOTBO.UI
             {
                 AutoSize = false,
                 Bounds = new Rectangle(Dpi.Px(14), Dpi.Px(80), Dpi.Px(532), Dpi.Px(18)),
-                Text = string.IsNullOrEmpty(releaseName) ? "Изменения в этом релизе:" : "Изменения в релизе " + releaseName + ":",
+                Text = changesAreDelta
+                    ? (string.IsNullOrEmpty(releaseName)
+                        ? "Изменения с вашей сборки:"
+                        : "Изменения с вашей сборки — " + releaseName + ":")
+                    : (string.IsNullOrEmpty(releaseName)
+                        ? "Изменения в этом релизе:"
+                        : "Изменения в релизе " + releaseName + ":"),
                 Font = new Font("Tahoma", 8.25f, FontStyle.Bold),
                 ForeColor = Color.FromArgb(121, 192, 255),
                 AutoEllipsis = true,

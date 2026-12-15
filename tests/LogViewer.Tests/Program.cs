@@ -46,6 +46,9 @@ internal static class Program
         Run("beta check treats same commit as current", BetaCheckSameCommit);
         Run("beta check shows only first release notes", BetaCheckShowsOnlyFirstReleaseNotes);
         Run("beta check reports network error", BetaCheckReportsNetworkError);
+        Run("beta check shows only changes since current build", BetaCheckShowsOnlyChangesSinceCurrent);
+        Run("beta check shows full notes for new release heading", BetaCheckShowsFullNotesOnNewRelease);
+        Run("beta check handles same changelog without new items", BetaCheckHandlesSameChangelog);
 
         Console.WriteLine();
         Console.WriteLine("Passed: " + _passed + ", failed: " + _failed);
@@ -598,7 +601,15 @@ internal static class Program
 
     private static void BetaCheckDetectsNewerCommit()
     {
-        var network = new FakeNetwork();
+        var network = new FakeNetwork
+        {
+            TextProvider = delegate(string url)
+            {
+                return url.IndexOf("1111111111111111111111111111111111111111", StringComparison.OrdinalIgnoreCase) >= 0
+                    ? "# Changelog\r\n\r\n## 2.34.2 — 2026-12-12\r\n\r\n- Старое.\r\n"
+                    : SampleChangelog;
+            },
+        };
         BetaCheckResult check = BetaUpdateService.CheckForUpdate(
             network, "1111111111111111111111111111111111111111");
 
@@ -638,9 +649,88 @@ internal static class Program
         AssertTrue(!string.IsNullOrEmpty(check.Error), "error text");
     }
 
+    private const string OldChangelog =
+        "# Changelog\r\n\r\n" +
+        "## 2.34.2 — 2026-12-12\r\n\r\n" +
+        "- **Старое изменение.** Уже было в текущей сборке.\r\n\r\n" +
+        "## 2.34.1 — 2026-12-12\r\n\r\n" +
+        "- Совсем старое.\r\n";
+
+    private const string NewChangelog =
+        "# Changelog\r\n\r\n" +
+        "## 2.34.2 — 2026-12-12\r\n\r\n" +
+        "- **Новое изменение.** Добавлено после текущей сборки.\r\n" +
+        "- **Старое изменение.** Уже было в текущей сборке.\r\n\r\n" +
+        "## 2.34.1 — 2026-12-12\r\n\r\n" +
+        "- Совсем старое.\r\n";
+
+    private const string PreviousReleaseChangelog =
+        "# Changelog\r\n\r\n" +
+        "## 2.34.1 — 2026-12-01\r\n\r\n" +
+        "- **Старое изменение.** Уже было в текущей сборке.\r\n";
+
+    private static void BetaCheckShowsOnlyChangesSinceCurrent()
+    {
+        var network = new FakeNetwork
+        {
+            TextProvider = delegate(string url)
+            {
+                return url.IndexOf("1111111111111111111111111111111111111111", StringComparison.OrdinalIgnoreCase) >= 0
+                    ? OldChangelog
+                    : NewChangelog;
+            },
+        };
+
+        BetaCheckResult check = BetaUpdateService.CheckForUpdate(
+            network, "1111111111111111111111111111111111111111");
+
+        AssertTrue(check.UpdateAvailable, "update available");
+        AssertTrue(check.ChangesAreDelta, "delta mode");
+        AssertTrue(check.ReleaseNotes.IndexOf("Новое изменение", StringComparison.Ordinal) >= 0, "new bullet shown");
+        AssertTrue(check.ReleaseNotes.IndexOf("Старое изменение", StringComparison.Ordinal) < 0, "old bullet hidden");
+    }
+
+    private static void BetaCheckShowsFullNotesOnNewRelease()
+    {
+        var network = new FakeNetwork
+        {
+            TextProvider = delegate(string url)
+            {
+                return url.IndexOf("1111111111111111111111111111111111111111", StringComparison.OrdinalIgnoreCase) >= 0
+                    ? PreviousReleaseChangelog
+                    : NewChangelog;
+            },
+        };
+
+        BetaCheckResult check = BetaUpdateService.CheckForUpdate(
+            network, "1111111111111111111111111111111111111111");
+
+        AssertTrue(!check.ChangesAreDelta, "new release is not a delta");
+        AssertTrue(check.ReleaseNotes.IndexOf("Новое изменение", StringComparison.Ordinal) >= 0, "new bullet shown");
+        AssertTrue(check.ReleaseNotes.IndexOf("Старое изменение", StringComparison.Ordinal) >= 0, "full release shown");
+    }
+
+    private static void BetaCheckHandlesSameChangelog()
+    {
+        var network = new FakeNetwork
+        {
+            TextProvider = delegate { return OldChangelog; },
+        };
+
+        BetaCheckResult check = BetaUpdateService.CheckForUpdate(
+            network, "1111111111111111111111111111111111111111");
+
+        AssertTrue(check.UpdateAvailable, "update available");
+        AssertTrue(check.ChangesAreDelta, "delta mode");
+        AssertTrue(!string.IsNullOrEmpty(check.ReleaseNotes), "fallback note shown");
+        AssertTrue(check.ReleaseNotes.IndexOf("нет новых пунктов", StringComparison.OrdinalIgnoreCase) >= 0, "fallback wording");
+    }
+
     private sealed class FakeNetwork : INetworkService
     {
         public bool Fail;
+
+        public Func<string, string> TextProvider;
 
         public bool IsAvailable() { return !Fail; }
 
@@ -652,6 +742,7 @@ internal static class Program
                 return SampleRunsJson;
             }
 
+            if (TextProvider != null) return TextProvider(url);
             return SampleChangelog;
         }
 

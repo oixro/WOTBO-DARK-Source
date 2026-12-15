@@ -187,7 +187,8 @@ namespace WOTBO
                     "Доступна новая beta-версия",
                     subtitle,
                     check.ReleaseName,
-                    check.ReleaseNotes))
+                    check.ReleaseNotes,
+                    check.ChangesAreDelta))
                 {
                     accepted = dialog.ShowDialog(this) == DialogResult.OK;
                 }
