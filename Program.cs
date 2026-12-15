@@ -3,6 +3,7 @@ using System.IO;
 using System.Windows.Forms;
 using WOTBO.App;
 using WOTBO.App.Logging;
+using WOTBO.Services.Logging;
 using WOTBO.Services.Tweaks;
 
 namespace WOTBO
@@ -13,6 +14,13 @@ namespace WOTBO
         [STAThread]
         private static void Main()
         {
+            string[] commandLine = Environment.GetCommandLineArgs();
+            if (LogViewerArguments.IsViewer(commandLine))
+            {
+                LogViewerProcess.Run(LogViewerArguments.GetLogFilePath(commandLine, AppPaths.LogFilePath));
+                return;
+            }
+
             if (IsServiceMode())
             {
                 Services.Defender.DefenderServiceHost.RunAsService();

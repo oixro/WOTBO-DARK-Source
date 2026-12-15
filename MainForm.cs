@@ -94,7 +94,6 @@ namespace WOTBO
         private CheckBox checkBox_tooltips;
         private CheckBox checkBox_flipmodel;
         private PictureBox back_gpu_10;
-        private LogViewerForm _logViewer;
 
         private const int MinWindowWidth = 390;
         // 305 px не хватало: пункт «Настройки» в левом меню касался
@@ -138,23 +137,9 @@ namespace WOTBO
         /// <summary>Открыть журнал WOTBO или поднять уже открытое окно (F12).</summary>
         private void ShowLogViewer()
         {
-            if (_logViewer == null || _logViewer.IsDisposed)
-            {
-                _logViewer = new LogViewerForm(logfile);
-                _logViewer.FormClosed += delegate { _logViewer = null; };
-                // Окно журнала не TopMost: обычное независимое окно, которое
-                // не висит поверх остальных приложений.
-                _logViewer.Show();
-                return;
-            }
-
-            if (_logViewer.WindowState == FormWindowState.Minimized)
-            {
-                _logViewer.WindowState = FormWindowState.Normal;
-            }
-
-            _logViewer.Activate();
-            _logViewer.BringToFront();
+            // Журнал — отдельный процесс: закрытие WOTBO его не закрывает,
+            // повторный F12 активирует уже открытое окно.
+            LogViewerProcess.Launch(logfile);
         }
 
         #region default crap
@@ -711,17 +696,7 @@ namespace WOTBO
             // Закрытие должно быть мгновенным: не ждём Detect-ы, запущенные
             // процессы и очистку рабочей папки. Ресурсы в temp переиспользуются
             // при следующем запуске или пересоздаются при смене версии.
-            try
-            {
-                if (_logViewer != null && !_logViewer.IsDisposed)
-                {
-                    _logViewer.CloseImmediately();
-                }
-            }
-            catch
-            {
-            }
-
+            // Отдельный процесс журнала при этом продолжает работать.
             try
             {
                 notifier.Dispose();

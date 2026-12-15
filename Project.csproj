@@ -90,10 +90,12 @@
     <Compile Include="App\ProgramLinks.cs" />
     <Compile Include="App\AppSettings.cs" />
     <Compile Include="App\InstanceGuard.cs" />
+    <Compile Include="App\LogViewerProcess.cs" />
     <Compile Include="App\Logging\AppLogger.cs" />
     <Compile Include="App\Logging\IAppLogger.cs" />
     <Compile Include="App\Logging\Log.cs" />
     <Compile Include="App\Logging\LogLevel.cs" />
+    <Compile Include="App\Logging\NullAppLogger.cs" />
     <Compile Include="App\Logging\TweakScope.cs" />
     <Compile Include="Services\Logging\LogEntry.cs" />
     <Compile Include="Services\Logging\LogStore.cs" />
@@ -101,6 +103,7 @@
     <Compile Include="Services\Logging\LogRow.cs" />
     <Compile Include="Services\Logging\LogMessageWrapper.cs" />
     <Compile Include="Services\Logging\LogTailReader.cs" />
+    <Compile Include="Services\Logging\LogViewerArguments.cs" />
     <Compile Include="Services\Hardware\DisplayService.cs" />
     <Compile Include="Services\Hardware\GpuService.cs" />
     <Compile Include="Services\Hardware\PcReport.cs" />

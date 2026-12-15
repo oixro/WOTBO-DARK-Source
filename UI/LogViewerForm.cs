@@ -96,10 +96,10 @@ namespace WOTBO.UI
         {
             _logFilePath = string.IsNullOrEmpty(logFilePath) ? AppPaths.LogFilePath : logFilePath;
 
-            Text = "Журнал WOTBO";
+            Text = LogViewerArguments.WindowTitle;
             FormBorderStyle = FormBorderStyle.None;
-            StartPosition = FormStartPosition.CenterParent;
-            ShowInTaskbar = false;
+            StartPosition = FormStartPosition.CenterScreen;
+            ShowInTaskbar = true;
             TopMost = false;
             MaximizeBox = false;
             MinimizeBox = false;
@@ -488,17 +488,33 @@ namespace WOTBO.UI
             }
         }
 
-        /// <summary>Закрыть сразу, без анимации (например, при выходе из WOTBO).</summary>
-        public void CloseImmediately()
+        /// <summary>Поднять уже открытое окно журнала по сигналу из другого процесса.</summary>
+        public void ActivateFromSignal()
         {
-            _closeReady = true;
-            _closingAnimation = false;
-            if (_fadeTimer != null)
+            if (IsDisposed)
             {
-                _fadeTimer.Stop();
+                return;
             }
 
-            Close();
+            if (WindowState == FormWindowState.Minimized)
+            {
+                WindowState = FormWindowState.Normal;
+            }
+
+            if (!Visible)
+            {
+                Show();
+            }
+
+            Activate();
+            BringToFront();
+            try
+            {
+                NativeMethods.SetForegroundWindow(Handle);
+            }
+            catch
+            {
+            }
         }
 
         private void OnLogViewerFormClosing(object sender, FormClosingEventArgs e)

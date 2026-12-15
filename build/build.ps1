@@ -26,6 +26,15 @@ $destination = Join-Path $artifacts "x64\$Configuration"
 
 New-Item -ItemType Directory -Force -Path $logs | Out-Null
 
+# Открытый журнал WOTBO — отдельный процесс с тем же WOTBO.exe и держит
+# выходной файл. Останавливаем его перед сборкой, чтобы MSBuild мог
+# перезаписать exe.
+Get-Process -Name WOTBO -ErrorAction SilentlyContinue | ForEach-Object {
+    Write-Host "Stopping running WOTBO.exe (pid $($_.Id)) before build" -ForegroundColor Yellow
+    try { $_.Kill() } catch { }
+}
+Get-Process -Name WOTBO -ErrorAction SilentlyContinue | Wait-Process -Timeout 5 -ErrorAction SilentlyContinue
+
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $log = Join-Path $logs "build-$Configuration-$stamp.log"
 

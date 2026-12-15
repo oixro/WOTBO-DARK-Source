@@ -1,6 +1,9 @@
 using System;
+using System.Diagnostics;
+using System.IO;
 using Microsoft.Win32;
 using WOTBO.App.Logging;
+using WOTBO.Services.Logging;
 using WOTBO.Services.Processes;
 using WOTBO.Services.Registry;
 using WOTBO.Services.State;
@@ -40,10 +43,20 @@ namespace WOTBO.App
             {
                 // Убиваем только процессы с тем же именем и запускаем новый
                 // экземпляр. Ошибка запуска должна быть видна в логе.
+                // Отдельный процесс журнала не трогаем — он должен остаться
+                // открытым при перезапуске WOTBO.
+                int viewerPid = FindLogViewerPid(exename);
+                string command = "/c taskkill /f /im \"" + exename + "\"";
+                if (viewerPid > 0)
+                {
+                    command += " /fi \"PID ne " + viewerPid + "\"";
+                }
+
+                command += " & \"" + exepath + "\"";
                 var result = _processes
                     .RunAsync(
                         "cmd.exe",
-                        "/c taskkill /f /im \"" + exename + "\" & \"" + exepath + "\"",
+                        command,
                         15000,
                         null)
                     .GetAwaiter()
@@ -54,6 +67,39 @@ namespace WOTBO.App
             {
                 _log.Error("App", "не удалось перезапустить экземпляр", exception);
             }
+        }
+
+        private static int FindLogViewerPid(string exename)
+        {
+            try
+            {
+                string processName = Path.GetFileNameWithoutExtension(exename);
+                foreach (Process process in Process.GetProcessesByName(processName))
+                {
+                    try
+                    {
+                        if (string.Equals(
+                            process.MainWindowTitle,
+                            LogViewerArguments.WindowTitle,
+                            StringComparison.Ordinal))
+                        {
+                            return process.Id;
+                        }
+                    }
+                    catch
+                    {
+                    }
+                    finally
+                    {
+                        process.Dispose();
+                    }
+                }
+            }
+            catch
+            {
+            }
+
+            return -1;
         }
 
         public bool IsEulaAccepted()

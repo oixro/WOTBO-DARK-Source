@@ -54,6 +54,10 @@ internal static class Program
         Run("beta check handles same changelog without new items", BetaCheckHandlesSameChangelog);
         Run("beta check reuses etag cache on 304", BetaCheckReusesEtagCache);
         Run("beta check falls back to cache on api error", BetaCheckFallsBackToCache);
+        Run("log viewer args build quoted path", LogViewerArgsBuildQuotedPath);
+        Run("log viewer args read path", LogViewerArgsReadPath);
+        Run("log viewer args detect switch case-insensitively", LogViewerArgsDetectSwitch);
+        Run("log viewer args fallback when path missing", LogViewerArgsFallback);
 
         Console.WriteLine();
         Console.WriteLine("Passed: " + _passed + ", failed: " + _failed);
@@ -879,6 +883,40 @@ internal static class Program
             AssertTrue(string.IsNullOrEmpty(check.Error), "cache hides transient api error");
         }
         finally { Cleanup(cache); }
+    }
+
+    private static void LogViewerArgsBuildQuotedPath()
+    {
+        AssertEqual(
+            "--log-viewer \"C:\\Temp\\wotbo.log\"",
+            LogViewerArguments.BuildArguments(@"C:\Temp\wotbo.log"),
+            "built arguments");
+    }
+
+    private static void LogViewerArgsReadPath()
+    {
+        string path = LogViewerArguments.GetLogFilePath(
+            new[] { "WOTBO.exe", "--log-viewer", @"C:\Temp\custom.log" },
+            @"C:\Temp\default.log");
+        AssertEqual(@"C:\Temp\custom.log", path, "explicit path");
+    }
+
+    private static void LogViewerArgsDetectSwitch()
+    {
+        AssertTrue(
+            LogViewerArguments.IsViewer(new[] { "WOTBO.exe", "--LOG-VIEWER" }),
+            "switch detected case-insensitively");
+        AssertTrue(
+            !LogViewerArguments.IsViewer(new[] { "WOTBO.exe", "--log-viewer-test" }),
+            "other switch ignored");
+    }
+
+    private static void LogViewerArgsFallback()
+    {
+        AssertEqual(
+            @"C:\Temp\default.log",
+            LogViewerArguments.GetLogFilePath(new[] { "WOTBO.exe", "--log-viewer" }, @"C:\Temp\default.log"),
+            "fallback path");
     }
 
     private sealed class FakeNetwork : INetworkService

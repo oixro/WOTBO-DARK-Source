@@ -20,5 +20,6 @@
     <Compile Include="../../Services/Logging/LogRow.cs" Link="Services/Logging/LogRow.cs" />
     <Compile Include="../../Services/Logging/LogMessageWrapper.cs" Link="Services/Logging/LogMessageWrapper.cs" />
     <Compile Include="../../Services/Logging/LogTailReader.cs" Link="Services/Logging/LogTailReader.cs" />
+    <Compile Include="../../Services/Logging/LogViewerArguments.cs" Link="Services/Logging/LogViewerArguments.cs" />
   </ItemGroup>
 </Project>
