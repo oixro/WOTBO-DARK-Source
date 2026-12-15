@@ -767,8 +767,8 @@ namespace WOTBO
                         break;
 
                     case UpdateStatus.Dev:
-                        Log.Info("Update", "версия dev");
-                        label_ver.Text = $"{version} dev";
+                        Log.Info("Update", "версия beta");
+                        label_ver.Text = $"{version} beta";
                         if (!AppSettings.BetaChannel)
                         {
                             AppSettings.BetaChannel = true;

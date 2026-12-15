@@ -145,7 +145,7 @@ namespace WOTBO
 
             label_ver.Text = version;
             // AutoSize растягивает подпись вправо, поэтому после смены текста
-            // («2.34 dev», «2.34.1») её нужно снова прижать к правому краю.
+            // («2.34 beta», «2.34.1») её нужно снова прижать к правому краю.
             label_ver.SizeChanged += delegate { AlignVersionLabel(); };
             Log.Debug("Startup", $"InitializeComponent: {startupWatch.ElapsedMilliseconds} мс");
 

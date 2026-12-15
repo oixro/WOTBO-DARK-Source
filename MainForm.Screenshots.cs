@@ -49,7 +49,7 @@ namespace WOTBO
             StartPosition = FormStartPosition.Manual;
             Location = new Point(0, 0);
 
-            // На картинках для сайта показываем обычную версию, без префикса dev.
+            // На картинках для сайта показываем обычную версию, без префикса beta.
             label_ver.Text = version;
 
             // Вкладки «Приложения», «Очистка» и «Автозагрузка» строятся

@@ -401,9 +401,12 @@ namespace WOTBO.UI
 
             if (backup == null || !backup.HasData)
             {
+                builder.AppendLine();
                 builder.Append("Бэкап не сохранён: твик применён до перехода на новый формат.");
                 return builder.ToString();
             }
+
+            builder.AppendLine();
 
             int shown = 0;
             if (backup.RegistryValues != null)
@@ -417,10 +420,11 @@ namespace WOTBO.UI
 
                     RegistryValueSnapshot snapshot = value.ToSnapshot();
                     builder.AppendLine("Путь: " + FormatPath(snapshot.Hive, snapshot.KeyPath, snapshot.Name));
-                    builder.AppendLine("Было: " + (snapshot.Exists ? RegistryValueSnapshot.Describe(snapshot.Data) : "<отсутствовало>"));
+                    builder.AppendLine("  Было: " + (snapshot.Exists ? RegistryValueSnapshot.Describe(snapshot.Data) : "<отсутствовало>"));
 
                     RegistryValueSnapshot current = AppServices.Registry.ReadValue(snapshot.Hive, snapshot.KeyPath, snapshot.Name);
-                    builder.AppendLine("Стало: " + (current.Exists ? RegistryValueSnapshot.Describe(current.Data) : "<удалено>"));
+                    builder.AppendLine("  Стало: " + (current.Exists ? RegistryValueSnapshot.Describe(current.Data) : "<удалено>"));
+                    builder.AppendLine();
                     shown++;
                 }
             }
@@ -455,8 +459,9 @@ namespace WOTBO.UI
                     }
 
                     builder.AppendLine("Файл: " + file.OriginalPath);
-                    builder.AppendLine("Было: " + (file.Existed ? "сохранена копия" : "<файла не было>"));
-                    builder.AppendLine("Стало: " + (File.Exists(file.OriginalPath) ? "файл на месте" : "<удалён>"));
+                    builder.AppendLine("  Было: " + (file.Existed ? "сохранена копия" : "<файла не было>"));
+                    builder.AppendLine("  Стало: " + (File.Exists(file.OriginalPath) ? "файл на месте" : "<удалён>"));
+                    builder.AppendLine();
                     filesShown++;
                 }
             }
@@ -466,7 +471,8 @@ namespace WOTBO.UI
                 foreach (DirectoryBackupEntry directory in backup.Directories)
                 {
                     builder.AppendLine("Каталог: " + directory.Path);
-                    builder.AppendLine("Было: " + (directory.Existed ? "существовал" : "<каталога не было>"));
+                    builder.AppendLine("  Было: " + (directory.Existed ? "существовал" : "<каталога не было>"));
+                    builder.AppendLine();
                     break;
                 }
             }
@@ -529,15 +535,16 @@ namespace WOTBO.UI
                 string keyPath = StripHive(section, export.Hive);
 
                 builder.AppendLine("Путь: " + section + "\\" + (name.Length == 0 ? "(default)" : name));
-                builder.AppendLine("Было: " + FormatRegValue(oldValue));
+                builder.AppendLine("  Было: " + FormatRegValue(oldValue));
 
                 RegistryHive hive;
                 if (Enum.TryParse(export.Hive, true, out hive))
                 {
                     RegistryValueSnapshot current = AppServices.Registry.ReadValue(hive, keyPath, name);
-                    builder.AppendLine("Стало: " + (current.Exists ? RegistryValueSnapshot.Describe(current.Data) : "<удалено>"));
+                    builder.AppendLine("  Стало: " + (current.Exists ? RegistryValueSnapshot.Describe(current.Data) : "<удалено>"));
                 }
 
+                builder.AppendLine();
                 added++;
                 shown++;
             }

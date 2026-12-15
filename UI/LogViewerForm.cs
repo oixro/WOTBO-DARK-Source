@@ -1,8 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.IO;
 using System.Text;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using WOTBO.App;
 using WOTBO.App.Logging;
@@ -40,6 +43,8 @@ namespace WOTBO.UI
         private const int WindowHeight = 620;
         private const int HeaderHeight = 36;
         private const int SearchCueBanner = 0x1501;
+        private const int OpenFadeMs = 170;
+        private const int CloseFadeMs = 140;
 
         private readonly string _logFilePath;
         private readonly LogListView _list;
@@ -48,6 +53,7 @@ namespace WOTBO.UI
         private readonly Button _closeButton;
         private readonly List<Chip> _chips = new List<Chip>();
         private readonly TextBox _searchBox;
+        private readonly Button _openLogButton;
         private readonly Button _copyButton;
         private readonly Button _latestButton;
         private readonly Label _shownLabel;
@@ -55,6 +61,8 @@ namespace WOTBO.UI
         private readonly Timer _pollTimer;
         private readonly Timer _searchTimer;
         private readonly Timer _noticeTimer;
+        private readonly Timer _fadeTimer;
+        private readonly Stopwatch _fadeClock = new Stopwatch();
         private readonly ContextMenuStrip _menu;
         private readonly ToolStripMenuItem _copyEntryMenuItem;
         private readonly ToolStripMenuItem _copyAllMenuItem;
@@ -76,6 +84,11 @@ namespace WOTBO.UI
         private bool _fileMissing;
         private bool _started;
         private bool _copyNoticeActive;
+        private double _fadeFrom;
+        private double _fadeTo;
+        private int _fadeDurationMs = 1;
+        private bool _closingAnimation;
+        private bool _closeReady;
 
         public LogViewerForm(string logFilePath)
         {
@@ -92,6 +105,9 @@ namespace WOTBO.UI
             AutoScaleMode = AutoScaleMode.None;
             BackColor = WindowBackColor;
             ForeColor = TextColor;
+            // Окно проявляется плавно после полной отрисовки содержимого,
+            // поэтому при открытии не мелькают белые квадраты контролов.
+            Opacity = 0;
 
             _titleFont = Dpi.CreateFont("Tahoma", 10.5f, FontStyle.Bold, GraphicsUnit.Point);
             _chipFont = Dpi.CreateFont("Tahoma", 8.25f, FontStyle.Bold, GraphicsUnit.Point);
@@ -177,6 +193,10 @@ namespace WOTBO.UI
                 }
             };
             Controls.Add(_searchBox);
+
+            _openLogButton = CreateActionButton("Открыть файл журнала", true);
+            _openLogButton.Click += delegate { OpenLogFolder(); };
+            Controls.Add(_openLogButton);
 
             _copyButton = CreateActionButton("Копировать", true);
             _copyButton.Click += delegate { CopyAllVisible(); };
@@ -264,19 +284,27 @@ namespace WOTBO.UI
                 _copyNoticeActive = false;
                 UpdateStatus();
             };
+            _fadeTimer = new Timer { Interval = 15 };
+            _fadeTimer.Tick += OnFadeTick;
 
             _wheelFilter = new WheelMessageFilter(this, _list);
             Application.AddMessageFilter(_wheelFilter);
 
             Resize += delegate { LayoutControls(); };
             KeyDown += OnFormKeyDown;
-            Shown += delegate { StartLog(); };
+            Shown += delegate
+            {
+                StartLog();
+                BeginOpenFade();
+            };
+            FormClosing += OnLogViewerFormClosing;
             FormClosed += delegate
             {
                 Application.RemoveMessageFilter(_wheelFilter);
                 _pollTimer.Stop();
                 _searchTimer.Stop();
                 _noticeTimer.Stop();
+                _fadeTimer.Stop();
             };
 
             LayoutControls();
@@ -360,6 +388,114 @@ namespace WOTBO.UI
             button.FlatAppearance.MouseOverBackColor = ActionHoverColor;
             button.FlatAppearance.MouseDownBackColor = Color.FromArgb(33, 47, 62);
             return button;
+        }
+
+        private void OpenLogFolder()
+        {
+            try
+            {
+                string path = Path.GetFullPath(_logFilePath);
+                string arguments;
+                if (File.Exists(path))
+                {
+                    arguments = "/select,\"" + path + "\"";
+                }
+                else
+                {
+                    string directory = Path.GetDirectoryName(path);
+                    if (string.IsNullOrEmpty(directory) || !Directory.Exists(directory))
+                    {
+                        ShowNotice("Папка журнала не найдена", WarnColor, true);
+                        return;
+                    }
+
+                    arguments = "\"" + directory + "\"";
+                }
+
+                Log.Info("UI", "открытие файла журнала в проводнике: " + path);
+                Process.Start(new ProcessStartInfo("explorer.exe", arguments)
+                {
+                    UseShellExecute = true,
+                });
+            }
+            catch (Exception exception)
+            {
+                Log.Error("UI", "не удалось открыть файл журнала", exception);
+                ShowNotice("Не удалось открыть файл журнала: " + exception.Message, ErrorColor, true);
+            }
+        }
+
+        private async void BeginOpenFade()
+        {
+            if (!SystemInformation.UserInteractive)
+            {
+                Opacity = 1;
+                return;
+            }
+
+            // Даём дочерним контролам полностью перерисоваться на почти
+            // прозрачном окне: иначе при плавном появлении первый кадр
+            // показывает белые недорисованные прямоугольники.
+            Opacity = 0.01;
+            Refresh();
+            Update();
+            await Task.Delay(40);
+            if (IsDisposed || _closingAnimation)
+            {
+                return;
+            }
+
+            StartFade(Opacity, 1, OpenFadeMs, false);
+        }
+
+        private void StartFade(double from, double to, int durationMs, bool closing)
+        {
+            _fadeFrom = Math.Max(0.0, Math.Min(1.0, from));
+            _fadeTo = Math.Max(0.0, Math.Min(1.0, to));
+            _fadeDurationMs = Math.Max(1, durationMs);
+            _closingAnimation = closing;
+            _fadeClock.Restart();
+            _fadeTimer.Start();
+        }
+
+        private void OnFadeTick(object sender, EventArgs e)
+        {
+            double progress = Math.Min(1.0, _fadeClock.ElapsedMilliseconds / (double)_fadeDurationMs);
+            double eased = progress * progress * (3.0 - 2.0 * progress);
+            Opacity = Math.Max(0.0, Math.Min(1.0, _fadeFrom + (_fadeTo - _fadeFrom) * eased));
+
+            if (progress < 1.0)
+            {
+                return;
+            }
+
+            _fadeTimer.Stop();
+            if (_closingAnimation && _fadeTo <= 0.0)
+            {
+                _closeReady = true;
+                Close();
+            }
+        }
+
+        private void OnLogViewerFormClosing(object sender, FormClosingEventArgs e)
+        {
+            if (e.CloseReason == CloseReason.UserClosing && !_closeReady)
+            {
+                e.Cancel = true;
+                if (_closingAnimation)
+                {
+                    return;
+                }
+
+                if (!SystemInformation.UserInteractive)
+                {
+                    _closeReady = true;
+                    Close();
+                    return;
+                }
+
+                StartFade(Opacity, 0, CloseFadeMs, true);
+            }
         }
 
         private void ToggleChip(Chip chip)
@@ -506,9 +642,12 @@ namespace WOTBO.UI
             int searchHeight = Dpi.Px(28);
             int copyWidth = Dpi.Px(142);
             int copyLeft = width - Dpi.Px(14) - copyWidth;
+            int openWidth = Dpi.Px(196);
+            int openLeft = copyLeft - Dpi.Px(8) - openWidth;
             int searchY = searchTop + Math.Max(0, (searchHeight - _searchBox.PreferredHeight) / 2);
             _searchBox.Bounds = new Rectangle(
-                Dpi.Px(12), searchY, Math.Max(Dpi.Px(120), copyLeft - Dpi.Px(22)), _searchBox.PreferredHeight);
+                Dpi.Px(12), searchY, Math.Max(Dpi.Px(120), openLeft - Dpi.Px(10) - Dpi.Px(12)), _searchBox.PreferredHeight);
+            _openLogButton.Bounds = new Rectangle(openLeft, searchTop, openWidth, searchHeight);
             _copyButton.Bounds = new Rectangle(copyLeft, searchTop, copyWidth, searchHeight);
 
             int statusTop = height - Dpi.Px(34);
@@ -815,9 +954,11 @@ namespace WOTBO.UI
                 _pollTimer.Stop();
                 _searchTimer.Stop();
                 _noticeTimer.Stop();
+                _fadeTimer.Stop();
                 _pollTimer.Dispose();
                 _searchTimer.Dispose();
                 _noticeTimer.Dispose();
+                _fadeTimer.Dispose();
                 _menu.Dispose();
             }
 
