@@ -42,6 +42,10 @@ internal static class Program
         Run("beta zip extracts executable", BetaZipExtractsExecutable);
         Run("beta zip rejects missing executable", BetaZipRejectsMissingExecutable);
         Run("beta zip rejects non executable", BetaZipRejectsNonExecutable);
+        Run("beta check detects newer commit", BetaCheckDetectsNewerCommit);
+        Run("beta check treats same commit as current", BetaCheckSameCommit);
+        Run("beta check shows only first release notes", BetaCheckShowsOnlyFirstReleaseNotes);
+        Run("beta check reports network error", BetaCheckReportsNetworkError);
 
         Console.WriteLine();
         Console.WriteLine("Passed: " + _passed + ", failed: " + _failed);
@@ -578,6 +582,85 @@ internal static class Program
             AssertTrue(!File.Exists(destination), "bad file removed");
         }
         finally { Cleanup(zip); }
+    }
+
+    private const string SampleRunsJson =
+        "{\"workflow_runs\":[{\"id\":123,\"run_number\":42,\"head_sha\":\"ABCDEF1234567890ABCDEF1234567890ABCDEF12\",\"created_at\":\"2026-12-15T10:00:00Z\"}]}";
+
+    private const string SampleChangelog =
+        "# Changelog\r\n\r\n" +
+        "## 2.34.2 — 2026-12-12\r\n\r\n" +
+        "- **Важное изменение.** Сделано что-то\r\n" +
+        "  и продолжение строки.\r\n" +
+        "- Второе изменение.\r\n\r\n" +
+        "## 2.34.1 — 2026-12-12\r\n\r\n" +
+        "- Старое изменение.\r\n";
+
+    private static void BetaCheckDetectsNewerCommit()
+    {
+        var network = new FakeNetwork();
+        BetaCheckResult check = BetaUpdateService.CheckForUpdate(
+            network, "1111111111111111111111111111111111111111");
+
+        AssertTrue(check.UpdateAvailable, "update available");
+        AssertEqual("abcdef1234567890abcdef1234567890abcdef12", check.LatestCommit, "latest commit");
+        AssertEqual(42, check.RunNumber, "run number");
+        AssertEqual("2.34.2 — 2026-12-12", check.ReleaseName, "release name");
+        AssertTrue(check.ReleaseNotes.IndexOf("Важное изменение. Сделано что-то", StringComparison.Ordinal) >= 0, "notes text");
+        AssertTrue(check.ReleaseNotes.IndexOf("**", StringComparison.Ordinal) < 0, "markdown stripped");
+        AssertTrue(check.ReleaseNotes.IndexOf("Старое изменение", StringComparison.Ordinal) < 0, "old release excluded");
+    }
+
+    private static void BetaCheckSameCommit()
+    {
+        var network = new FakeNetwork();
+        BetaCheckResult check = BetaUpdateService.CheckForUpdate(
+            network, "abcdef1234567890abcdef1234567890abcdef12");
+
+        AssertTrue(!check.UpdateAvailable, "same commit is current");
+        AssertEqual(0, check.Error == null ? 0 : 1, "no error");
+    }
+
+    private static void BetaCheckShowsOnlyFirstReleaseNotes()
+    {
+        string title;
+        string notes = BetaUpdateService.ExtractReleaseNotes(SampleChangelog, out title);
+        AssertEqual("2.34.2 — 2026-12-12", title, "title");
+        AssertTrue(notes.IndexOf("продолжение строки", StringComparison.Ordinal) >= 0, "continuation kept");
+        AssertTrue(notes.IndexOf("## ", StringComparison.Ordinal) < 0, "no markdown headings");
+    }
+
+    private static void BetaCheckReportsNetworkError()
+    {
+        var network = new FakeNetwork { Fail = true };
+        BetaCheckResult check = BetaUpdateService.CheckForUpdate(network, "1111111");
+        AssertTrue(!check.UpdateAvailable, "no update on error");
+        AssertTrue(!string.IsNullOrEmpty(check.Error), "error text");
+    }
+
+    private sealed class FakeNetwork : INetworkService
+    {
+        public bool Fail;
+
+        public bool IsAvailable() { return !Fail; }
+
+        public string DownloadString(string url)
+        {
+            if (Fail) throw new InvalidOperationException("нет сети");
+            if (url.IndexOf("api.github.com", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return SampleRunsJson;
+            }
+
+            return SampleChangelog;
+        }
+
+        public void DownloadFile(string url, string path) { throw new NotSupportedException(); }
+
+        public System.Threading.Tasks.Task DownloadFileAsync(string url, string path)
+        {
+            return System.Threading.Tasks.Task.FromResult(0);
+        }
     }
 
     private static void Cleanup(string path)

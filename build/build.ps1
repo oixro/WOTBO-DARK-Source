@@ -10,7 +10,9 @@ param(
     [ValidateSet('Debug', 'Release')]
     [string]$Configuration = 'Release',
 
-    [switch]$Clean
+    [switch]$Clean,
+
+    [string]$SourceRevisionId = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -64,6 +66,13 @@ $msbuildArgs = @(
     ('/flp:LogFile={0};Verbosity=detailed' -f $log)
     ('/t:{0}' -f $(if ($Clean) { 'Rebuild' } else { 'Build' }))
 )
+
+if ([string]::IsNullOrWhiteSpace($SourceRevisionId) -and $env:WOTBO_BUILD_COMMIT) {
+    $SourceRevisionId = $env:WOTBO_BUILD_COMMIT
+}
+if (-not [string]::IsNullOrWhiteSpace($SourceRevisionId)) {
+    $msbuildArgs += ('/p:SourceRevisionId={0}' -f $SourceRevisionId.Trim())
+}
 
 Write-Host "MSBuild : $msbuild"
 Write-Host "Solution: $solution"

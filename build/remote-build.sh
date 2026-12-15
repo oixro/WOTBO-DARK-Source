@@ -32,9 +32,11 @@ SCP_PATH="/${VM_PATH#/}"
 
 "$ROOT/build/sync.sh"
 
-echo "Building $CONFIG|x64 in the VM..."
+COMMIT="$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || true)"
+
+echo "Building $CONFIG|x64 in the VM (commit: ${COMMIT:-unknown})..."
 ssh "$VM_TARGET" \
-    "powershell -NoProfile -ExecutionPolicy Bypass -File $VM_PATH/build/build.ps1 -Configuration $CONFIG"
+    "powershell -NoProfile -ExecutionPolicy Bypass -File $VM_PATH/build/build.ps1 -Configuration $CONFIG -SourceRevisionId $COMMIT"
 
 mkdir -p "$ROOT/artifacts/logs"
 if scp -q -r "$VM_TARGET:$SCP_PATH/artifacts/logs/." "$ROOT/artifacts/logs/"; then

@@ -1,10 +1,27 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
+using System.Reflection;
+using System.Runtime.Serialization;
+using System.Runtime.Serialization.Json;
 using System.Security.Cryptography;
+using System.Text;
 
 namespace WOTBO.Services.Network
 {
+    public sealed class BetaCheckResult
+    {
+        public bool UpdateAvailable { get; set; }
+        public string CurrentCommit { get; set; }
+        public string LatestCommit { get; set; }
+        public int RunNumber { get; set; }
+        public string CreatedAt { get; set; }
+        public string ReleaseName { get; set; }
+        public string ReleaseNotes { get; set; }
+        public string Error { get; set; }
+    }
+
     /// <summary>
     /// Beta-канал WOTBO: последняя успешная сборка master из GitHub Actions
     /// (артефакт WOTBO-x64) через публичную ссылку nightly.link.
@@ -16,6 +33,17 @@ namespace WOTBO.Services.Network
 
         public const string WorkflowUrl =
             "https://github.com/oixro/WOTBO-DARK-Source/actions/workflows/build.yml";
+
+        public const string RunsApiUrl =
+            "https://api.github.com/repos/oixro/WOTBO-DARK-Source/actions/workflows/build.yml/runs?branch=master&status=success&per_page=1";
+
+        private const string RawChangelogUrl =
+            "https://raw.githubusercontent.com/oixro/WOTBO-DARK-Source/{0}/CHANGELOG.md";
+
+        private const string MirrorChangelogUrl =
+            "https://cdn.jsdelivr.net/gh/oixro/WOTBO-DARK-Source@{0}/CHANGELOG.md";
+
+        private const string BuildCommitKey = "BuildCommit";
 
         private const long MinExecutableBytes = 100L * 1024L;
         private const long MaxExecutableBytes = 32L * 1024L * 1024L;
@@ -70,6 +98,191 @@ namespace WOTBO.Services.Network
             return ComputeSha256(destinationPath);
         }
 
+        /// <summary>Коммит, из которого собран запущенный exe (метаданные сборки).</summary>
+        public static string ReadBuildCommit(Assembly assembly)
+        {
+            if (assembly == null)
+            {
+                return string.Empty;
+            }
+
+            try
+            {
+                object[] attributes = assembly.GetCustomAttributes(typeof(AssemblyMetadataAttribute), false);
+                for (int i = 0; i < attributes.Length; i++)
+                {
+                    var metadata = attributes[i] as AssemblyMetadataAttribute;
+                    if (metadata != null
+                        && string.Equals(metadata.Key, BuildCommitKey, StringComparison.Ordinal))
+                    {
+                        return NormalizeCommit(metadata.Value);
+                    }
+                }
+            }
+            catch
+            {
+            }
+
+            return string.Empty;
+        }
+
+        public static string NormalizeCommit(string value)
+        {
+            string text = (value ?? string.Empty).Trim().ToLowerInvariant();
+            return string.Equals(text, "unknown", StringComparison.Ordinal) ? string.Empty : text;
+        }
+
+        /// <summary>
+        /// Сверяет коммит установленной сборки с последней успешной сборкой
+        /// master в GitHub Actions. Если коммит другой — доступно обновление
+        /// beta и скачивается список изменений первого раздела CHANGELOG.md.
+        /// </summary>
+        public static BetaCheckResult CheckForUpdate(INetworkService network, string localCommit)
+        {
+            if (network == null) throw new ArgumentNullException(nameof(network));
+
+            var result = new BetaCheckResult
+            {
+                CurrentCommit = NormalizeCommit(localCommit),
+            };
+
+            try
+            {
+                string json = network.DownloadString(RunsApiUrl);
+                WorkflowRunDto run = ParseLatestRun(json);
+                if (run == null || string.IsNullOrEmpty(run.HeadSha))
+                {
+                    result.Error = "В GitHub Actions нет успешных сборок beta.";
+                    return result;
+                }
+
+                result.LatestCommit = NormalizeCommit(run.HeadSha);
+                result.RunNumber = run.RunNumber;
+                result.CreatedAt = run.CreatedAt;
+                result.UpdateAvailable = result.CurrentCommit.Length == 0
+                    || !string.Equals(result.CurrentCommit, result.LatestCommit, StringComparison.Ordinal);
+
+                if (result.UpdateAvailable)
+                {
+                    try
+                    {
+                        string changelog = DownloadChangelog(network, result.LatestCommit);
+                        string releaseName;
+                        result.ReleaseNotes = ExtractReleaseNotes(changelog, out releaseName);
+                        result.ReleaseName = releaseName;
+                    }
+                    catch (Exception exception)
+                    {
+                        result.ReleaseNotes = "Не удалось загрузить список изменений: " + exception.Message;
+                    }
+                }
+            }
+            catch (Exception exception)
+            {
+                result.Error = exception.Message;
+            }
+
+            return result;
+        }
+
+        private static string DownloadChangelog(INetworkService network, string commit)
+        {
+            string rawUrl = string.Format(RawChangelogUrl, commit);
+            try
+            {
+                return network.DownloadString(rawUrl);
+            }
+            catch
+            {
+                return network.DownloadString(string.Format(MirrorChangelogUrl, commit));
+            }
+        }
+
+        private static WorkflowRunDto ParseLatestRun(string json)
+        {
+            if (string.IsNullOrEmpty(json))
+            {
+                return null;
+            }
+
+            var serializer = new DataContractJsonSerializer(typeof(WorkflowRunsResponse));
+            using (var stream = new MemoryStream(Encoding.UTF8.GetBytes(json)))
+            {
+                var response = serializer.ReadObject(stream) as WorkflowRunsResponse;
+                if (response == null || response.WorkflowRuns == null || response.WorkflowRuns.Count == 0)
+                {
+                    return null;
+                }
+
+                return response.WorkflowRuns[0];
+            }
+        }
+
+        /// <summary>
+        /// Берёт первый раздел CHANGELOG.md (текущий релиз) и убирает
+        /// markdown-разметку, чтобы показать изменения обычным текстом.
+        /// </summary>
+        public static string ExtractReleaseNotes(string markdown, out string title)
+        {
+            title = string.Empty;
+            string normalized = (markdown ?? string.Empty).Replace("\r\n", "\n").Replace('\r', '\n');
+            string[] lines = normalized.Split('\n');
+
+            int start = -1;
+            for (int i = 0; i < lines.Length; i++)
+            {
+                if (lines[i].TrimStart().StartsWith("## ", StringComparison.Ordinal))
+                {
+                    title = lines[i].Trim().Substring(3).Trim();
+                    start = i + 1;
+                    break;
+                }
+            }
+
+            if (start < 0)
+            {
+                start = 0;
+            }
+
+            var builder = new StringBuilder();
+            for (int i = start; i < lines.Length; i++)
+            {
+                string line = lines[i].TrimEnd();
+                if (start > 0 && line.TrimStart().StartsWith("## ", StringComparison.Ordinal))
+                {
+                    break;
+                }
+
+                line = CleanMarkdownLine(line);
+                builder.AppendLine(line);
+            }
+
+            return builder.ToString().Trim();
+        }
+
+        private static string CleanMarkdownLine(string line)
+        {
+            string text = line ?? string.Empty;
+            string trimmed = text.TrimStart();
+            if (trimmed.StartsWith("### ", StringComparison.Ordinal))
+            {
+                text = trimmed.Substring(4);
+            }
+            else if (trimmed.StartsWith("## ", StringComparison.Ordinal))
+            {
+                text = trimmed.Substring(3);
+            }
+            else if (trimmed.StartsWith("# ", StringComparison.Ordinal))
+            {
+                text = trimmed.Substring(2);
+            }
+
+            return text
+                .Replace("**", string.Empty)
+                .Replace("`", string.Empty)
+                .TrimEnd();
+        }
+
         public static string ComputeSha256(string path)
         {
             using (var sha = SHA256.Create())
@@ -109,6 +322,29 @@ namespace WOTBO.Services.Network
             catch
             {
             }
+        }
+
+        [DataContract]
+        private sealed class WorkflowRunsResponse
+        {
+            [DataMember(Name = "workflow_runs")]
+            public List<WorkflowRunDto> WorkflowRuns { get; set; }
+        }
+
+        [DataContract]
+        private sealed class WorkflowRunDto
+        {
+            [DataMember(Name = "id")]
+            public long Id { get; set; }
+
+            [DataMember(Name = "run_number")]
+            public int RunNumber { get; set; }
+
+            [DataMember(Name = "head_sha")]
+            public string HeadSha { get; set; }
+
+            [DataMember(Name = "created_at")]
+            public string CreatedAt { get; set; }
         }
     }
 }

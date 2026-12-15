@@ -248,6 +248,7 @@
     <Compile Include="UI\DefenderResultForm.cs" />
     <Compile Include="UI\LogListView.cs" />
     <Compile Include="UI\LogViewerForm.cs" />
+    <Compile Include="UI\UpdateChangesForm.cs" />
     <Compile Include="UI\NavigationController.cs" />
     <Compile Include="MainForm.cs">
       <SubType>Form</SubType>
@@ -390,6 +391,26 @@
       <Install>false</Install>
     </BootstrapperPackage>
   </ItemGroup>
+  <PropertyGroup>
+    <BuildCommit Condition="'$(SourceRevisionId)' != ''">$(SourceRevisionId)</BuildCommit>
+    <BuildCommit Condition="'$(BuildCommit)' == '' and '$(WOTBO_BUILD_COMMIT)' != ''">$(WOTBO_BUILD_COMMIT)</BuildCommit>
+    <BuildCommit Condition="'$(BuildCommit)' == ''">unknown</BuildCommit>
+  </PropertyGroup>
+  <Target Name="GenerateWotboBuildInfo" BeforeTargets="CoreCompile">
+    <MakeDir Directories="$(IntermediateOutputPath)" />
+    <ItemGroup>
+      <_WotboBuildInfoLine Include="using System.Reflection%3B" />
+      <_WotboBuildInfoLine Include="[assembly: System.Reflection.AssemblyMetadata(&quot;BuildCommit&quot;, &quot;$(BuildCommit)&quot;)]" />
+    </ItemGroup>
+    <WriteLinesToFile
+      File="$(IntermediateOutputPath)WotboBuildInfo.g.cs"
+      Lines="@(_WotboBuildInfoLine)"
+      Overwrite="true"
+      WriteOnlyWhenDifferent="true" />
+    <ItemGroup>
+      <Compile Include="$(IntermediateOutputPath)WotboBuildInfo.g.cs" />
+    </ItemGroup>
+  </Target>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
   <PropertyGroup Condition=" '$(OS)' == 'Windows_NT' ">
     <PreBuildEvent>tasklist /fi "imagename eq wotbo.exe" |find ":" &gt; nul &amp; if errorlevel 1 taskkill /f /im "wotbo.exe"</PreBuildEvent>

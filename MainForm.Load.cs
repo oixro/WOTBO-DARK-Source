@@ -811,6 +811,13 @@ namespace WOTBO
                         break;
 
                     case UpdateStatus.Newer:
+                        if (AppSettings.BetaChannel)
+                        {
+                            Log.Info("Update", "доступна публичная версия, но включён beta-канал");
+                            label_ver.Text = $"{version}";
+                            break;
+                        }
+
                         string changes = Shorten(update.ChangeLog, 1200);
 
                         // Версия пришла с зеркала — значит raw.githubusercontent.com
@@ -877,6 +884,13 @@ namespace WOTBO
             catch (Exception ex)
             {
                 Log.Error("Update", "проверка обновления не удалась", ex);
+            }
+
+            // На beta-канале дополнительно сверяем сборку с последней
+            // успешной сборкой master и показываем изменения релиза.
+            if (AppSettings.BetaChannel)
+            {
+                await CheckBetaUpdatesAsync();
             }
         }
         /// <summary>Список изменений показывается целиком, без обрезки.</summary>

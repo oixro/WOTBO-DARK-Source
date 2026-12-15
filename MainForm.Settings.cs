@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.IO;
+using System.Reflection;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using WOTBO.App;
@@ -21,6 +22,7 @@ namespace WOTBO
         private Button settingsLogsButton;
         private Button settingsBetaButton;
         private bool betaUpdateBusy;
+        private bool betaUpdateCheckRunning;
 
         private void SetupSettingsPanel()
         {
@@ -132,9 +134,101 @@ namespace WOTBO
                 return;
             }
 
+            await RunBetaUpdateAsync(title);
+        }
+
+        /// <summary>
+        /// Проверка актуальности beta при запуске. Если последняя успешная
+        /// сборка master новее установленной, показывает список изменений
+        /// и предлагает обновиться.
+        /// </summary>
+        private async Task CheckBetaUpdatesAsync()
+        {
+            if (ScreenshotMode || betaUpdateBusy || betaUpdateCheckRunning)
+            {
+                return;
+            }
+
+            betaUpdateCheckRunning = true;
+            try
+            {
+                string localCommit = BetaUpdateService.ReadBuildCommit(Assembly.GetExecutingAssembly());
+                BetaCheckResult check = await Task.Run(
+                    () => BetaUpdateService.CheckForUpdate(AppServices.Network, localCommit));
+
+                Log.Info(
+                    "Update",
+                    "beta: локальная " + (localCommit.Length > 0 ? localCommit : "без метки")
+                    + ", последняя " + (check.LatestCommit ?? "?")
+                    + ", обновление=" + check.UpdateAvailable
+                    + (string.IsNullOrEmpty(check.Error) ? string.Empty : ", ошибка=" + check.Error));
+
+                if (!string.IsNullOrEmpty(check.Error))
+                {
+                    Log.Warn("Update", "проверка beta не удалась: " + check.Error);
+                    return;
+                }
+
+                if (!check.UpdateAvailable)
+                {
+                    Log.Info("Update", "beta актуальна");
+                    return;
+                }
+
+                string currentLabel = ShortCommit(localCommit, "без метки");
+                string latestLabel = ShortCommit(check.LatestCommit, "?");
+                string subtitle =
+                    "Установлена: " + curver + " (" + currentLabel + ")\r\n"
+                    + "Новая beta: сборка #" + check.RunNumber + " (" + latestLabel + ")";
+
+                bool accepted;
+                using (var dialog = new UpdateChangesForm(
+                    "Обновление beta",
+                    "Доступна новая beta-версия",
+                    subtitle,
+                    check.ReleaseName,
+                    check.ReleaseNotes))
+                {
+                    accepted = dialog.ShowDialog(this) == DialogResult.OK;
+                }
+
+                if (!accepted)
+                {
+                    Log.Info("Update", "обновление beta отложено пользователем");
+                    return;
+                }
+
+                await RunBetaUpdateAsync("Обновить beta версию");
+            }
+            catch (Exception exception)
+            {
+                Log.Error("Update", "проверка beta не удалась", exception);
+            }
+            finally
+            {
+                betaUpdateCheckRunning = false;
+            }
+        }
+
+        private static string ShortCommit(string commit, string fallback)
+        {
+            if (string.IsNullOrEmpty(commit)) return fallback;
+            return commit.Length > 7 ? commit.Substring(0, 7) : commit;
+        }
+
+        private async Task RunBetaUpdateAsync(string title)
+        {
+            if (betaUpdateBusy)
+            {
+                return;
+            }
+
             betaUpdateBusy = true;
-            settingsBetaButton.Enabled = false;
-            settingsBetaButton.Text = "Загрузка beta…";
+            if (settingsBetaButton != null && !settingsBetaButton.IsDisposed)
+            {
+                settingsBetaButton.Enabled = false;
+                settingsBetaButton.Text = "Загрузка beta…";
+            }
 
             string id = Guid.NewGuid().ToString("N");
             string directory = Path.Combine(Path.GetTempPath(), "wotbo-beta-" + id);
@@ -203,7 +297,11 @@ namespace WOTBO
                     + ", SHA-256 " + extractedHash);
 
                 AppSettings.BetaChannel = true;
-                settingsBetaButton.Text = "Перезапуск…";
+                if (settingsBetaButton != null && !settingsBetaButton.IsDisposed)
+                {
+                    settingsBetaButton.Text = "Перезапуск…";
+                }
+
                 await AppServices.UpdateCoordinator.InstallPreparedAsync(
                     exePath,
                     null,
@@ -226,7 +324,8 @@ namespace WOTBO
             finally
             {
                 betaUpdateBusy = false;
-                if (!IsDisposed && !installLaunched)
+                if (!IsDisposed && !installLaunched
+                    && settingsBetaButton != null && !settingsBetaButton.IsDisposed)
                 {
                     settingsBetaButton.Enabled = true;
                     UpdateBetaChannelUi();

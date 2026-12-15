@@ -16,7 +16,7 @@ jobs:
         uses: microsoft/setup-msbuild@v2
 
       - name: Build Release x64
-        run: msbuild Project.sln /m /p:Configuration=Release /p:Platform=x64 /v:minimal
+        run: msbuild Project.sln /m /p:Configuration=Release /p:Platform=x64 /p:SourceRevisionId=${{ github.sha }} /v:minimal
 
       - name: Verify PE machine
         shell: pwsh
