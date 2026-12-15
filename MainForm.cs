@@ -39,7 +39,6 @@ namespace WOTBO
         static string path_ui = tempfolder + @"\ui";
         static string path_scheme = tempfolder + @"\scheme.pow";
         private CheckBox checkBox_tweak_tooltips;
-        private PictureBox back_ui_tooltips;
         string curver = FormatVersion(Assembly.GetExecutingAssembly().GetName().Version);
         string exename = AppDomain.CurrentDomain.FriendlyName;
         string exepath = Assembly.GetEntryAssembly().Location;
@@ -58,7 +57,6 @@ namespace WOTBO
         private PcInfoView pcInfo;
         private bool _layoutReady;
         private CheckBox checkBox_tooltips;
-        private PictureBox back_ui_tooltips_desc;
         private CheckBox checkBox_flipmodel;
         private PictureBox back_gpu_10;
         private LogViewerForm _logViewer;
@@ -128,6 +126,12 @@ namespace WOTBO
             var startupWatch = Stopwatch.StartNew();
 
             InitializeComponent();
+
+            // Описания твиков: с задержкой и плавным появлением, чтобы
+            // подсказка не мелькала при быстром проходе мышью.
+            toolTip1.AutoPopDelay = 20000;
+            toolTip1.InitialDelay = 650;
+            toolTip1.ReshowDelay = 250;
 
             // Пользовательский масштаб интерфейса из настроек. Дизайнерские
             // контролы и шрифты масштабируются один раз здесь, до расчёта

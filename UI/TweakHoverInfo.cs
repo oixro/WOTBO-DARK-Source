@@ -45,15 +45,21 @@ namespace WOTBO.UI
         private const int MaxExportValues = 3;
         private const int MaxFiles = 3;
 
+        private const int CacheSeconds = 30;
+        private const int HoverDelayMs = 500;
+        private const int AutoHideMs = 20000;
+
         private static Form _form;
-        private static ToolTip _toolTip;
+        private static readonly object TipOwner = new object();
+        private static Timer _hoverTimer;
         private static string _currentTweakId;
+        private static string _pendingTweakId;
+        private static Control _pendingMapped;
+        private static Point _pendingScreenPoint;
         private static bool _attached;
         private static bool _enabled;
         private static readonly Dictionary<string, CachedTooltip> Cache =
             new Dictionary<string, CachedTooltip>(StringComparer.OrdinalIgnoreCase);
-
-        private const int CacheSeconds = 30;
 
         private sealed class CachedTooltip
         {
@@ -70,19 +76,47 @@ namespace WOTBO.UI
 
             _attached = true;
             _form = form;
-            _toolTip = new ToolTip
-            {
-                AutoPopDelay = 20000,
-                InitialDelay = 350,
-                ReshowDelay = 200,
-                ShowAlways = true,
-                UseFading = false,
-                UseAnimation = false,
-                IsBalloon = false,
-            };
+            _hoverTimer = new Timer { Interval = HoverDelayMs };
+            _hoverTimer.Tick += OnHoverTimerTick;
 
             AppServices.Tweaks.Changed += OnStateChanged;
+            form.FormClosed += delegate
+            {
+                ClearHover();
+                if (_hoverTimer != null)
+                {
+                    _hoverTimer.Stop();
+                    _hoverTimer.Dispose();
+                    _hoverTimer = null;
+                }
+
+                AnimatedTip.DisposeShared();
+                _form = null;
+                _attached = false;
+            };
             AttachRecursive(form);
+        }
+
+        /// <summary>
+        /// Не показывать обычное описание твика, если для него сейчас
+        /// выводится или готовится подробная подсказка о применении.
+        /// </summary>
+        public static bool ShouldSuppressDescription(Control control)
+        {
+            if (!_enabled || control == null)
+            {
+                return false;
+            }
+
+            string tweakId;
+            Control mapped = FindMapped(control, out tweakId);
+            if (mapped == null || string.IsNullOrEmpty(tweakId))
+            {
+                return false;
+            }
+
+            return string.Equals(_currentTweakId, tweakId, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(_pendingTweakId, tweakId, StringComparison.OrdinalIgnoreCase);
         }
 
         /// <summary>
@@ -135,7 +169,8 @@ namespace WOTBO.UI
                 return;
             }
 
-            if (string.Equals(_currentTweakId, tweakId, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(_currentTweakId, tweakId, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(_pendingTweakId, tweakId, StringComparison.OrdinalIgnoreCase))
             {
                 ClearHover();
             }
@@ -160,7 +195,7 @@ namespace WOTBO.UI
                 return;
             }
 
-            if (_form == null || _toolTip == null)
+            if (_form == null || _hoverTimer == null)
             {
                 return;
             }
@@ -168,7 +203,7 @@ namespace WOTBO.UI
             Point clientPoint = _form.PointToClient(Cursor.Position);
             if (!_form.ClientRectangle.Contains(clientPoint))
             {
-                Hide();
+                ClearHover();
                 return;
             }
 
@@ -188,44 +223,79 @@ namespace WOTBO.UI
                 return;
             }
 
-            _currentTweakId = tweakId;
+            if (string.Equals(_pendingTweakId, tweakId, StringComparison.OrdinalIgnoreCase))
+            {
+                _pendingScreenPoint = Cursor.Position;
+                return;
+            }
+
+            // Сначала ждём, пока курсор задержится на твике: тогда быстрый
+            // проход мышью не дёргает подсказку и не читает реестр зря.
+            ClearHover();
+            _pendingTweakId = tweakId;
+            _pendingMapped = mapped;
+            _pendingScreenPoint = Cursor.Position;
+            _hoverTimer.Interval = HoverDelayMs;
+            _hoverTimer.Start();
+        }
+
+        private static void OnHoverTimerTick(object sender, EventArgs e)
+        {
+            if (_hoverTimer != null)
+            {
+                _hoverTimer.Stop();
+            }
+
+            string tweakId = _pendingTweakId;
+            Control mapped = _pendingMapped;
+            Point screenPoint = _pendingScreenPoint;
+            _pendingTweakId = null;
+            _pendingMapped = null;
+
+            if (!_enabled || string.IsNullOrEmpty(tweakId) || mapped == null
+                || mapped.IsDisposed || _form == null || _form.IsDisposed)
+            {
+                return;
+            }
 
             CachedTooltip cached;
+            string text;
+            bool fromCache = false;
             lock (CacheSync)
             {
                 if (Cache.TryGetValue(tweakId, out cached) && cached.ExpiresUtc > DateTime.UtcNow)
                 {
-                    ShowTooltip(cached.Text, clientPoint);
-                    return;
+                    text = cached.Text;
+                    fromCache = true;
+                }
+                else
+                {
+                    text = null;
                 }
             }
 
-            string text = BuildTooltip(mapped, tweakId);
-            lock (CacheSync)
+            if (!fromCache)
             {
-                Cache[tweakId] = new CachedTooltip
+                text = BuildTooltip(mapped, tweakId);
+                lock (CacheSync)
                 {
-                    Text = text,
-                    ExpiresUtc = DateTime.UtcNow.AddSeconds(CacheSeconds),
-                };
+                    Cache[tweakId] = new CachedTooltip
+                    {
+                        Text = text,
+                        ExpiresUtc = DateTime.UtcNow.AddSeconds(CacheSeconds),
+                    };
+                }
             }
 
-            ShowTooltip(text, clientPoint);
-        }
-
-        private static void ShowTooltip(string text, Point point)
-        {
             if (string.IsNullOrEmpty(text))
             {
-                if (_toolTip != null)
-                {
-                    _toolTip.Hide(_form);
-                }
-
+                _currentTweakId = null;
+                AnimatedTip.Hide(TipOwner);
                 return;
             }
 
-            _toolTip.Show(text, _form, point.X + 18, point.Y + 18, 20000);
+            _currentTweakId = tweakId;
+            AnimatedTip.Show(TipOwner, text, screenPoint, AutoHideMs);
         }
 
         private static void OnMouseLeave(object sender, EventArgs e)
@@ -238,22 +308,21 @@ namespace WOTBO.UI
             Point clientPoint = _form.PointToClient(Cursor.Position);
             if (!_form.ClientRectangle.Contains(clientPoint))
             {
-                Hide();
-            }
-        }
-
-        private static void Hide()
-        {
-            _currentTweakId = null;
-            if (_toolTip != null)
-            {
-                _toolTip.Hide(_form);
+                ClearHover();
             }
         }
 
         private static void ClearHover()
         {
-            Hide();
+            if (_hoverTimer != null)
+            {
+                _hoverTimer.Stop();
+            }
+
+            _pendingTweakId = null;
+            _pendingMapped = null;
+            _currentTweakId = null;
+            AnimatedTip.Hide(TipOwner);
         }
 
         private static Control FindMapped(Control target, out string tweakId)

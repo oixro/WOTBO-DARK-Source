@@ -12,6 +12,31 @@ namespace WOTBO.App
         private const string RootPath = WOTBO.Services.Registry.RegistryPaths.AppRoot;
 
         /// <summary>
+        /// Анимация переключения разделов WOTBO. По умолчанию включена.
+        /// Это обычная настройка, а не твик Windows.
+        /// </summary>
+        public static bool AnimationsEnabled
+        {
+            get
+            {
+                object value = AppServices.Registry.GetValue(
+                    RegistryHive.CurrentUser,
+                    RootPath,
+                    WOTBO.Services.Registry.RegistryPaths.AnimationsEnabled);
+
+                return value == null || Convert.ToInt32(value) == 1;
+            }
+            set
+            {
+                AppServices.Registry.WriteValue(
+                    RegistryHive.CurrentUser,
+                    RootPath,
+                    WOTBO.Services.Registry.RegistryPaths.AnimationsEnabled,
+                    value ? 1 : 0);
+            }
+        }
+
+        /// <summary>
         /// Показывать подсказки при наведении на твики (описания).
         /// По умолчанию включено — так было всегда.
         /// </summary>

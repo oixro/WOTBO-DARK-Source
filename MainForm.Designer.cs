@@ -31,7 +31,7 @@ namespace WOTBO
         {
             this.components = new System.ComponentModel.Container();
             System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(MainForm));
-            this.toolTip1 = new System.Windows.Forms.ToolTip(this.components);
+            this.toolTip1 = new WOTBO.UI.WotboToolTip(this.components);
             this.checkBox_disabledefender = new System.Windows.Forms.CheckBox();
             this.checkBox_page = new System.Windows.Forms.CheckBox();
             this.checkBox_mmagent = new System.Windows.Forms.CheckBox();
@@ -1024,8 +1024,8 @@ namespace WOTBO
             this.checkBox_animation.Size = new System.Drawing.Size(263, 17);
             this.checkBox_animation.TabIndex = 21;
             this.checkBox_animation.Tag = "";
-            this.checkBox_animation.Text = "Отключить анимацию вкладок";
-            this.toolTip1.SetToolTip(this.checkBox_animation, "Включает или выключает анимацию смены вкладок в WOTBO");
+            this.checkBox_animation.Text = "Анимация переключения страниц";
+            this.toolTip1.SetToolTip(this.checkBox_animation, "Плавно показывать содержимое при переключении разделов WOTBO");
             this.checkBox_animation.UseVisualStyleBackColor = true;
             this.checkBox_animation.CheckedChanged += new System.EventHandler(this.CheckBox_CheckedChanged);
             // 
@@ -3104,7 +3104,7 @@ namespace WOTBO
         private System.Windows.Forms.CheckBox checkBoxUI_Buttons_2;
         private System.Windows.Forms.CheckBox checkBoxUI_Buttons_1;
         private System.Windows.Forms.CheckBox checkBox_contex;
-        private System.Windows.Forms.ToolTip toolTip1;
+        private WOTBO.UI.WotboToolTip toolTip1;
         private System.Windows.Forms.Label label_nvcleaninstall;
         private System.Windows.Forms.Label label_ddu;
         private System.Windows.Forms.Button button_new;

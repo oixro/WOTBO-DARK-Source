@@ -577,10 +577,6 @@ namespace WOTBO
             Bind("ui.mica", checkBox_mica, back_ui_11, "ExplorerBlurMica был применён");
             Bind("ui.cursors", checkBox_cursors, back_ui_12, "курсоры были установлены",
                 afterRollback: () => CursorsTweak.RefreshSystemCursors());
-            Bind("ui.animations", checkBox_animation, back_animations, "анимации выключены",
-                onDetected: () => animation = false,
-                afterApply: () => animation = false,
-                afterRollback: () => animation = true);
 
             Bind("extra.onedrive", checkBox_onedrive, null, "OneDrive был удалён",
                 wrap: action => BusyWrap("OneDrive", "Удаляем OneDrive…", action),

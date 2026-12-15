@@ -35,10 +35,6 @@ namespace WOTBO
 
 
 
-        void back_ui_tooltips_Click(object sender, EventArgs e)
-        {
-            RollbackTweakTooltips();
-        }
         void back_gpu_4_Click(object sender, EventArgs e)
         {
             using (TweakScope.Rollback("gpu.ansel"))

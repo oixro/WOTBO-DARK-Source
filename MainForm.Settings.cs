@@ -56,7 +56,24 @@ namespace WOTBO
             panel_settings.Controls.Add(label_settings_title);
 
             MoveToSettings(checkBox_animation, 30, 20);
-            MoveToSettings(FindRollback("back_animations"), 30, 0);
+            checkBox_animation.Enabled = true;
+            checkBox_animation.Text = "Анимация переключения страниц";
+            toolTip1.SetToolTip(
+                checkBox_animation,
+                "Плавно показывать содержимое при переключении разделов WOTBO");
+            bool animations = AppSettings.AnimationsEnabled;
+            animation = animations;
+            checkBox_animation.Checked = animations;
+            checkBox_animation.CheckedChanged += delegate
+            {
+                animation = checkBox_animation.Checked;
+                AppSettings.AnimationsEnabled = animation;
+                Log.Info(
+                    "UI",
+                    animation
+                        ? "анимация переключения страниц включена"
+                        : "анимация переключения страниц выключена");
+            };
 
             settingsRememberTabCheck = new CheckBox
             {

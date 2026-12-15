@@ -129,7 +129,6 @@ namespace WOTBO
             Binder("ui.shortcutsuffix").Apply();
             Binder("ui.mica").Apply();
             Binder("ui.cursors").Apply();
-            Binder("ui.animations").Apply();
             #endregion
             #region dop
             Binder("extra.onedrive").Apply();
@@ -180,16 +179,6 @@ namespace WOTBO
             Binder("pro.bufferbloat").Apply(); //Bufferbloat
             Binder("pro.unlocker").Apply(); //unlocker
             #endregion
-
-            if (checkBox_tweak_tooltips.Checked)
-            {
-                ApplyTweakTooltips();
-            }
-
-            if (checkBox_tooltips.Checked)
-            {
-                ApplyTooltipsDescription();
-            }
         }
         #endregion
     }

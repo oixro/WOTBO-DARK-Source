@@ -69,6 +69,7 @@ namespace WOTBO.Services.Registry
 
         public const string TweakTooltips = "tweakTooltips";
         public const string Tooltips = "tooltips";
+        public const string AnimationsEnabled = "animationsEnabled";
         public const string BetaChannel = "betaChannel";
         public const string WindowHeight = "windowHeight";
         public const string LogMaxMb = "logMaxMb";

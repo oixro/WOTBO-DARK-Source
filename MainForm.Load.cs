@@ -32,24 +32,12 @@ namespace WOTBO
         #region открытие
         private void SetupTweakTooltipsToggle()
         {
-            back_ui_tooltips = new PictureBox
+            // Описание твика при наведении — обычная настройка, не твик:
+            // без «Применить» и без стрелки отката.
+            checkBox_tooltips = new CheckBox
             {
-                Name = "back_ui_tooltips",
-                Location = new Point(Dpi.Px(0), Dpi.Px(50)),
-                Size = new Size(Dpi.Px(15), Dpi.Px(15)),
-                SizeMode = PictureBoxSizeMode.StretchImage,
-                BackgroundImage = back_animations.BackgroundImage,
-                BackgroundImageLayout = ImageLayout.Stretch,
-                TabStop = false,
-                Cursor = SystemCursors.Hand,
-                Visible = false,
-            };
-            back_ui_tooltips.Click += back_ui_tooltips_Click;
-
-            checkBox_tweak_tooltips = new CheckBox
-            {
-                Name = "checkBox_tweak_tooltips",
-                Text = "Показывать подсказки о применённых твиках",
+                Name = "checkBox_tooltips",
+                Text = "Показывать описание твика при наведении",
                 AutoSize = true,
                 ForeColor = Color.White,
                 BackColor = Color.Transparent,
@@ -58,59 +46,32 @@ namespace WOTBO
                 TabIndex = 100,
                 UseVisualStyleBackColor = true,
             };
-            checkBox_tweak_tooltips.CheckedChanged += CheckBox_CheckedChanged;
-
-            panel_settings.Controls.Add(back_ui_tooltips);
-            panel_settings.Controls.Add(checkBox_tweak_tooltips);
-
-            SetupTooltipsToggle();
-
-            bool enabled = AppSettings.TweakTooltipsEnabled;
-            bool applied = AppServices.Tweaks.IsApplied("ui.tweakTooltips");
-
-            // Приводим состояние в порядок, если настройка осталась от
-            // прежней версии или state потерян.
-            if (enabled && !applied)
+            bool descriptions = AppSettings.TooltipsEnabled;
+            checkBox_tooltips.Checked = descriptions;
+            toolTip1.Active = descriptions;
+            checkBox_tooltips.CheckedChanged += delegate
             {
-                AppServices.Tweaks.MarkApplied("ui.tweakTooltips", null);
-                applied = true;
-            }
-            else if (applied && !enabled)
-            {
-                AppSettings.TweakTooltipsEnabled = true;
-                enabled = true;
-            }
+                bool on = checkBox_tooltips.Checked;
+                AppSettings.TooltipsEnabled = on;
+                toolTip1.Active = on;
+                if (!on)
+                {
+                    toolTip1.HideAll();
+                }
 
-            TweakHoverInfo.SetEnabled(enabled);
-            back_ui_tooltips.Visible = applied;
-            checkBox_tweak_tooltips.Enabled = !applied;
-            checkBox_tweak_tooltips.Checked = false;
-        }
-
-        /// <summary>
-        /// Твик «Отключить описание твика при наведении»: гасит toolTip1.
-        /// Работает как остальные твики — через «Применить», со стрелкой отката.
-        /// </summary>
-        private void SetupTooltipsToggle()
-        {
-            back_ui_tooltips_desc = new PictureBox
-            {
-                Name = "back_ui_tooltips_desc",
-                Location = new Point(Dpi.Px(0), Dpi.Px(70)),
-                Size = new Size(Dpi.Px(15), Dpi.Px(15)),
-                SizeMode = PictureBoxSizeMode.StretchImage,
-                BackgroundImage = back_animations.BackgroundImage,
-                BackgroundImageLayout = ImageLayout.Stretch,
-                TabStop = false,
-                Cursor = SystemCursors.Hand,
-                Visible = false,
+                Log.Info(
+                    "UI",
+                    on
+                        ? "описание твиков при наведении включено"
+                        : "описание твиков при наведении выключено");
             };
-            back_ui_tooltips_desc.Click += delegate { RollbackTooltipsDescription(); };
+            panel_settings.Controls.Add(checkBox_tooltips);
 
-            checkBox_tooltips = new CheckBox
+            // Подробности о применённых твиках — тоже просто галочка.
+            checkBox_tweak_tooltips = new CheckBox
             {
-                Name = "checkBox_tooltips",
-                Text = "Отключить описание твика при наведении",
+                Name = "checkBox_tweak_tooltips",
+                Text = "Показывать подсказки о применённых твиках",
                 AutoSize = true,
                 ForeColor = Color.White,
                 BackColor = Color.Transparent,
@@ -119,80 +80,21 @@ namespace WOTBO
                 TabIndex = 101,
                 UseVisualStyleBackColor = true,
             };
-            checkBox_tooltips.CheckedChanged += CheckBox_CheckedChanged;
-
-            panel_settings.Controls.Add(back_ui_tooltips_desc);
-            panel_settings.Controls.Add(checkBox_tooltips);
-
-            bool hidden = !AppSettings.TooltipsEnabled;
-            bool applied = AppServices.Tweaks.IsApplied("ui.tooltips");
-
-            // Настройка и состояние могут разойтись (старая версия, ручная
-            // правка реестра) — приводим к состоянию твика.
-            if (hidden && !applied)
+            bool appliedInfo = AppSettings.TweakTooltipsEnabled;
+            checkBox_tweak_tooltips.Checked = appliedInfo;
+            TweakHoverInfo.SetEnabled(appliedInfo);
+            checkBox_tweak_tooltips.CheckedChanged += delegate
             {
-                AppServices.Tweaks.MarkApplied("ui.tooltips", null);
-                applied = true;
-            }
-            else if (applied && !hidden)
-            {
-                AppSettings.TooltipsEnabled = false;
-            }
-
-            toolTip1.Active = !applied;
-            back_ui_tooltips_desc.Visible = applied;
-            checkBox_tooltips.Enabled = !applied;
-            checkBox_tooltips.Checked = false;
-        }
-
-        private void ApplyTooltipsDescription()
-        {
-            using (TweakScope.Apply("ui.tooltips"))
-            {
-                AppSettings.TooltipsEnabled = false;
-                toolTip1.Active = false;
-            }
-
-            checkBox_tooltips.Checked = false;
-            checkBox_tooltips.Enabled = false;
-            back_ui_tooltips_desc.Visible = true;
-        }
-
-        private void RollbackTooltipsDescription()
-        {
-            using (TweakScope.Rollback("ui.tooltips"))
-            {
-                AppSettings.TooltipsEnabled = true;
-                toolTip1.Active = true;
-                checkBox_tooltips.Checked = false;
-                checkBox_tooltips.Enabled = true;
-                back_ui_tooltips_desc.Visible = false;
-            }
-        }
-
-        private void ApplyTweakTooltips()
-        {
-            using (TweakScope.Apply("ui.tweakTooltips"))
-            {
-                AppSettings.TweakTooltipsEnabled = true;
-                TweakHoverInfo.SetEnabled(true);
-            }
-
-            checkBox_tweak_tooltips.Checked = false;
-            checkBox_tweak_tooltips.Enabled = false;
-            back_ui_tooltips.Visible = true;
-        }
-
-        private void RollbackTweakTooltips()
-        {
-            using (TweakScope.Rollback("ui.tweakTooltips"))
-            {
-                AppSettings.TweakTooltipsEnabled = false;
-                TweakHoverInfo.SetEnabled(false);
-                checkBox_tweak_tooltips.Checked = false;
-                checkBox_tweak_tooltips.Enabled = true;
-                back_ui_tooltips.Visible = false;
-            }
+                bool on = checkBox_tweak_tooltips.Checked;
+                AppSettings.TweakTooltipsEnabled = on;
+                TweakHoverInfo.SetEnabled(on);
+                Log.Info(
+                    "UI",
+                    on
+                        ? "подсказки о применённых твиках включены"
+                        : "подсказки о применённых твиках выключены");
+            };
+            panel_settings.Controls.Add(checkBox_tweak_tooltips);
         }
 
         void MainForm_Load(object sender, EventArgs e)
@@ -315,6 +217,8 @@ namespace WOTBO
                 // Attach после создания динамических строк, иначе простые
                 // твики остаются без MouseMove/MouseLeave и подсказок.
                 TweakHoverInfo.Attach(this);
+                toolTip1.Attach(this);
+                toolTip1.Suppress = TweakHoverInfo.ShouldSuppressDescription;
                 foreach (Panel panel in new[] { panel1, panel_ui_1, panel2, panel_dop })
                 {
                     PanelScroller.ResetContent(panel);
@@ -480,7 +384,6 @@ namespace WOTBO
             Binder("main.regpack").Detect();//regpack
             UpdateReservedStorageState();
             Binder("main.hibernate").Detect();
-            Binder("ui.animations").Detect();//анимации
             #region mousefix
             void UpdateMouseFixCheckBox()
             {

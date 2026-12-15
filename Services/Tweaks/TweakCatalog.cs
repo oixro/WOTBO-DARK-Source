@@ -105,7 +105,6 @@ namespace WOTBO.Services.Tweaks
                 new OneDriveTweak(),
                 new HomeGalleryTweak(),
                 new UnlockerTweak(),
-                new AnimationsTweak(),
                 new Win32PriorityTweak(),
                 new MmAgentTweak(),
                 new ReservedStorageTweak(),
