@@ -41,6 +41,12 @@ namespace WOTBO
         /// <summary>Можно ли тянуть размер за края. Верх не трогаем: за него таскают окно.</summary>
         public bool Resizable { get; set; }
 
+        /// <summary>
+        /// Разрешить менять ширину за левый и правый края. По умолчанию
+        /// окна WOTBO тянутся только по вертикали.
+        /// </summary>
+        public bool ResizableHorizontally { get; set; }
+
         private static bool CheckAeroEnabled()
         {
             try
@@ -116,13 +122,19 @@ namespace WOTBO
 
             int border = Dpi.Px(ResizeBorder);
 
-            // Тянем только по вертикали: горизонтальный размер окна
-            // фиксирован, поэтому бока и углы не отдают коды ресайза.
             bool top = point.Y <= border;
             bool bottom = point.Y >= ClientSize.Height - border;
+            bool left = ResizableHorizontally && point.X <= border;
+            bool right = ResizableHorizontally && point.X >= ClientSize.Width - border;
 
+            if (top && left) return HitTopLeft;
+            if (top && right) return HitTopRight;
+            if (bottom && left) return HitBottomLeft;
+            if (bottom && right) return HitBottomRight;
             if (top) return HitTop;
             if (bottom) return HitBottom;
+            if (left) return HitLeft;
+            if (right) return HitRight;
 
             // Пустая область окна — как раньше: тянем окно целиком.
             return HitCaption;

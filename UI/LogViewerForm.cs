@@ -40,6 +40,7 @@ namespace WOTBO.UI
         private static readonly Color LatestBorderColor = Color.FromArgb(91, 127, 160);
 
         private const int WindowWidth = 920;
+        private const int MinWindowWidth = 700;
         private const int WindowHeight = 620;
         private const int HeaderHeight = 36;
         private const int SearchCueBanner = 0x1501;
@@ -104,6 +105,7 @@ namespace WOTBO.UI
             MinimizeBox = false;
             KeyPreview = true;
             Resizable = true;
+            ResizableHorizontally = true;
             AutoScaleMode = AutoScaleMode.None;
             BackColor = WindowBackColor;
             ForeColor = TextColor;
@@ -122,7 +124,7 @@ namespace WOTBO.UI
 
             int width = Dpi.Px(WindowWidth);
             int height = Dpi.Px(WindowHeight);
-            MinimumSize = new Size(width, Dpi.Px(390));
+            MinimumSize = new Size(Dpi.Px(MinWindowWidth), Dpi.Px(390));
             Size = new Size(width, height);
 
             _header = new Panel { Location = new Point(0, 0), Size = new Size(width, Dpi.Px(HeaderHeight)) };
@@ -323,9 +325,11 @@ namespace WOTBO.UI
 
             Screen screen = Screen.FromPoint(Cursor.Position);
             int maxHeight = Math.Max(Dpi.Px(420), screen.WorkingArea.Height - Dpi.Px(40));
-            MaximumSize = new Size(Dpi.Px(WindowWidth), maxHeight);
+            int maxWidth = Math.Max(Dpi.Px(MinWindowWidth), screen.WorkingArea.Width - Dpi.Px(40));
+            MaximumSize = new Size(maxWidth, maxHeight);
+            int desiredWidth = Math.Min(Dpi.Px(WindowWidth), maxWidth);
             int desiredHeight = Math.Min(Dpi.Px(WindowHeight), maxHeight);
-            Size = new Size(Dpi.Px(WindowWidth), desiredHeight);
+            Size = new Size(desiredWidth, desiredHeight);
             LayoutControls();
         }
 
