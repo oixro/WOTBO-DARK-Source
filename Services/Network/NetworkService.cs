@@ -229,6 +229,67 @@ namespace WOTBO.Services.Network
             }
         }
 
+        public ConditionalDownload DownloadStringConditional(string url, string etag)
+        {
+            var watch = Stopwatch.StartNew();
+            _log.Debug(Category, "условный запрос строки: " + url);
+
+            try
+            {
+                using (var client = new TimeoutWebClient(StringTimeoutMs))
+                {
+                    client.Headers[HttpRequestHeader.UserAgent] = "WOTBO";
+                    client.Encoding = Encoding.UTF8;
+                    if (!string.IsNullOrEmpty(etag))
+                    {
+                        client.Headers["If-None-Match"] = etag;
+                    }
+
+                    try
+                    {
+                        string text = client.DownloadString(url);
+                        string responseEtag = client.ResponseHeaders["ETag"];
+                        _log.Debug(
+                            Category,
+                            "получено " + text.Length + " символов за "
+                            + watch.ElapsedMilliseconds + " мс: " + url);
+                        return new ConditionalDownload
+                        {
+                            NotModified = false,
+                            Text = text.TrimStart('\uFEFF'),
+                            ETag = responseEtag,
+                        };
+                    }
+                    catch (WebException ex)
+                    {
+                        var response = ex.Response as HttpWebResponse;
+                        if (response != null && response.StatusCode == HttpStatusCode.NotModified)
+                        {
+                            response.Close();
+                            _log.Debug(
+                                Category,
+                                "не изменилось (304) за " + watch.ElapsedMilliseconds + " мс: " + url);
+                            return new ConditionalDownload
+                            {
+                                NotModified = true,
+                                ETag = etag,
+                            };
+                        }
+
+                        throw;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                _log.Error(
+                    Category,
+                    "не удалось скачать строку за " + watch.ElapsedMilliseconds + " мс: " + url,
+                    ex);
+                throw;
+            }
+        }
+
         public void DownloadFile(string url, string path)
         {
             var watch = Stopwatch.StartNew();

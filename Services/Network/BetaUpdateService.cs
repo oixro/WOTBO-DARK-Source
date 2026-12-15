@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
+using System.Net;
 using System.Reflection;
 using System.Runtime.Serialization;
 using System.Runtime.Serialization.Json;
@@ -133,12 +134,38 @@ namespace WOTBO.Services.Network
             return string.Equals(text, "unknown", StringComparison.Ordinal) ? string.Empty : text;
         }
 
+        /// <summary>Путь к кешу ответа GitHub API (ETag и последний JSON).</summary>
+        public static string DefaultCachePath
+        {
+            get
+            {
+                return Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "oixro",
+                    "wotbo",
+                    "beta-runs.cache");
+            }
+        }
+
         /// <summary>
         /// Сверяет коммит установленной сборки с последней успешной сборкой
         /// master в GitHub Actions. Если коммит другой — доступно обновление
         /// beta и скачивается список изменений первого раздела CHANGELOG.md.
         /// </summary>
         public static BetaCheckResult CheckForUpdate(INetworkService network, string localCommit)
+        {
+            return CheckForUpdate(network, localCommit, DefaultCachePath);
+        }
+
+        /// <summary>
+        /// То же с явным путём кеша. Ответ API запрашивается условно по ETag:
+        /// если он не изменился, GitHub отвечает 304 и не тратит лимит запросов.
+        /// При ошибке сети используется последний сохранённый ответ.
+        /// </summary>
+        public static BetaCheckResult CheckForUpdate(
+            INetworkService network,
+            string localCommit,
+            string cachePath)
         {
             if (network == null) throw new ArgumentNullException(nameof(network));
 
@@ -149,7 +176,7 @@ namespace WOTBO.Services.Network
 
             try
             {
-                string json = network.DownloadString(RunsApiUrl);
+                string json = DownloadLatestRunJson(network, cachePath);
                 WorkflowRunDto run = ParseLatestRun(json);
                 if (run == null || string.IsNullOrEmpty(run.HeadSha))
                 {
@@ -214,10 +241,154 @@ namespace WOTBO.Services.Network
             }
             catch (Exception exception)
             {
-                result.Error = exception.Message;
+                result.Error = DescribeError(exception);
             }
 
             return result;
+        }
+
+        private static string DownloadLatestRunJson(INetworkService network, string cachePath)
+        {
+            string cachedEtag;
+            string cachedBody;
+            ReadCache(cachePath, out cachedEtag, out cachedBody);
+
+            ConditionalDownload download = null;
+            Exception requestError = null;
+            try
+            {
+                download = network.DownloadStringConditional(RunsApiUrl, cachedEtag);
+            }
+            catch (Exception exception)
+            {
+                requestError = exception;
+            }
+
+            if (requestError != null)
+            {
+                // GitHub API мог упереться в лимит запросов. Последний
+                // успешно полученный ответ всё ещё актуален: успешная сборка
+                // из истории никуда не исчезает.
+                if (!string.IsNullOrEmpty(cachedBody))
+                {
+                    return cachedBody;
+                }
+
+                throw requestError;
+            }
+
+            if (download != null && download.NotModified && !string.IsNullOrEmpty(cachedBody))
+            {
+                return cachedBody;
+            }
+
+            if (download != null && !download.NotModified && !string.IsNullOrEmpty(download.Text))
+            {
+                SaveCache(cachePath, download.ETag, download.Text);
+                return download.Text;
+            }
+
+            // Сервер сказал 304, но кеш пропал или повреждён — запрашиваем заново без ETag.
+            if (!string.IsNullOrEmpty(cachedEtag))
+            {
+                ConditionalDownload fresh = network.DownloadStringConditional(RunsApiUrl, null);
+                if (fresh != null && !fresh.NotModified && !string.IsNullOrEmpty(fresh.Text))
+                {
+                    SaveCache(cachePath, fresh.ETag, fresh.Text);
+                    return fresh.Text;
+                }
+            }
+
+            return string.Empty;
+        }
+
+        private static void ReadCache(string path, out string etag, out string body)
+        {
+            etag = string.Empty;
+            body = string.Empty;
+            if (string.IsNullOrEmpty(path))
+            {
+                return;
+            }
+
+            try
+            {
+                if (!File.Exists(path))
+                {
+                    return;
+                }
+
+                string text = File.ReadAllText(path, Encoding.UTF8);
+                int separator = text.IndexOf('\n');
+                if (separator < 0)
+                {
+                    return;
+                }
+
+                etag = text.Substring(0, separator).Trim();
+                body = text.Substring(separator + 1);
+            }
+            catch
+            {
+                etag = string.Empty;
+                body = string.Empty;
+            }
+        }
+
+        private static void SaveCache(string path, string etag, string body)
+        {
+            if (string.IsNullOrEmpty(path) || string.IsNullOrEmpty(body))
+            {
+                return;
+            }
+
+            try
+            {
+                string directory = Path.GetDirectoryName(path);
+                if (!string.IsNullOrEmpty(directory))
+                {
+                    Directory.CreateDirectory(directory);
+                }
+
+                string temp = path + ".tmp";
+                File.WriteAllText(
+                    temp,
+                    (etag ?? string.Empty) + "\n" + body,
+                    new UTF8Encoding(false));
+                if (File.Exists(path))
+                {
+                    File.Delete(path);
+                }
+
+                File.Move(temp, path);
+            }
+            catch
+            {
+                // Кеш не критичен: следующая проверка просто сделает полный запрос.
+            }
+        }
+
+        private static string DescribeError(Exception exception)
+        {
+            var web = exception as WebException;
+            var response = web != null ? web.Response as HttpWebResponse : null;
+            if (response != null)
+            {
+                int status = (int)response.StatusCode;
+                bool rateLimited = status == 429
+                    || string.Equals(response.Headers["X-RateLimit-Remaining"], "0", StringComparison.Ordinal);
+                if (status == 403 && rateLimited)
+                {
+                    return "GitHub ограничил частоту запросов (HTTP 403). Проверка beta повторится при следующем запуске.";
+                }
+
+                if (status == 429)
+                {
+                    return "GitHub временно ограничил запросы (HTTP 429). Проверка beta повторится при следующем запуске.";
+                }
+            }
+
+            return exception.Message;
         }
 
         private static string DownloadChangelog(INetworkService network, string commit)

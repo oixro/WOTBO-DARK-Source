@@ -51,6 +51,8 @@ internal static class Program
         Run("beta check shows only changes since current build", BetaCheckShowsOnlyChangesSinceCurrent);
         Run("beta check shows full notes for new release heading", BetaCheckShowsFullNotesOnNewRelease);
         Run("beta check handles same changelog without new items", BetaCheckHandlesSameChangelog);
+        Run("beta check reuses etag cache on 304", BetaCheckReusesEtagCache);
+        Run("beta check falls back to cache on api error", BetaCheckFallsBackToCache);
 
         Console.WriteLine();
         Console.WriteLine("Passed: " + _passed + ", failed: " + _failed);
@@ -677,8 +679,7 @@ internal static class Program
                     : SampleChangelog;
             },
         };
-        BetaCheckResult check = BetaUpdateService.CheckForUpdate(
-            network, "1111111111111111111111111111111111111111");
+        BetaCheckResult check = CheckBeta(network, "1111111111111111111111111111111111111111");
 
         AssertTrue(check.UpdateAvailable, "update available");
         AssertEqual("abcdef1234567890abcdef1234567890abcdef12", check.LatestCommit, "latest commit");
@@ -692,8 +693,7 @@ internal static class Program
     private static void BetaCheckSameCommit()
     {
         var network = new FakeNetwork();
-        BetaCheckResult check = BetaUpdateService.CheckForUpdate(
-            network, "abcdef1234567890abcdef1234567890abcdef12");
+        BetaCheckResult check = CheckBeta(network, "abcdef1234567890abcdef1234567890abcdef12");
 
         AssertTrue(!check.UpdateAvailable, "same commit is current");
         AssertEqual(0, check.Error == null ? 0 : 1, "no error");
@@ -711,7 +711,7 @@ internal static class Program
     private static void BetaCheckReportsNetworkError()
     {
         var network = new FakeNetwork { Fail = true };
-        BetaCheckResult check = BetaUpdateService.CheckForUpdate(network, "1111111");
+        BetaCheckResult check = CheckBeta(network, "1111111");
         AssertTrue(!check.UpdateAvailable, "no update on error");
         AssertTrue(!string.IsNullOrEmpty(check.Error), "error text");
     }
@@ -748,8 +748,7 @@ internal static class Program
             },
         };
 
-        BetaCheckResult check = BetaUpdateService.CheckForUpdate(
-            network, "1111111111111111111111111111111111111111");
+        BetaCheckResult check = CheckBeta(network, "1111111111111111111111111111111111111111");
 
         AssertTrue(check.UpdateAvailable, "update available");
         AssertTrue(check.ChangesAreDelta, "delta mode");
@@ -769,8 +768,7 @@ internal static class Program
             },
         };
 
-        BetaCheckResult check = BetaUpdateService.CheckForUpdate(
-            network, "1111111111111111111111111111111111111111");
+        BetaCheckResult check = CheckBeta(network, "1111111111111111111111111111111111111111");
 
         AssertTrue(!check.ChangesAreDelta, "new release is not a delta");
         AssertTrue(check.ReleaseNotes.IndexOf("Новое изменение", StringComparison.Ordinal) >= 0, "new bullet shown");
@@ -784,13 +782,89 @@ internal static class Program
             TextProvider = delegate { return OldChangelog; },
         };
 
-        BetaCheckResult check = BetaUpdateService.CheckForUpdate(
-            network, "1111111111111111111111111111111111111111");
+        BetaCheckResult check = CheckBeta(network, "1111111111111111111111111111111111111111");
 
         AssertTrue(check.UpdateAvailable, "update available");
         AssertTrue(check.ChangesAreDelta, "delta mode");
         AssertTrue(!string.IsNullOrEmpty(check.ReleaseNotes), "fallback note shown");
         AssertTrue(check.ReleaseNotes.IndexOf("нет новых пунктов", StringComparison.OrdinalIgnoreCase) >= 0, "fallback wording");
+    }
+
+    private static BetaCheckResult CheckBeta(INetworkService network, string localCommit)
+    {
+        string path = TempCachePath();
+        try
+        {
+            return BetaUpdateService.CheckForUpdate(network, localCommit, path);
+        }
+        finally { Cleanup(path); }
+    }
+
+    private static string TempCachePath()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "wotbo-beta-cache-tests-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        return Path.Combine(dir, "beta-runs.cache");
+    }
+
+    private static void BetaCheckReusesEtagCache()
+    {
+        string cache = TempCachePath();
+        try
+        {
+            var network = new FakeNetwork
+            {
+                ConditionalProvider = delegate(string url, string etag)
+                {
+                    if (string.IsNullOrEmpty(etag))
+                    {
+                        return new ConditionalDownload { Text = SampleRunsJson, ETag = "\"etag-1\"" };
+                    }
+
+                    AssertEqual("\"etag-1\"", etag, "etag sent back");
+                    return new ConditionalDownload { NotModified = true, ETag = etag };
+                },
+            };
+
+            BetaCheckResult first = BetaUpdateService.CheckForUpdate(network, "1111111", cache);
+            AssertEqual(42, first.RunNumber, "first check run");
+            AssertTrue(File.Exists(cache), "cache written");
+
+            BetaCheckResult second = BetaUpdateService.CheckForUpdate(network, "1111111", cache);
+            AssertEqual(2, network.ConditionalCalls, "conditional request count");
+            AssertEqual(42, second.RunNumber, "cached run on 304");
+            AssertTrue(second.UpdateAvailable, "update available from cached body");
+            AssertTrue(string.IsNullOrEmpty(second.Error), "no error on 304");
+        }
+        finally { Cleanup(cache); }
+    }
+
+    private static void BetaCheckFallsBackToCache()
+    {
+        string cache = TempCachePath();
+        try
+        {
+            var saving = new FakeNetwork
+            {
+                ConditionalProvider = delegate
+                {
+                    return new ConditionalDownload { Text = SampleRunsJson, ETag = "\"etag-1\"" };
+                },
+            };
+            BetaUpdateService.CheckForUpdate(
+                saving, "abcdef1234567890abcdef1234567890abcdef12", cache);
+
+            var failing = new FakeNetwork
+            {
+                ConditionalException = new InvalidOperationException("403 Forbidden"),
+            };
+            BetaCheckResult check = BetaUpdateService.CheckForUpdate(
+                failing, "abcdef1234567890abcdef1234567890abcdef12", cache);
+
+            AssertTrue(!check.UpdateAvailable, "same commit from cached body");
+            AssertTrue(string.IsNullOrEmpty(check.Error), "cache hides transient api error");
+        }
+        finally { Cleanup(cache); }
     }
 
     private sealed class FakeNetwork : INetworkService
@@ -799,7 +873,30 @@ internal static class Program
 
         public Func<string, string> TextProvider;
 
+        public Func<string, string, ConditionalDownload> ConditionalProvider;
+
+        public Exception ConditionalException;
+
+        public int ConditionalCalls;
+
         public bool IsAvailable() { return !Fail; }
+
+        public ConditionalDownload DownloadStringConditional(string url, string etag)
+        {
+            ConditionalCalls++;
+            if (ConditionalException != null) throw ConditionalException;
+            if (Fail) throw new InvalidOperationException("нет сети");
+            if (ConditionalProvider != null) return ConditionalProvider(url, etag);
+            if (url.IndexOf("api.github.com", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return new ConditionalDownload { Text = SampleRunsJson, ETag = "\"sample-etag\"" };
+            }
+
+            return new ConditionalDownload
+            {
+                Text = TextProvider != null ? TextProvider(url) : SampleChangelog,
+            };
+        }
 
         public string DownloadString(string url)
         {
