@@ -50,6 +50,7 @@ namespace WOTBO.UI
         private readonly LogListView _list;
         private readonly Panel _header;
         private readonly Label _title;
+        private readonly PinButton _pinButton;
         private readonly Button _closeButton;
         private readonly List<Chip> _chips = new List<Chip>();
         private readonly TextBox _searchBox;
@@ -149,7 +150,20 @@ namespace WOTBO.UI
             _closeButton.FlatAppearance.MouseOverBackColor = Color.FromArgb(180, 70, 70);
             _closeButton.FlatAppearance.MouseDownBackColor = Color.FromArgb(150, 52, 52);
             _closeButton.Click += delegate { Close(); };
+
+            _pinButton = new PinButton
+            {
+                Name = "log_pin",
+                AccessibleName = "Закрепить поверх окон",
+            };
+            _pinButton.Toggled += delegate
+            {
+                TopMost = !TopMost;
+                _pinButton.Pinned = TopMost;
+            };
+
             _header.Controls.Add(_title);
+            _header.Controls.Add(_pinButton);
             _header.Controls.Add(_closeButton);
             WindowDragBehavior.Attach(new List<Control> { _header, _title });
             Controls.Add(_header);
@@ -647,8 +661,11 @@ namespace WOTBO.UI
 
             _header.Bounds = new Rectangle(0, 0, width, Dpi.Px(HeaderHeight));
             _title.Location = new Point(Dpi.Px(13), Math.Max(0, (Dpi.Px(HeaderHeight) - _title.Height) / 2));
+            int buttonWidth = Dpi.Px(40);
             _closeButton.Bounds = new Rectangle(
-                width - Dpi.Px(40), 0, Dpi.Px(40), Dpi.Px(HeaderHeight));
+                width - buttonWidth, 0, buttonWidth, Dpi.Px(HeaderHeight));
+            _pinButton.Bounds = new Rectangle(
+                width - buttonWidth * 2, 0, buttonWidth, Dpi.Px(HeaderHeight));
 
             LayoutChips();
 
@@ -985,6 +1002,207 @@ namespace WOTBO.UI
                 _uiFont.Dispose();
                 _actionFont.Dispose();
                 _smallFont.Dispose();
+            }
+        }
+
+        /// <summary>
+        /// Кнопка-булавка в шапке журнала: переключает TopMost. Иконка
+        /// рисуется кодом (контурная булавка под 45°), без ресурсов.
+        /// </summary>
+        private sealed class PinButton : Control
+        {
+            private bool _pinned;
+            private bool _hover;
+            private bool _pressed;
+
+            public PinButton()
+            {
+                SetStyle(
+                    ControlStyles.UserPaint
+                    | ControlStyles.AllPaintingInWmPaint
+                    | ControlStyles.OptimizedDoubleBuffer
+                    | ControlStyles.Selectable,
+                    true);
+                BackColor = HeaderBottomColor;
+                Cursor = Cursors.Hand;
+                TabStop = true;
+            }
+
+            public event EventHandler Toggled;
+
+            public bool Pinned
+            {
+                get { return _pinned; }
+                set
+                {
+                    if (_pinned == value) return;
+                    _pinned = value;
+                    Invalidate();
+                }
+            }
+
+            private void Toggle()
+            {
+                EventHandler handler = Toggled;
+                if (handler != null) handler(this, EventArgs.Empty);
+            }
+
+            protected override void OnMouseEnter(EventArgs e)
+            {
+                base.OnMouseEnter(e);
+                _hover = true;
+                Invalidate();
+            }
+
+            protected override void OnMouseLeave(EventArgs e)
+            {
+                base.OnMouseLeave(e);
+                _hover = false;
+                _pressed = false;
+                Invalidate();
+            }
+
+            protected override void OnMouseDown(MouseEventArgs e)
+            {
+                base.OnMouseDown(e);
+                if (e.Button != MouseButtons.Left) return;
+                Focus();
+                _pressed = true;
+                Invalidate();
+            }
+
+            protected override void OnMouseUp(MouseEventArgs e)
+            {
+                base.OnMouseUp(e);
+                if (e.Button != MouseButtons.Left || !_pressed) return;
+                _pressed = false;
+                if (ClientRectangle.Contains(e.Location))
+                {
+                    Toggle();
+                }
+
+                Invalidate();
+            }
+
+            protected override void OnMouseCaptureChanged(EventArgs e)
+            {
+                base.OnMouseCaptureChanged(e);
+                if (!Capture) _pressed = false;
+                Invalidate();
+            }
+
+            protected override void OnKeyDown(KeyEventArgs e)
+            {
+                base.OnKeyDown(e);
+                if (e.KeyCode == Keys.Space || e.KeyCode == Keys.Enter)
+                {
+                    e.Handled = true;
+                    Toggle();
+                }
+            }
+
+            protected override void OnGotFocus(EventArgs e)
+            {
+                base.OnGotFocus(e);
+                Invalidate();
+            }
+
+            protected override void OnLostFocus(EventArgs e)
+            {
+                base.OnLostFocus(e);
+                Invalidate();
+            }
+
+            protected override void OnPaint(PaintEventArgs e)
+            {
+                base.OnPaint(e);
+
+                Color back = _pinned
+                    ? (_pressed ? Color.FromArgb(43, 62, 82) : Color.FromArgb(52, 78, 104))
+                    : (_pressed
+                        ? Color.FromArgb(33, 46, 52)
+                        : (_hover ? Color.FromArgb(52, 66, 82) : HeaderBottomColor));
+                using (var brush = new SolidBrush(back))
+                {
+                    e.Graphics.FillRectangle(brush, ClientRectangle);
+                }
+
+                Graphics g = e.Graphics;
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+
+                Color iconColor = _pinned || _hover
+                    ? Color.White
+                    : Color.FromArgb(205, 215, 225);
+                float s = Math.Min(Width, Height) / 36f;
+                if (s <= 0f) return;
+
+                using (var pen = new Pen(iconColor, Math.Max(1.4f, 1.8f * s)))
+                {
+                    pen.StartCap = LineCap.Round;
+                    pen.EndCap = LineCap.Round;
+                    pen.LineJoin = LineJoin.Round;
+
+                    GraphicsState state = g.Save();
+                    g.TranslateTransform(Width / 2f, Height / 2f);
+                    // Булавка: игла влево-вниз, шляпка вправо-вверх (как в референсе).
+                    g.RotateTransform(-45f);
+
+                    // Игла.
+                    g.DrawLine(pen, -10.5f * s, 0f, -4f * s, 0f);
+
+                    // Корпус: плоская левая грань и округлый выступ вправо.
+                    using (var body = new GraphicsPath())
+                    {
+                        body.StartFigure();
+                        body.AddLine(-4f * s, -5.2f * s, -1.5f * s, -5.2f * s);
+                        body.AddBezier(
+                            -1.5f * s, -5.2f * s,
+                            1.6f * s, -5.2f * s,
+                            3.2f * s, -2.4f * s,
+                            3.2f * s, 0f);
+                        body.AddBezier(
+                            3.2f * s, 0f,
+                            3.2f * s, 2.4f * s,
+                            1.6f * s, 5.2f * s,
+                            -1.5f * s, 5.2f * s);
+                        body.AddLine(-1.5f * s, 5.2f * s, -4f * s, 5.2f * s);
+                        body.CloseFigure();
+                        g.DrawPath(pen, body);
+                    }
+
+                    // Шейка.
+                    g.DrawLine(pen, 3.2f * s, -2f * s, 7f * s, -2f * s);
+                    g.DrawLine(pen, 3.2f * s, 2f * s, 7f * s, 2f * s);
+
+                    // Шляпка: вытянутый скруглённый контур.
+                    using (var cap = new GraphicsPath())
+                    {
+                        float left = 7f * s;
+                        float top = -5.2f * s;
+                        float capWidth = 3.4f * s;
+                        float capHeight = 10.4f * s;
+                        float radius = 1.7f * s;
+                        float d = radius * 2f;
+                        cap.AddArc(left, top, d, d, 180, 90);
+                        cap.AddArc(left + capWidth - d, top, d, d, 270, 90);
+                        cap.AddArc(left + capWidth - d, top + capHeight - d, d, d, 0, 90);
+                        cap.AddArc(left, top + capHeight - d, d, d, 90, 90);
+                        cap.CloseFigure();
+                        g.DrawPath(pen, cap);
+                    }
+
+                    g.Restore(state);
+                }
+
+                if (Focused)
+                {
+                    var focus = Rectangle.Inflate(ClientRectangle, -Dpi.Px(3), -Dpi.Px(3));
+                    using (var focusPen = new Pen(Color.FromArgb(121, 192, 255), 1f))
+                    {
+                        focusPen.DashStyle = DashStyle.Dot;
+                        e.Graphics.DrawRectangle(focusPen, focus);
+                    }
+                }
             }
         }
 
