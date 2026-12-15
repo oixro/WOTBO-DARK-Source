@@ -107,7 +107,9 @@ namespace WOTBO
             {
                 _logViewer = new LogViewerForm(logfile);
                 _logViewer.FormClosed += delegate { _logViewer = null; };
-                _logViewer.Show(this);
+                // Окно журнала не TopMost: обычное независимое окно, которое
+                // не висит поверх остальных приложений.
+                _logViewer.Show();
                 return;
             }
 
@@ -598,6 +600,11 @@ namespace WOTBO
         private void MainForm_FormClosing(object sender, FormClosingEventArgs e)
         {
             Log.Info("App", "closing");
+            if (_logViewer != null && !_logViewer.IsDisposed)
+            {
+                _logViewer.CloseImmediately();
+            }
+
             notifier.Dispose();
             if (!AppServices.Workspace.Cleanup())
             {

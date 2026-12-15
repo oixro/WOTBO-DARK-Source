@@ -98,6 +98,7 @@ namespace WOTBO.UI
             FormBorderStyle = FormBorderStyle.None;
             StartPosition = FormStartPosition.CenterParent;
             ShowInTaskbar = false;
+            TopMost = false;
             MaximizeBox = false;
             MinimizeBox = false;
             KeyPreview = true;
@@ -475,6 +476,19 @@ namespace WOTBO.UI
                 _closeReady = true;
                 Close();
             }
+        }
+
+        /// <summary>Закрыть сразу, без анимации (например, при выходе из WOTBO).</summary>
+        public void CloseImmediately()
+        {
+            _closeReady = true;
+            _closingAnimation = false;
+            if (_fadeTimer != null)
+            {
+                _fadeTimer.Stop();
+            }
+
+            Close();
         }
 
         private void OnLogViewerFormClosing(object sender, FormClosingEventArgs e)
