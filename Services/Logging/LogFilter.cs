@@ -44,6 +44,10 @@ namespace WOTBO.Services.Logging
     /// <summary>Фильтр по уровню и поиск по категории/сообщению.</summary>
     public static class LogFilter
     {
+        /// <summary>Набор уровней, выбранный в окне журнала при открытии.</summary>
+        public const LogLevelFilter DefaultLevels =
+            LogLevelFilter.Error | LogLevelFilter.Warn | LogLevelFilter.Info;
+
         public static LogLevelFilter ForLevel(LogLevel level)
         {
             switch (level)

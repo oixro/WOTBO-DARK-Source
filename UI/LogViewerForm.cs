@@ -78,7 +78,7 @@ namespace WOTBO.UI
         private readonly List<LogRow> _displayedRows = new List<LogRow>();
         private LogLevelCounts _counts = new LogLevelCounts();
         private LogTailReader _reader;
-        private LogLevelFilter _selectedLevels;
+        private LogLevelFilter _selectedLevels = LogFilter.DefaultLevels;
         private string _searchText = string.Empty;
         private int _displayedEntryCount;
         private int _newEntries;

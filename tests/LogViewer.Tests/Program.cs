@@ -23,6 +23,7 @@ internal static class Program
         Run("do not merge different timestamps", DoNotMergeDifferentTimestamps);
         Run("ignore empty lines", IgnoreEmptyLines);
         Run("multi-select level filter", MultiSelectLevelFilter);
+        Run("default log filter selects error warn info", DefaultLogFilterSelectsErrorWarnInfo);
         Run("search message and category", SearchMessageAndCategory);
         Run("counts follow search but not level mask", CountsFollowSearchButNotLevelMask);
         Run("date headers on day change", DateHeadersOnDayChange);
@@ -224,6 +225,19 @@ internal static class Program
         AssertEqual(2, LogFilter.BuildRows(entries, LogLevelFilter.Error | LogLevelFilter.Warn, "").Count(r => !r.IsHeader), "error+warn");
         AssertEqual(2, LogFilter.BuildRows(entries, LogLevelFilter.Info, "").Count(r => !r.IsHeader), "info includes plain");
         AssertEqual(6, LogFilter.BuildRows(entries, LogLevelFilter.None, "").Count(r => !r.IsHeader), "none means all");
+    }
+
+    private static void DefaultLogFilterSelectsErrorWarnInfo()
+    {
+        IReadOnlyList<LogEntry> entries = SampleEntries();
+        List<LogRow> rows = LogFilter.BuildRows(entries, LogFilter.DefaultLevels, "");
+        AssertEqual(4, rows.Count(r => !r.IsHeader), "error+warn+info shown by default");
+        AssertTrue(rows.Any(r => !r.IsHeader && r.Entry.Message == "ошибка"), "error kept");
+        AssertTrue(rows.Any(r => !r.IsHeader && r.Entry.Message == "предупреждение"), "warn kept");
+        AssertTrue(rows.Any(r => !r.IsHeader && r.Entry.Message == "mmagent готов"), "info kept");
+        AssertTrue(rows.Any(r => !r.IsHeader && r.Entry.Message == "старая запись"), "plain entry treated as info");
+        AssertTrue(!rows.Any(r => !r.IsHeader && r.Entry.Message == "debug"), "debug hidden");
+        AssertTrue(!rows.Any(r => !r.IsHeader && r.Entry.Message == "trace"), "trace hidden");
     }
 
     private static void SearchMessageAndCategory()
