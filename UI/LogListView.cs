@@ -111,6 +111,8 @@ namespace WOTBO.UI
 
         public event EventHandler FollowChanged;
 
+        public event EventHandler CopyFailed;
+
         public LogEntry SelectedEntry
         {
             get
@@ -142,7 +144,7 @@ namespace WOTBO.UI
         }
 
         /// <summary>Заменить все строки (смена фильтра/поиска или reset файла).</summary>
-        public void SetRows(IList<LogRow> rows, bool resetFollow)
+        public void SetRows(IList<LogRow> rows, bool resetFollow, bool preserveSelection = false)
         {
             bool followChanged = false;
             if (resetFollow)
@@ -150,6 +152,9 @@ namespace WOTBO.UI
                 followChanged = !AutoFollow;
                 AutoFollow = true;
             }
+
+            LayoutRow selected = preserveSelection ? SelectedRow : null;
+            long selectedSequence = selected != null ? selected.Row.Entry.Sequence : 0;
 
             _rows.Clear();
             _selectedIndex = -1;
@@ -161,6 +166,18 @@ namespace WOTBO.UI
                 for (int i = 0; i < rows.Count; i++)
                 {
                     AddLayout(rows[i]);
+                }
+            }
+
+            if (selected != null)
+            {
+                for (int i = 0; i < _rows.Count; i++)
+                {
+                    if (!_rows[i].IsHeader && _rows[i].Row.Entry.Sequence == selectedSequence)
+                    {
+                        _selectedIndex = i;
+                        break;
+                    }
                 }
             }
 
@@ -223,6 +240,8 @@ namespace WOTBO.UI
             }
             catch
             {
+                EventHandler handler = CopyFailed;
+                if (handler != null) handler(this, EventArgs.Empty);
                 return false;
             }
         }
@@ -465,12 +484,8 @@ namespace WOTBO.UI
             if (e.Button == MouseButtons.Right)
             {
                 int hitIndex = FindRowAt(e.Y);
-                if (hitIndex >= 0 && !_rows[hitIndex].IsHeader)
-                {
-                    _selectedIndex = hitIndex;
-                    Invalidate();
-                }
-
+                _selectedIndex = hitIndex >= 0 && !_rows[hitIndex].IsHeader ? hitIndex : -1;
+                Invalidate();
                 return;
             }
 

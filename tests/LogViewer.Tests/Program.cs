@@ -1,10 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
+using System.Security.Cryptography;
 using System.Text;
 using WOTBO.App.Logging;
 using WOTBO.Services.Logging;
+using WOTBO.Services.Network;
 
 internal static class Program
 {
@@ -34,6 +37,11 @@ internal static class Program
         Run("tail resets after delete and recreate", TailResetsAfterDeleteAndRecreate);
         Run("tail merges multi-line record across polls", TailMergesMultilineAcrossPolls);
         Run("tail waits for file to appear", TailWaitsForFileToAppear);
+        Run("tail resets after same-length prefix change", TailResetsAfterPrefixChange);
+        Run("logger gives rapid calls unique timestamps", LoggerGivesRapidCallsUniqueTimestamps);
+        Run("beta zip extracts executable", BetaZipExtractsExecutable);
+        Run("beta zip rejects missing executable", BetaZipRejectsMissingExecutable);
+        Run("beta zip rejects non executable", BetaZipRejectsNonExecutable);
 
         Console.WriteLine();
         Console.WriteLine("Passed: " + _passed + ", failed: " + _failed);
@@ -69,6 +77,20 @@ internal static class Program
         {
             throw new Exception(what);
         }
+    }
+
+    private static T AssertThrows<T>(Action action, string what) where T : Exception
+    {
+        try
+        {
+            action();
+        }
+        catch (T exception)
+        {
+            return exception;
+        }
+
+        throw new Exception(what + ": expected " + typeof(T).Name);
     }
 
     private static void AssertSequence(IEnumerable<string> expected, IEnumerable<string> actual, string what)
@@ -430,6 +452,132 @@ internal static class Program
             AssertEqual(1, reader.Entries.Count, "entries");
         }
         finally { Cleanup(path); }
+    }
+
+    private static void TailResetsAfterPrefixChange()
+    {
+        string path = TempLogPath();
+        try
+        {
+            File.WriteAllText(path,
+                "2026-12-15 13:00:00.0001 - [INFO ] [App] one\n2026-12-15 13:00:01.0002 - [INFO ] [App] two\n",
+                new UTF8Encoding(false));
+            var reader = new LogTailReader(path);
+            reader.Poll();
+            AssertEqual(2, reader.Entries.Count, "initial entries");
+
+            // Same length, different beginning: in-place rewrite must reload.
+            File.WriteAllText(path,
+                "2026-12-16 14:00:00.0001 - [WARN ] [New] ааа\n2026-12-16 14:00:01.0002 - [WARN ] [New] bb\n",
+                new UTF8Encoding(false));
+            LogPollResult poll = reader.Poll();
+            AssertTrue(poll.Reset, "prefix change reset");
+            AssertEqual(2, reader.Entries.Count, "reloaded entries");
+            AssertEqual("New", reader.Entries[0].Category, "new category");
+        }
+        finally { Cleanup(path); }
+    }
+
+    private static void LoggerGivesRapidCallsUniqueTimestamps()
+    {
+        string path = TempLogPath();
+        try
+        {
+            var logger = new AppLogger(path);
+            for (int i = 0; i < 30; i++)
+            {
+                logger.Info("Rapid", "line " + i);
+            }
+
+            var reader = new LogTailReader(path);
+            reader.Poll();
+            AssertEqual(30, reader.Entries.Count, "rapid calls are separate entries");
+            AssertEqual(30, reader.Entries.Select(e => e.Timestamp.Value).Distinct().Count(), "unique timestamps");
+            AssertEqual("line 29", reader.Entries[29].Message, "last line");
+        }
+        finally { Cleanup(path); }
+    }
+
+    private static string TempZipPath()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "wotbo-beta-tests-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        return Path.Combine(dir, "beta.zip");
+    }
+
+    private static void WriteZip(string zipPath, string entryName, byte[] content)
+    {
+        using (ZipArchive archive = ZipFile.Open(zipPath, ZipArchiveMode.Create))
+        {
+            ZipArchiveEntry entry = archive.CreateEntry(entryName);
+            using (Stream stream = entry.Open())
+            {
+                stream.Write(content, 0, content.Length);
+            }
+        }
+    }
+
+    private static byte[] FakeExe(bool valid)
+    {
+        var bytes = new byte[120 * 1024];
+        for (int i = 0; i < bytes.Length; i++) bytes[i] = (byte)(i % 251);
+        bytes[0] = valid ? (byte)'M' : (byte)'Z';
+        bytes[1] = valid ? (byte)'Z' : (byte)'Z';
+        return bytes;
+    }
+
+    private static string TestSha256(string path)
+    {
+        using (var sha = SHA256.Create())
+        using (FileStream stream = File.OpenRead(path))
+        {
+            return BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", string.Empty);
+        }
+    }
+
+    private static void BetaZipExtractsExecutable()
+    {
+        string zip = TempZipPath();
+        string destination = Path.Combine(Path.GetDirectoryName(zip), "WOTBO.exe");
+        try
+        {
+            WriteZip(zip, "WOTBO.exe", FakeExe(true));
+            string hash = BetaUpdateService.ExtractExecutable(zip, destination);
+            AssertTrue(File.Exists(destination), "extracted file");
+            AssertEqual(TestSha256(destination), hash, "returned hash");
+            AssertEqual(100 * 1024 <= new FileInfo(destination).Length, true, "size kept");
+        }
+        finally { Cleanup(zip); }
+    }
+
+    private static void BetaZipRejectsMissingExecutable()
+    {
+        string zip = TempZipPath();
+        string destination = Path.Combine(Path.GetDirectoryName(zip), "WOTBO.exe");
+        try
+        {
+            WriteZip(zip, "readme.txt", Encoding.UTF8.GetBytes("nothing"));
+            AssertThrows<InvalidDataException>(
+                delegate { BetaUpdateService.ExtractExecutable(zip, destination); },
+                "missing WOTBO.exe");
+            AssertTrue(!File.Exists(destination), "nothing extracted");
+        }
+        finally { Cleanup(zip); }
+    }
+
+    private static void BetaZipRejectsNonExecutable()
+    {
+        string zip = TempZipPath();
+        string destination = Path.Combine(Path.GetDirectoryName(zip), "WOTBO.exe");
+        try
+        {
+            WriteZip(zip, "WOTBO.exe", FakeExe(false));
+            AssertThrows<InvalidDataException>(
+                delegate { BetaUpdateService.ExtractExecutable(zip, destination); },
+                "non executable WOTBO.exe");
+            AssertTrue(!File.Exists(destination), "bad file removed");
+        }
+        finally { Cleanup(zip); }
     }
 
     private static void Cleanup(string path)

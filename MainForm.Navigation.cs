@@ -44,6 +44,13 @@ namespace WOTBO
             navigation.Bind(label_pc, panel_5);
 
             label_gpu.Click += (sender, args) => ShowGpuPanel();
+            label_settings.Click += delegate
+            {
+                if (panel_settings != null)
+                {
+                    ChangePanel(panel_settings);
+                }
+            };
 
             SetupWelcome();
             label_apps.MouseUp += Label_MouseUp;
@@ -142,7 +149,7 @@ namespace WOTBO
         /// </summary>
         private void SetupNavHighlight()
         {
-            Label[] labels = { label_main, label_interface, label_gpu, label_dop, label_apps, label_cleanup, label_startup, label_progs, label_pc };
+            Label[] labels = { label_main, label_interface, label_gpu, label_dop, label_apps, label_cleanup, label_startup, label_progs, label_pc, label_settings };
             _navLabels = new List<Label>();
 
             foreach (Label label in labels)
@@ -195,6 +202,7 @@ namespace WOTBO
             else if (panel == panel_startup) active = label_startup;
             else if (panel == panel_sorry) active = label_progs;
             else if (panel == panel_5) active = label_pc;
+            else if (panel == panel_settings) active = label_settings;
 
             if (active == null) return;
 

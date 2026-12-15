@@ -35,9 +35,13 @@ namespace WOTBO.Services.Logging
         private readonly string _path;
         private readonly LogStore _store = new LogStore();
         private readonly StringBuilder _pending = new StringBuilder();
+        private const int PrefixBytes = 64;
+
         private Decoder _decoder = CreateDecoder();
         private long _offset;
         private bool _needsReset = true;
+        private byte[] _prefix = new byte[0];
+        private DateTime _creationTimeUtc;
 
         public LogTailReader(string path)
         {
@@ -80,11 +84,44 @@ namespace WOTBO.Services.Logging
                     FileOptions.SequentialScan))
                 {
                     long length = stream.Length;
+                    bool reset = _needsReset || length < _offset;
 
-                    if (_needsReset || length < _offset)
+                    // Файл могли пересоздать или переписать с той же/большей
+                    // длиной между опросами: сверяем время создания и начало
+                    // файла, иначе чтение продолжится с середины нового лога.
+                    if (!reset && _offset > 0)
+                    {
+                        DateTime created = ReadCreationTimeUtc();
+                        if (created != _creationTimeUtc)
+                        {
+                            reset = true;
+                        }
+                        else
+                        {
+                            byte[] prefix = ReadPrefix(stream, (int)Math.Min(PrefixBytes, length));
+                            int compare = Math.Min(_prefix.Length, prefix.Length);
+                            for (int i = 0; i < compare; i++)
+                            {
+                                if (_prefix[i] != prefix[i])
+                                {
+                                    reset = true;
+                                    break;
+                                }
+                            }
+
+                            if (!reset && prefix.Length > _prefix.Length)
+                            {
+                                _prefix = prefix;
+                            }
+                        }
+                    }
+
+                    if (reset)
                     {
                         ResetState();
                         _needsReset = false;
+                        _prefix = ReadPrefix(stream, (int)Math.Min(PrefixBytes, length));
+                        _creationTimeUtc = ReadCreationTimeUtc();
                         result.Reset = true;
                     }
 
@@ -151,7 +188,55 @@ namespace WOTBO.Services.Logging
             _store.Clear();
             _pending.Length = 0;
             _offset = 0;
+            _prefix = new byte[0];
             _decoder = CreateDecoder();
+        }
+
+        private DateTime ReadCreationTimeUtc()
+        {
+            try
+            {
+                return File.GetCreationTimeUtc(_path);
+            }
+            catch
+            {
+                return DateTime.MinValue;
+            }
+        }
+
+        private static byte[] ReadPrefix(FileStream stream, int length)
+        {
+            if (length <= 0)
+            {
+                return new byte[0];
+            }
+
+            long position = stream.Position;
+            try
+            {
+                stream.Position = 0;
+                var buffer = new byte[length];
+                int read = 0;
+                while (read < length)
+                {
+                    int count = stream.Read(buffer, read, length - read);
+                    if (count <= 0) break;
+                    read += count;
+                }
+
+                if (read == length)
+                {
+                    return buffer;
+                }
+
+                var trimmed = new byte[read];
+                Array.Copy(buffer, trimmed, read);
+                return trimmed;
+            }
+            finally
+            {
+                stream.Position = position;
+            }
         }
 
         private void ProcessPending(List<LogEntry> added, ref bool lastChanged)

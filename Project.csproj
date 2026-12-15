@@ -111,6 +111,7 @@
     <Compile Include="Services\Network\GitHubUpdateService.cs" />
     <Compile Include="Services\Network\LatestVersionService.cs" />
     <Compile Include="Services\Network\UpdateCoordinator.cs" />
+    <Compile Include="Services\Network\BetaUpdateService.cs" />
     <Compile Include="Services\Network\NetworkService.cs" />
     <Compile Include="Services\Processes\IProcessService.cs" />
     <Compile Include="Services\Processes\ProcessOutput.cs" />

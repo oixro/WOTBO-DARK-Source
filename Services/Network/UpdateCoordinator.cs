@@ -53,12 +53,40 @@ namespace WOTBO.Services.Network
             string expectedHash = await Task.Run(() => DownloadExpectedHash());
             await Task.Run(() => DownloadNewVersion(expectedHash));
 
-            File.WriteAllText("lastchange.json", update.ChangeLog ?? string.Empty);
+            await InstallPreparedAsync(
+                Path.GetFullPath("new.exe"),
+                update.ChangeLog ?? string.Empty,
+                exename,
+                exepath,
+                contexpath);
+        }
+
+        /// <summary>
+        /// Заменить текущий exe уже подготовленным файлом (публичное или
+        /// beta-обновление) и перезапустить WOTBO. Скрипт ждёт завершения
+        /// процесса, копирует файл и удаляет временный exe.
+        /// </summary>
+        public Task InstallPreparedAsync(
+            string newExePath,
+            string changeLog,
+            string exename,
+            string exepath,
+            string contexpath)
+        {
+            string newPath = Path.GetFullPath(newExePath);
+            if (!File.Exists(newPath))
+            {
+                throw new FileNotFoundException("Нет подготовленного exe для установки.", newPath);
+            }
+
+            if (changeLog != null)
+            {
+                File.WriteAllText("lastchange.json", changeLog);
+            }
 
             string scriptPath = Path.Combine(
                 Path.GetTempPath(),
                 "wotbo-update-" + Guid.NewGuid().ToString("N") + ".cmd");
-            string newPath = Path.GetFullPath("new.exe");
             string targetPath = Path.GetFullPath(exepath);
             string contextPath = Path.GetFullPath(contexpath);
 
@@ -77,7 +105,7 @@ namespace WOTBO.Services.Network
                 "if errorlevel 1 exit /b 1\r\n" +
                 "copy /y \"%TARGET%\" \"%CONTE%\" >nul 2>&1\r\n" +
                 "del /f /q \"%NEW%\" >nul 2>&1\r\n" +
-                "del /f /q \"lastchange.json\" >nul 2>&1\r\n" +
+                (changeLog != null ? "del /f /q \"lastchange.json\" >nul 2>&1\r\n" : string.Empty) +
                 "start \"\" \"%TARGET%\"\r\n" +
                 "del /f /q \"" + scriptPath + "\" >nul 2>&1\r\n" +
                 "exit /b 0\r\n";
@@ -98,6 +126,8 @@ namespace WOTBO.Services.Network
                 _log.Error(Category, "не удалось запустить обновление", exception);
                 throw new InvalidOperationException("Не удалось запустить установку обновления.", exception);
             }
+
+            return Task.CompletedTask;
         }
 
         private string DownloadExpectedHash()

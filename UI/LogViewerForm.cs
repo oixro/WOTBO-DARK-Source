@@ -66,6 +66,7 @@ namespace WOTBO.UI
         private readonly Font _smallFont;
 
         private readonly List<LogRow> _displayedRows = new List<LogRow>();
+        private LogLevelCounts _counts = new LogLevelCounts();
         private LogTailReader _reader;
         private LogLevelFilter _selectedLevels;
         private string _searchText = string.Empty;
@@ -74,6 +75,7 @@ namespace WOTBO.UI
         private DateTime? _lastDisplayedDate;
         private bool _fileMissing;
         private bool _started;
+        private bool _copyNoticeActive;
 
         public LogViewerForm(string logFilePath)
         {
@@ -186,9 +188,19 @@ namespace WOTBO.UI
                 if (_list.AutoFollow) _newEntries = 0;
                 UpdateStatus();
             };
+            _list.CopyFailed += delegate
+            {
+                ShowNotice("Не удалось скопировать запись: буфер обмена занят", ErrorColor, true);
+            };
             _menu = new ContextMenuStrip();
             _copyEntryMenuItem = new ToolStripMenuItem("Копировать запись");
-            _copyEntryMenuItem.Click += delegate { _list.CopySelected(); };
+            _copyEntryMenuItem.Click += delegate
+            {
+                if (!_list.CopySelected() && _list.SelectedEntry != null)
+                {
+                    ShowNotice("Не удалось скопировать запись: буфер обмена занят", ErrorColor, true);
+                }
+            };
             _copyAllMenuItem = new ToolStripMenuItem("Копировать всё отфильтрованное");
             _copyAllMenuItem.Click += delegate { CopyAllVisible(); };
             _menu.Items.Add(_copyEntryMenuItem);
@@ -249,6 +261,7 @@ namespace WOTBO.UI
             _noticeTimer.Tick += delegate
             {
                 _noticeTimer.Stop();
+                _copyNoticeActive = false;
                 UpdateStatus();
             };
 
@@ -375,6 +388,7 @@ namespace WOTBO.UI
             string text = (_searchBox.Text ?? string.Empty).Trim();
             _searchText = text;
 
+            ClearNotice();
             UpdateCounts();
             RebuildView(true);
             _newEntries = 0;
@@ -388,7 +402,32 @@ namespace WOTBO.UI
                 return;
             }
 
-            LogLevelCounts counts = LogFilter.Count(_reader.Entries, _searchText);
+            _counts = LogFilter.Count(_reader.Entries, _searchText);
+            ApplyCounts();
+        }
+
+        private void AddCountsFor(IReadOnlyList<LogEntry> added)
+        {
+            if (added == null || added.Count == 0)
+            {
+                return;
+            }
+
+            for (int i = 0; i < added.Count; i++)
+            {
+                LogEntry entry = added[i];
+                if (LogFilter.Matches(entry, LogLevelFilter.None, _searchText))
+                {
+                    _counts.Add(entry);
+                }
+            }
+
+            ApplyCounts();
+        }
+
+        private void ApplyCounts()
+        {
+            LogLevelCounts counts = _counts;
             for (int i = 0; i < _chips.Count; i++)
             {
                 Chip chip = _chips[i];
@@ -564,22 +603,28 @@ namespace WOTBO.UI
 
             if (result.LastEntryChanged)
             {
-                UpdateCounts();
-                RebuildView(false);
+                int before = _displayedEntryCount;
+                AddCountsFor(result.Added);
+                RebuildView(false, true);
+                if (!_list.AutoFollow)
+                {
+                    _newEntries += Math.Max(0, _displayedEntryCount - before);
+                }
+
                 UpdateStatus();
                 return;
             }
 
             if (result.Added.Count > 0)
             {
-                UpdateCounts();
+                AddCountsFor(result.Added);
                 AppendEntries(result.Added);
             }
 
             UpdateStatus();
         }
 
-        private void RebuildView(bool resetFollow)
+        private void RebuildView(bool resetFollow, bool preserveSelection = false)
         {
             if (_reader == null)
             {
@@ -603,7 +648,7 @@ namespace WOTBO.UI
             }
 
             UpdateEmptyText();
-            _list.SetRows(_displayedRows, resetFollow);
+            _list.SetRows(_displayedRows, resetFollow, preserveSelection);
         }
 
         private void AppendEntries(IReadOnlyList<LogEntry> added)
@@ -675,23 +720,26 @@ namespace WOTBO.UI
                 return;
             }
 
-            if (_fileMissing)
+            if (!_copyNoticeActive)
             {
-                if (_reader.Entries.Count == 0)
+                if (_fileMissing)
                 {
-                    _shownLabel.Text = "Журнал пока пуст — файл ещё не создан";
-                    _shownLabel.ForeColor = MutedColor;
+                    if (_reader.Entries.Count == 0)
+                    {
+                        _shownLabel.Text = "Журнал пока пуст — файл ещё не создан";
+                        _shownLabel.ForeColor = MutedColor;
+                    }
+                    else
+                    {
+                        _shownLabel.Text = "Файл недоступен — показаны последние загруженные записи";
+                        _shownLabel.ForeColor = WarnColor;
+                    }
                 }
                 else
                 {
-                    _shownLabel.Text = "Файл недоступен — показаны последние загруженные записи";
-                    _shownLabel.ForeColor = WarnColor;
+                    _shownLabel.Text = "Показано " + _displayedEntryCount + " из " + _reader.Entries.Count;
+                    _shownLabel.ForeColor = MutedColor;
                 }
-            }
-            else
-            {
-                _shownLabel.Text = "Показано " + _displayedEntryCount + " из " + _reader.Entries.Count;
-                _shownLabel.ForeColor = MutedColor;
             }
 
             bool follow = _list.AutoFollow;
@@ -740,7 +788,14 @@ namespace WOTBO.UI
             _shownLabel.Text = text;
             _shownLabel.ForeColor = color;
             _noticeTimer.Stop();
+            _copyNoticeActive = temporary;
             if (temporary) _noticeTimer.Start();
+        }
+
+        private void ClearNotice()
+        {
+            _noticeTimer.Stop();
+            _copyNoticeActive = false;
         }
 
         private static Color Blend(Color color, Color background, float amount)
@@ -805,7 +860,8 @@ namespace WOTBO.UI
 
             public bool PreFilterMessage(ref Message message)
             {
-                if (message.Msg != WmMouseWheel || _form == null || _form.IsDisposed || !_form.Visible)
+                if (message.Msg != WmMouseWheel || _form == null || _form.IsDisposed
+                    || !_form.Visible || Form.ActiveForm != _form)
                 {
                     return false;
                 }

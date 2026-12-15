@@ -65,6 +65,31 @@ namespace WOTBO.App
         }
 
         /// <summary>
+        /// Пользователь переключился на beta-канал (обновление из master).
+        /// По умолчанию выключено.
+        /// </summary>
+        public static bool BetaChannel
+        {
+            get
+            {
+                object value = AppServices.Registry.GetValue(
+                    RegistryHive.CurrentUser,
+                    RootPath,
+                    WOTBO.Services.Registry.RegistryPaths.BetaChannel);
+
+                return value != null && Convert.ToInt32(value) == 1;
+            }
+            set
+            {
+                AppServices.Registry.WriteValue(
+                    RegistryHive.CurrentUser,
+                    RootPath,
+                    WOTBO.Services.Registry.RegistryPaths.BetaChannel,
+                    value ? 1 : 0);
+            }
+        }
+
+        /// <summary>
         /// Показывать подсказки о применённых твиках. По умолчанию выключено.
         /// </summary>
         public static bool TweakTooltipsEnabled

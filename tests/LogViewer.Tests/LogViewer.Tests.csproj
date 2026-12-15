@@ -10,6 +10,9 @@
   <ItemGroup>
     <Compile Include="Program.cs" />
     <Compile Include="../../App/Logging/LogLevel.cs" Link="App/Logging/LogLevel.cs" />
+    <Compile Include="../../App/Logging/IAppLogger.cs" Link="App/Logging/IAppLogger.cs" />
+    <Compile Include="../../App/Logging/AppLogger.cs" Link="App/Logging/AppLogger.cs" />
+    <Compile Include="../../Services/Network/BetaUpdateService.cs" Link="Services/Network/BetaUpdateService.cs" />
     <Compile Include="../../Services/Logging/LogEntry.cs" Link="Services/Logging/LogEntry.cs" />
     <Compile Include="../../Services/Logging/LogStore.cs" Link="Services/Logging/LogStore.cs" />
     <Compile Include="../../Services/Logging/LogFilter.cs" Link="Services/Logging/LogFilter.cs" />

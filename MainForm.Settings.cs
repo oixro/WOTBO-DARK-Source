@@ -1,18 +1,26 @@
 using System;
 using System.Drawing;
+using System.IO;
+using System.Threading.Tasks;
 using System.Windows.Forms;
+using WOTBO.App;
+using WOTBO.App.Logging;
+using WOTBO.Services.Network;
 using WOTBO.UI;
 
 namespace WOTBO
 {
     /// <summary>
-    /// Настройки самой WOTBO (не Windows): анимации, подсказки. Открываются
-    /// кликом по иконке или названию в шапке.
+    /// Настройки самой WOTBO (не Windows): анимации, подсказки, журнал и
+    /// переход на beta-канал. Открываются пунктом «Настройки» в левом меню.
     /// </summary>
     public partial class MainForm
     {
         private ScrollPanel panel_settings;
         private Label label_settings_title;
+        private Button settingsLogsButton;
+        private Button settingsBetaButton;
+        private bool betaUpdateBusy;
 
         private void SetupSettingsPanel()
         {
@@ -40,12 +48,219 @@ namespace WOTBO
 
             MoveToSettings(checkBox_animation, 30, 20);
             MoveToSettings(FindRollback("back_animations"), 30, 0);
+
+            settingsLogsButton = CreateSettingsButton("Открыть журнал", 104, 170);
+            settingsLogsButton.Name = "settings_logs";
+            toolTip1.SetToolTip(settingsLogsButton, "Открыть журнал WOTBO (F12)");
+            settingsLogsButton.Click += delegate
+            {
+                Log.Info("UI", "открытие журнала из настроек");
+                ShowLogViewer();
+            };
+            panel_settings.Controls.Add(settingsLogsButton);
+
+            settingsBetaButton = CreateSettingsButton("Обновиться до beta версии", 140, 190);
+            settingsBetaButton.Name = "settings_beta";
+            toolTip1.SetToolTip(
+                settingsBetaButton,
+                "Скачать последнюю beta-сборку из GitHub Actions (master) и перезапустить WOTBO");
+            settingsBetaButton.Click += SettingsBetaButton_Click;
+            panel_settings.Controls.Add(settingsBetaButton);
+
+            UpdateBetaChannelUi();
         }
 
-        private void ShowSettings()
+        private Button CreateSettingsButton(string text, int top, int width)
         {
-            ClearNavHighlight();
-            ChangePanel(panel_settings);
+            var button = new Button
+            {
+                BackColor = Color.FromArgb(44, 57, 67),
+                Cursor = SystemCursors.Hand,
+                FlatStyle = FlatStyle.Flat,
+                Font = panel_ui_1.Font,
+                ForeColor = Color.White,
+                Location = new Point(Dpi.Px(20), Dpi.Px(top)),
+                Size = new Size(Dpi.Px(width), Dpi.Px(25)),
+                TabStop = false,
+                Text = text,
+                UseVisualStyleBackColor = false,
+            };
+            button.FlatAppearance.BorderSize = 0;
+            button.FlatAppearance.MouseOverBackColor = Color.FromArgb(39, 52, 59);
+            button.FlatAppearance.MouseDownBackColor = Color.FromArgb(33, 46, 52);
+            return button;
+        }
+
+        /// <summary>Текст кнопки beta зависит от того, на каком канале WOTBO.</summary>
+        private void UpdateBetaChannelUi()
+        {
+            if (settingsBetaButton == null || settingsBetaButton.IsDisposed)
+            {
+                return;
+            }
+
+            bool beta = AppSettings.BetaChannel;
+            string text = beta ? "Обновить beta версию" : "Обновиться до beta версии";
+            settingsBetaButton.Text = text;
+
+            int measured = TextRenderer.MeasureText(text, settingsBetaButton.Font).Width;
+            int width = Math.Max(Dpi.Px(170), measured + Dpi.Px(24));
+            settingsBetaButton.Size = new Size(width, Dpi.Px(25));
+        }
+
+        private async void SettingsBetaButton_Click(object sender, EventArgs e)
+        {
+            if (betaUpdateBusy)
+            {
+                return;
+            }
+
+            bool wasBeta = AppSettings.BetaChannel;
+            string title = wasBeta ? "Обновить beta версию" : "Обновиться до beta версии";
+            string question = wasBeta
+                ? "Проверить и установить свежую beta-сборку WOTBO?"
+                : "Скачать и установить beta-версию WOTBO?";
+            DialogResult answer = MessageBox.Show(
+                question + "\n\n"
+                + "Будет загружена последняя сборка master из GitHub Actions.\n"
+                + "После установки WOTBO перезапустится. Beta может содержать ошибки.",
+                title,
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question);
+            if (answer != DialogResult.Yes)
+            {
+                return;
+            }
+
+            betaUpdateBusy = true;
+            settingsBetaButton.Enabled = false;
+            settingsBetaButton.Text = "Загрузка beta…";
+
+            string id = Guid.NewGuid().ToString("N");
+            string directory = Path.Combine(Path.GetTempPath(), "wotbo-beta-" + id);
+            string zipPath = Path.Combine(directory, "WOTBO-x64.zip");
+            string exePath = Path.Combine(directory, "WOTBO.exe");
+            bool installLaunched = false;
+
+            try
+            {
+                Directory.CreateDirectory(directory);
+
+                using (var download = new DownloadForm(title, BetaUpdateService.DownloadUrl, zipPath))
+                {
+                    download.Run();
+                    if (download.Canceled)
+                    {
+                        Log.Info("Update", "загрузка beta отменена пользователем");
+                        return;
+                    }
+
+                    if (download.Error != null)
+                    {
+                        throw new InvalidOperationException(
+                            "Не удалось скачать beta-сборку: " + download.Error.Message,
+                            download.Error);
+                    }
+                }
+
+                string extractedHash = null;
+                using (var busy = new BusyForm(title, "Распаковываем beta-сборку…"))
+                {
+                    busy.Run(delegate
+                    {
+                        extractedHash = BetaUpdateService.ExtractExecutable(zipPath, exePath);
+                    });
+
+                    if (busy.Error != null)
+                    {
+                        throw busy.Error;
+                    }
+                }
+
+                TryDeleteFile(zipPath);
+
+                string currentHash = BetaUpdateService.ComputeSha256(exepath);
+                if (string.Equals(extractedHash, currentHash, StringComparison.OrdinalIgnoreCase))
+                {
+                    Log.Info("Update", "последняя beta-сборка уже установлена (SHA-256 совпадает)");
+                    if (!AppSettings.BetaChannel)
+                    {
+                        AppSettings.BetaChannel = true;
+                        UpdateBetaChannelUi();
+                    }
+
+                    MessageBox.Show(
+                        "Установлена последняя beta-версия.\n\nНовая сборка пока не готова.",
+                        title,
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Information);
+                    return;
+                }
+
+                Log.Info(
+                    "Update",
+                    "устанавливаем beta: " + BetaUpdateService.DownloadUrl
+                    + ", SHA-256 " + extractedHash);
+
+                AppSettings.BetaChannel = true;
+                settingsBetaButton.Text = "Перезапуск…";
+                await AppServices.UpdateCoordinator.InstallPreparedAsync(
+                    exePath,
+                    null,
+                    exename,
+                    exepath,
+                    contexpath);
+                installLaunched = true;
+            }
+            catch (Exception exception)
+            {
+                Log.Error("Update", "не удалось обновить beta-версию", exception);
+                MessageBox.Show(
+                    "Не удалось обновить beta-версию.\n\n"
+                    + exception.Message
+                    + "\n\nПроверьте подключение к интернету и попробуйте позже.",
+                    title,
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+            }
+            finally
+            {
+                betaUpdateBusy = false;
+                if (!IsDisposed && !installLaunched)
+                {
+                    settingsBetaButton.Enabled = true;
+                    UpdateBetaChannelUi();
+                }
+
+                TryDeleteFile(zipPath);
+                if (!installLaunched)
+                {
+                    TryDeleteFile(exePath);
+                    TryDeleteDirectory(directory);
+                }
+            }
+        }
+
+        private static void TryDeleteFile(string path)
+        {
+            try
+            {
+                if (!string.IsNullOrEmpty(path) && File.Exists(path)) File.Delete(path);
+            }
+            catch
+            {
+            }
+        }
+
+        private static void TryDeleteDirectory(string path)
+        {
+            try
+            {
+                if (!string.IsNullOrEmpty(path) && Directory.Exists(path)) Directory.Delete(path, true);
+            }
+            catch
+            {
+            }
         }
 
         /// <summary>Перенести существующий контрол на панель настроек.</summary>

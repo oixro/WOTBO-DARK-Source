@@ -145,9 +145,7 @@ namespace WOTBO
             Log.Debug("Startup", $"ProgramLinks+Navigation: {startupWatch.ElapsedMilliseconds} мс");
 
             #region двигаем окно
-            WindowDragBehavior.Attach(new List<Control> { PanelHead });
-            WindowDragBehavior.AttachClickableDrag(LabelHead, ShowSettings);
-            WindowDragBehavior.AttachClickableDrag(logo, ShowSettings);
+            WindowDragBehavior.Attach(new List<Control> { PanelHead, LabelHead, logo });
             #endregion
             #region плавное закрытие + окраска формы
             async void Exit() { for (Opacity = 1; Opacity > .0; Opacity -= .2) await Task.Delay(7); Close(); }
@@ -259,7 +257,7 @@ namespace WOTBO
             #endregion
             #region label animations
             HoverAnimator.Attach(
-                new List<Control> { label_main, label_interface, label_gpu, label_dop, label_apps, label_cleanup, label_startup, label_progs, label_pc, label_site, label_winver, LabelHead, label_ver },
+                new List<Control> { label_main, label_interface, label_gpu, label_dop, label_apps, label_cleanup, label_startup, label_progs, label_pc, label_settings, label_site, label_winver, LabelHead, label_ver },
                 Color.FromArgb(192, 192, 192),
                 Color.FromArgb(255, 255, 255),
                 NavRestingColor);

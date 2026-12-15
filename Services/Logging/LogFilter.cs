@@ -24,6 +24,21 @@ namespace WOTBO.Services.Logging
         public int Info { get; internal set; }
         public int Debug { get; internal set; }
         public int Trace { get; internal set; }
+
+        public void Add(LogEntry entry)
+        {
+            if (entry == null) return;
+
+            Total++;
+            switch (entry.EffectiveLevel)
+            {
+                case LogLevel.Error: Error++; break;
+                case LogLevel.Warn: Warn++; break;
+                case LogLevel.Info: Info++; break;
+                case LogLevel.Debug: Debug++; break;
+                case LogLevel.Trace: Trace++; break;
+            }
+        }
     }
 
     /// <summary>Фильтр по уровню и поиск по категории/сообщению.</summary>
@@ -74,15 +89,7 @@ namespace WOTBO.Services.Logging
                     continue;
                 }
 
-                counts.Total++;
-                switch (entry.EffectiveLevel)
-                {
-                    case LogLevel.Error: counts.Error++; break;
-                    case LogLevel.Warn: counts.Warn++; break;
-                    case LogLevel.Info: counts.Info++; break;
-                    case LogLevel.Debug: counts.Debug++; break;
-                    case LogLevel.Trace: counts.Trace++; break;
-                }
+                counts.Add(entry);
             }
 
             return counts;

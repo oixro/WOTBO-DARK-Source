@@ -165,6 +165,7 @@ namespace WOTBO
             this.label_ver = new System.Windows.Forms.Label();
             this.label_interface = new System.Windows.Forms.Label();
             this.label_pc = new System.Windows.Forms.Label();
+            this.label_settings = new System.Windows.Forms.Label();
             this.back_dop_6 = new System.Windows.Forms.PictureBox();
             this.back_dop_edge = new System.Windows.Forms.PictureBox();
             this.label_msimode = new System.Windows.Forms.Label();
@@ -2024,6 +2025,7 @@ namespace WOTBO
             this.PanelMain.Controls.Add(this.label_ver);
             this.PanelMain.Controls.Add(this.label_interface);
             this.PanelMain.Controls.Add(this.label_pc);
+            this.PanelMain.Controls.Add(this.label_settings);
             this.PanelMain.Font = new System.Drawing.Font("Tahoma", 8.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
             this.PanelMain.Location = new System.Drawing.Point(0, 36);
             this.PanelMain.Name = "PanelMain";
@@ -2158,6 +2160,18 @@ namespace WOTBO
             this.label_pc.TabIndex = 29;
             this.label_pc.Text = "9. Инфо о ПК";
             this.label_pc.MouseUp += new System.Windows.Forms.MouseEventHandler(this.Label_MouseUp);
+            //
+            // label_settings
+            //
+            this.label_settings.AutoSize = true;
+            this.label_settings.Cursor = WOTBO.UI.SystemCursors.Hand;
+            this.label_settings.ForeColor = System.Drawing.Color.Silver;
+            this.label_settings.Location = new System.Drawing.Point(3, 203);
+            this.label_settings.Name = "label_settings";
+            this.label_settings.Size = new System.Drawing.Size(60, 13);
+            this.label_settings.TabIndex = 35;
+            this.label_settings.Text = "Настройки";
+            this.label_settings.MouseUp += new System.Windows.Forms.MouseEventHandler(this.Label_MouseUp);
             this.panel_dop.Controls.Add(this.back_dop_6);
             this.panel_dop.Controls.Add(this.checkBox_dwm);
             this.panel_dop.Controls.Add(this.checkBox_edge);
@@ -3158,6 +3172,7 @@ namespace WOTBO
         private System.Windows.Forms.CheckBox checkBox_move_temp;
         private System.Windows.Forms.PictureBox back_dop_movetemp;
         private System.Windows.Forms.Label label_site;
+        private System.Windows.Forms.Label label_settings;
         private System.Windows.Forms.Label label_apps;
         private System.Windows.Forms.Label label_startup;
         private System.Windows.Forms.Label label_cleanup;

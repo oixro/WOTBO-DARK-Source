@@ -858,6 +858,11 @@ namespace WOTBO
                     case UpdateStatus.Dev:
                         Log.Info("Update", "версия dev");
                         label_ver.Text = $"{version} dev";
+                        if (!AppSettings.BetaChannel)
+                        {
+                            AppSettings.BetaChannel = true;
+                            UpdateBetaChannelUi();
+                        }
                         break;
 
                     case UpdateStatus.NoInternet:

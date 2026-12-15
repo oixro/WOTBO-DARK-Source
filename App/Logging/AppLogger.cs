@@ -21,6 +21,8 @@ namespace WOTBO.App.Logging
     public sealed class AppLogger : IAppLogger
     {
         private readonly object _sync = new object();
+        private readonly object _timestampSync = new object();
+        private long _lastTimestampTicks;
         private readonly string _filePath;
         private StreamWriter _writer;
         private LogLevel _minimumLevel;
@@ -130,17 +132,17 @@ namespace WOTBO.App.Logging
             Append(FormatLeveled(LogLevel.Error, category, message, exception));
         }
 
-        private static string FormatPlain(string message)
+        private string FormatPlain(string message)
         {
-            return string.Format(CultureInfo.InvariantCulture, "{0} - {1}", Timestamp(), message);
+            return string.Format(CultureInfo.InvariantCulture, "{0} - {1}", NextTimestamp(), message);
         }
 
-        private static string FormatLeveled(LogLevel level, string category, string message, Exception exception)
+        private string FormatLeveled(LogLevel level, string category, string message, Exception exception)
         {
             string prefix = string.Format(
                 CultureInfo.InvariantCulture,
                 "{0} - [{1}] [{2}] ",
-                Timestamp(),
+                NextTimestamp(),
                 LevelName(level),
                 string.IsNullOrEmpty(category) ? "App" : category);
 
@@ -166,10 +168,33 @@ namespace WOTBO.App.Logging
             }
         }
 
-        private static string Timestamp()
+        /// <summary>
+        /// Уникальная метка времени для каждой записи. DateTime.Now имеет
+        /// разрешение около миллисекунды, а формат хранит 0,1 мс, поэтому
+        /// быстрые вызовы из одной категории могли получить одинаковый
+        /// префикс и склеиться при разборе. Сдвигаем метку на один шаг
+        /// формата (0,1 мс), если время ещё не продвинулось.
+        /// </summary>
+        private string NextTimestamp()
         {
-            // Формат сохранён прежним, включая четыре знака после точки.
-            return DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.ffff", CultureInfo.InvariantCulture);
+            lock (_timestampSync)
+            {
+                long nowTicks = DateTime.Now.Ticks;
+                long minimumTicks = _lastTimestampTicks == 0
+                    ? 0
+                    : _lastTimestampTicks + TimeSpan.TicksPerMillisecond / 10L;
+                if (nowTicks < minimumTicks)
+                {
+                    nowTicks = minimumTicks;
+                }
+
+                _lastTimestampTicks = nowTicks;
+
+                // Формат сохранён прежним, включая четыре знака после точки.
+                return new DateTime(nowTicks).ToString(
+                    "yyyy-MM-dd HH:mm:ss.ffff",
+                    CultureInfo.InvariantCulture);
+            }
         }
 
         private static string LevelName(LogLevel level)
