@@ -59,7 +59,7 @@ namespace WOTBO.Services.State
 
         /// <summary>
         /// Твики, у которых бэкап принципиально невозможен или бессмысленен:
-        /// DISM/сжатие/очистки/powercfg. Для них хранится только время
+        /// DISM/сжатие/односторонние операции. Для них хранится только время
         /// применения, без data.
         /// </summary>
         private static readonly HashSet<string> NoBackupTweaks =
@@ -67,7 +67,6 @@ namespace WOTBO.Services.State
             {
                 "main.reservedstorage",
                 "main.hibernate",
-                "main.powerscheme",
                 "gpu.ansel",
                 "gpu.directplay",
                 "ui.animations",
@@ -76,7 +75,6 @@ namespace WOTBO.Services.State
                 "ui.tweakTooltips",
                 "ui.tooltips",
                 "extra.onedrive",
-                "extra.compactos",
             };
 
         /// <summary>Может ли твик иметь бэкап значений/файлов.</summary>
@@ -327,8 +325,21 @@ namespace WOTBO.Services.State
                     return true;
                 }
 
-                _log.Error(LogCategory, $"для {tweakId} нет сохранённого бэкапа — откат невозможен", null);
-                return false;
+                if (HasStoredBackup(tweakId))
+                {
+                    _log.Error(LogCategory, $"бэкап {tweakId} повреждён или пуст — откат невозможен, бэкап сохранён", null);
+                    return false;
+                }
+
+                // Твик применён старой версией без data-бэкапа. Штатный
+                // Rollback твика уже выполнился (значения по умолчанию,
+                // удаление или свой fallback); не оставляем пользователя
+                // с вечной ошибкой и закрываем состояние.
+                _log.Warn(
+                    LogCategory,
+                    $"для {tweakId} нет сохранённого бэкапа (старая версия) — состояние очищено после штатного отката");
+                Remove(tweakId);
+                return true;
             }
 
             int errors = 0;

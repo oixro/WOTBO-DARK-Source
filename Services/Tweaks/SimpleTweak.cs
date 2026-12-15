@@ -107,7 +107,18 @@ namespace WOTBO.Services.Tweaks
 
         public override void Rollback(TweakContext context)
         {
-            // Прежние значения возвращает бэкап TweakScope.
+            // При наличии бэкапа точные прежние значения вернёт TweakScope.
+            // Для старых установок без бэкапа удаляем записанные значения —
+            // Windows вернётся к значениям по умолчанию.
+            if (context.Store.HasBackup(Id))
+            {
+                return;
+            }
+
+            foreach (TweakValue value in _definition.Values)
+            {
+                context.Registry.DeleteValue(value.Hive, value.Path, value.Name);
+            }
         }
     }
 

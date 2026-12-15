@@ -74,7 +74,21 @@ namespace WOTBO.Services.Tweaks
 
         public override void Rollback(TweakContext context)
         {
-            // Прежнюю строку вернёт бэкап TweakScope.
+            if (context.Store.HasBackup(Id))
+            {
+                // Прежнюю строку вернёт бэкап TweakScope.
+                return;
+            }
+
+            // Старая установка без бэкапа: выключаем только наш токен,
+            // остальные настройки DirectX не трогаем.
+            string updated = SetToken(CurrentSettings(context), FlipToken, "0");
+            context.Registry.WriteValue(
+                RegistryHive.CurrentUser,
+                RegistryPaths.DirectXUserGpuPreferences,
+                RegistryPaths.DirectXUserGlobalSettings,
+                updated,
+                RegistryValueKind.String);
         }
 
         private static string CurrentSettings(TweakContext context)

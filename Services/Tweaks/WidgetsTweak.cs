@@ -52,7 +52,15 @@ namespace WOTBO.Services.Tweaks
 
         public override void Rollback(TweakContext context)
         {
-            // Политику и (если записалась) кнопку вернёт бэкап TweakScope.
+            if (context.Store.HasBackup(Id))
+            {
+                // Политику и (если записалась) кнопку вернёт бэкап TweakScope.
+                return;
+            }
+
+            // Старая установка без бэкапа: убираем только записанные значения.
+            context.Registry.DeleteValue(RegistryHive.LocalMachine, Policy, PolicyName);
+            context.Registry.DeleteValue(RegistryHive.CurrentUser, Advanced, ButtonName);
         }
     }
 }

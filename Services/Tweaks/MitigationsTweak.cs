@@ -49,7 +49,10 @@ namespace WOTBO.Services.Tweaks
             context.Registry.DeleteValue(RegistryHive.LocalMachine, RegistryPaths.MemoryManagement, "EnableCfg");
             context.Registry.DeleteValue(RegistryHive.LocalMachine, RegistryPaths.Kernel, "ProtectionMode");
             context.Registry.DeleteValue(RegistryHive.LocalMachine, RegistryPaths.Kernel, "DisableExceptionChainValidation");
-            context.Registry.DeleteKey(RegistryHive.LocalMachine, RegistryPaths.DeviceGuardHvci);
+
+            // Не удаляем ветку целиком: в ней могут быть чужие значения.
+            // Трогаем только то значение, которое писали при применении.
+            context.Registry.DeleteValue(RegistryHive.LocalMachine, RegistryPaths.DeviceGuardHvci, "Enabled");
         }
     }
 }

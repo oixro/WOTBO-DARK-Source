@@ -66,6 +66,24 @@ namespace WOTBO.Services.Tweaks
             string saved = context.Store.ReadExtra(Id, SavedExtra) as string;
             if (string.IsNullOrEmpty(saved))
             {
+                // Старая установка без Extra/бэкапа: возвращаем службам
+                // известный штатный тип запуска, если они были отключены.
+                if (!context.Store.HasBackup(Id))
+                {
+                    foreach (string name in Services)
+                    {
+                        object current = context.Registry.GetValue(
+                            RegistryHive.LocalMachine, ServicesKey + name, "Start");
+                        if (current != null && ToInt(current) == Disabled)
+                        {
+                            int fallback = DefaultStart(name);
+                            context.Registry.WriteValue(
+                                RegistryHive.LocalMachine, ServicesKey + name, "Start", fallback, RegistryValueKind.DWord);
+                            context.Processes.StartCaptured("sc start " + name + " >nul 2>&1");
+                        }
+                    }
+                }
+
                 return;
             }
 
@@ -89,6 +107,12 @@ namespace WOTBO.Services.Tweaks
 
                 context.Processes.StartCaptured("sc start " + name + " >nul 2>&1");
             }
+        }
+
+        /// <summary>Штатный тип запуска для старой установки без сохранённого Extra.</summary>
+        protected virtual int DefaultStart(string name)
+        {
+            return 2;
         }
 
         private static int ToInt(object value)

@@ -102,8 +102,38 @@ namespace WOTBO.Services.Tweaks
 
         public override void Rollback(TweakContext context)
         {
-            // Ветки и файл восстанавливает бэкап TweakScope: скрипт был
-            // записан через BackupFile, поэтому при откате он удаляется.
+            if (context.Store.HasBackup(Id))
+            {
+                // Ветки и файл восстанавливает бэкап TweakScope: скрипт был
+                // записан через BackupFile, поэтому при откате он удаляется.
+                return;
+            }
+
+            // Старая установка без бэкапа: возвращаем стандартные обработчики.
+            foreach (TweakValue item in Items)
+            {
+                context.Registry.DeleteValue(item.Hive, item.Path, item.Name);
+            }
+
+            context.Registry.WriteValue(
+                RegistryHive.LocalMachine,
+                SendTo,
+                string.Empty,
+                "{e2bf9676-5f8f-435c-97eb-11607a5bedf7}",
+                RegistryValueKind.String);
+            context.Registry.DeleteKey(RegistryHive.LocalMachine, ShortcutVerb);
+
+            try
+            {
+                if (File.Exists(ShortcutScript))
+                {
+                    File.Delete(ShortcutScript);
+                }
+            }
+            catch (Exception exception)
+            {
+                context.Log.Warn("Tweak:ui.cleancontext", "не удалось удалить скрипт: " + exception.Message);
+            }
         }
 
         private static void WriteShortcutScript(TweakContext context)

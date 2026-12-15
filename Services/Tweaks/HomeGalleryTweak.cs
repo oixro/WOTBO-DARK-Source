@@ -36,7 +36,8 @@ namespace WOTBO.Services.Tweaks
 
         public override void Apply(TweakContext context)
         {
-            context.BackupRegistryKey(RegistryHive.LocalMachine, RegistryPaths.Explorer);
+            // Ветку Explorer целиком не экспортируем: она огромная и общая.
+            // Значение HubMode сохраняется автоматически как RegistryBackupValue.
             context.BackupRegistryKey(RegistryHive.ClassesRoot, RegistryPaths.HomeGalleryClsid);
             context.BackupRegistryKey(RegistryHive.CurrentUser, RegistryPaths.GalleryClsid);
 

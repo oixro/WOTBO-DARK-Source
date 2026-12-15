@@ -68,19 +68,26 @@ namespace WOTBO.Services.Tweaks
         public override void Rollback(TweakContext context)
         {
             string saved = context.Store.ReadExtra(Id, ListExtra) as string;
-            if (string.IsNullOrEmpty(saved))
+            var paths = new List<string>();
+
+            if (!string.IsNullOrEmpty(saved))
             {
-                return;
+                foreach (string name in saved.Split(';'))
+                {
+                    if (!string.IsNullOrEmpty(name))
+                    {
+                        paths.Add(Interfaces + "\\" + name);
+                    }
+                }
+            }
+            else if (!context.Store.HasBackup(Id))
+            {
+                // Старая установка без Extra/бэкапа: чистим активные интерфейсы.
+                paths.AddRange(ActiveInterfaces(context));
             }
 
-            foreach (string name in saved.Split(';'))
+            foreach (string path in paths)
             {
-                if (string.IsNullOrEmpty(name))
-                {
-                    continue;
-                }
-
-                string path = Interfaces + "\\" + name;
                 context.Registry.DeleteValue(RegistryHive.LocalMachine, path, AckName);
                 context.Registry.DeleteValue(RegistryHive.LocalMachine, path, DelayName);
             }

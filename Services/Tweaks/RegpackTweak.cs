@@ -61,18 +61,9 @@ namespace WOTBO.Services.Tweaks
             }
             else
             {
-                // В regpack.zip нет restore\win11widgets_restore.bat — если
-                // файла нет, это не ошибка, остальное откатывается бэкапом.
-                string widgets = Path.Combine(root, "restore", "win11widgets_restore.bat");
-                if (File.Exists(widgets))
-                {
-                    RunBatch(context, widgets);
-                }
-                else
-                {
-                    context.Log.Info("Tweak:main.regpack", "win11widgets_restore.bat отсутствует в архиве — пропуск");
-                }
-
+                // В regpack.zip нет win11widgets_restore.bat: на Win11
+                // откатываем только существующий w11_AIO_RESTORE.reg.
+                // Точные прежние значения (включая виджеты) вернёт бэкап.
                 RunReg(context, Path.Combine(root, "w11", "w11_AIO_RESTORE.reg"), true, false);
             }
 
@@ -119,16 +110,5 @@ namespace WOTBO.Services.Tweaks
             }
         }
 
-        private static void RunBatch(TweakContext context, string path)
-        {
-            var result = context.Processes
-                .RunAsync("cmd.exe", "/c \"" + path + "\"", 120000, null)
-                .GetAwaiter()
-                .GetResult();
-            if (result.ExitCode != 0)
-            {
-                context.Log.Warn("Tweak:main.regpack", "батник завершился с кодом " + result.ExitCode + ": " + path);
-            }
-        }
     }
 }

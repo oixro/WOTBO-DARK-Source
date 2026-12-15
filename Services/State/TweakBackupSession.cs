@@ -132,6 +132,14 @@ namespace WOTBO.Services.State
 
         public void Record(RegistryValueSnapshot before)
         {
+            // Служебные ключи состояния WOTBO (включая WriteExtra) не являются
+            // системными изменениями твика: их не надо сохранять и тем более
+            // восстанавливать при откате.
+            if (before.Hive == RegistryHive.CurrentUser && IsStateKey(before.KeyPath))
+            {
+                return;
+            }
+
             string key = string.Format(
                 CultureInfo.InvariantCulture,
                 "{0}\\{1}\\{2}",
@@ -147,6 +155,13 @@ namespace WOTBO.Services.State
             }
 
             _values.Add(RegistryBackupValue.FromSnapshot(before));
+        }
+
+        private static bool IsStateKey(string keyPath)
+        {
+            string path = (keyPath ?? string.Empty).Trim('\\');
+            return path.Equals(RegistryPaths.BackupsRoot, StringComparison.OrdinalIgnoreCase)
+                || path.StartsWith(RegistryPaths.BackupsRoot + "\\", StringComparison.OrdinalIgnoreCase);
         }
 
         /// <summary>

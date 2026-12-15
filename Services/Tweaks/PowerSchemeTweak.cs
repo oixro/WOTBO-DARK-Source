@@ -1,10 +1,9 @@
 using System;
 using System.IO;
-using System.Linq;
-using System.Reflection;
 using System.Text.RegularExpressions;
 using System.Threading;
 using Microsoft.Win32;
+using WOTBO.Services.Processes;
 using Win32Registry = Microsoft.Win32.Registry;
 
 namespace WOTBO.Services.Tweaks
@@ -12,23 +11,23 @@ namespace WOTBO.Services.Tweaks
     /// <summary>
     /// Схема питания (U)_Shingeki_no_Windows_8.0.
     ///
-    /// Ветка <c>PowerSchemes</c> закрыта даже для администратора, поэтому
-    /// .reg импортируется одноразовой задачей от SYSTEM, после чего схема
-    /// активируется через powercfg. Откат возвращает прежнюю схему и удаляет
-    /// импортированную.
+    /// Ветка PowerSchemes защищена, поэтому .reg импортируется одноразовой
+    /// задачей от SYSTEM. Бэкап фиксирует отсутствие/состояние ветки схемы
+    /// (целиком), а также прежнюю активную схему в Extra. Откат возвращает
+    /// прежнюю схему, удаляет импортированную и проверяет результат.
     /// </summary>
     public sealed class PowerSchemeTweak : TweakBase
     {
+        private const string LogName = "Tweak:main.powerscheme";
         private const string SchemeGuid = "f11ccd69-bf9c-459c-9114-66ebd91073e8";
         private const string PreviousName = "previousScheme";
         private const string PowerSchemes = @"SYSTEM\CurrentControlSet\Control\Power\User\PowerSchemes";
         private const string SchemeKey = PowerSchemes + @"\" + SchemeGuid;
-        private const string ResourceSuffix = "scheme_shingeki.reg";
         private const string RestoreSchemeGuid = "381b4222-f694-41f0-9685-ff5bb260df2e";
-
-        /// <summary>Имя схемы из .reg — используется, если GUID не совпал.</summary>
         private const string SchemeName = "Shingeki_no_Windows";
-        private const string HighPerformanceGuid = "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c";
+        private const string HelperTask = @"\WOTBO\PowerSchemeHelper";
+
+        private const int ProcessTimeoutMs = 30000;
 
         public override string Id
         {
@@ -42,14 +41,9 @@ namespace WOTBO.Services.Tweaks
 
         public override TweakState Detect(TweakContext context)
         {
-            // Сначала реестр: Windows сама хранит GUID активной схемы.
-            // Это мгновенно и не зависит от языка/поведения powercfg.
             string active = ActiveSchemeFromRegistry(context);
-
             if (!string.IsNullOrEmpty(active))
             {
-                context.Log.Debug("Tweak:main.powerscheme", "active(reg)=" + active);
-
                 if (string.Equals(active, SchemeGuid, StringComparison.OrdinalIgnoreCase))
                 {
                     return TweakState.Applied;
@@ -58,18 +52,12 @@ namespace WOTBO.Services.Tweaks
                 string name = SchemeNameOf(context, active);
                 if (name != null && name.IndexOf(SchemeName, StringComparison.OrdinalIgnoreCase) >= 0)
                 {
-                    context.Log.Debug("Tweak:main.powerscheme", "схема найдена по имени: " + name);
                     return TweakState.Applied;
                 }
             }
 
-            // Запасной путь — powercfg, как раньше.
             string output = GetActiveSchemeOutput(context);
             string fromPowerCfg = GuidOf(output);
-
-            context.Log.Debug(
-                "Tweak:main.powerscheme",
-                "active(powercfg)=" + (fromPowerCfg ?? "?") + ", expected=" + SchemeGuid);
 
             if (string.Equals(fromPowerCfg, SchemeGuid, StringComparison.OrdinalIgnoreCase))
             {
@@ -122,111 +110,282 @@ namespace WOTBO.Services.Tweaks
         public override void Apply(TweakContext context)
         {
             string previous = GetActiveScheme(context);
-            if (!string.IsNullOrEmpty(previous))
+            if (string.IsNullOrEmpty(previous) || string.Equals(previous, SchemeGuid, StringComparison.OrdinalIgnoreCase))
             {
-                context.Store.WriteExtra(Id, PreviousName, previous);
+                // Схема уже активна (повторное применение после старой версии):
+                // не сохраняем её саму как «прежнюю», иначе откат не сможет
+                // удалить активную схему.
+                string saved = context.Store.ReadExtra(Id, PreviousName) as string;
+                previous = !string.IsNullOrEmpty(saved)
+                    && !string.Equals(saved, SchemeGuid, StringComparison.OrdinalIgnoreCase)
+                    ? saved
+                    : RestoreSchemeGuid;
+                context.Log.Warn(LogName, "прежняя схема не определена — откат вернёт сбалансированную");
             }
+
+            context.Store.WriteExtra(Id, PreviousName, previous);
 
             string path = Path.Combine(context.Workspace.Root, "scheme_shingeki.reg");
             if (!WriteSchemeFile(path, context))
             {
-                return;
+                throw new TweakApplyException(
+                    "Не удалось извлечь встроенный файл схемы питания (scheme_shingeki.reg).");
             }
 
-            // Ветки схемы до импорта нет — бэкап зафиксирует это и откат удалит её.
-            context.BackupRegistryKey(RegistryHive.LocalMachine, SchemeKey);
-
-            // Ветка PowerSchemes защищена: regedit от администратора получает
-            // "Access is denied". Импорт делаем задачей от SYSTEM.
-            RunAsSystem(context, "regedit.exe /s \"" + path + "\"");
-            WaitForKey(context);
-
-            if (!SchemeExists(context))
+            // Для новой установки ветки схемы нет — экспорт зафиксирует это,
+            // и откат удалит созданную ветку. Если схема уже была (старая
+            // версия WOTBO), не экспортируем её как «пользовательскую»:
+            // откат всё равно должен удалить схему WOTBO, а не вернуть её.
+            if (!RegistryKeyExists(context))
             {
-                context.Log.Warn("Tweak:main.powerscheme", "схема не появилась после импорта .reg");
-                return;
+                context.BackupRegistryKey(RegistryHive.LocalMachine, SchemeKey);
+            }
+            else
+            {
+                context.Log.Info(LogName, "ветка схемы уже существует (старая установка) — экспорт ветки пропущен");
             }
 
-            Run(context, "-setactive " + SchemeGuid);
-
-            if (!IsActive(context, SchemeGuid))
+            try
             {
-                context.Log.Warn("Tweak:main.powerscheme", "не удалось активировать схему");
-
-                if (!TrySetActive(context, HighPerformanceGuid))
+                if (!RunAsSystem(context, "regedit.exe /s \"" + path + "\""))
                 {
-                    TrySetActive(context, RestoreSchemeGuid);
+                    throw new TweakApplyException(
+                        "Не удалось импортировать схему питания от SYSTEM (regedit).");
                 }
+
+                if (!WaitForKey(context, false))
+                {
+                    throw new TweakApplyException(
+                        "Схема питания не появилась в реестре после импорта.");
+                }
+
+                SetActiveOrThrow(context, SchemeGuid);
+            }
+            catch
+            {
+                // Частичное применение не оставляем: возвращаем прежнюю схему
+                // и убираем импортированную.
+                try
+                {
+                    RestorePreviousAndDelete(context, previous);
+                }
+                catch (Exception cleanup)
+                {
+                    context.Log.Error(LogName, "не удалось отменить частичное применение схемы", cleanup);
+                }
+
+                throw;
             }
         }
 
         public override void Rollback(TweakContext context)
         {
             string previous = context.Store.ReadExtra(Id, PreviousName) as string;
+            if (string.Equals(previous, SchemeGuid, StringComparison.OrdinalIgnoreCase))
+            {
+                previous = null;
+            }
 
-            if (string.IsNullOrEmpty(previous) || !TrySetActive(context, previous))
+            if (!TrySetActive(context, previous))
+            {
+                if (!TrySetActive(context, RestoreSchemeGuid))
+                {
+                    throw new TweakApplyException(
+                        "Не удалось вернуть прежнюю схему питания (powercfg -setactive).");
+                }
+            }
+
+            DeleteImportedScheme(context);
+        }
+
+        private static void RestorePreviousAndDelete(TweakContext context, string previous)
+        {
+            if (!TrySetActive(context, previous))
             {
                 TrySetActive(context, RestoreSchemeGuid);
             }
 
-            if (RegistryKeyExists(context))
+            if (SchemeExists(context) || RegistryKeyExists(context))
             {
-                Run(context, "-delete " + SchemeGuid);
+                DeleteImportedScheme(context);
+            }
+        }
+
+        private static void DeleteImportedScheme(TweakContext context)
+        {
+            // Активную схему powercfg -delete не удаляет: сначала уходим
+            // на другую схему.
+            if (IsActive(context, SchemeGuid))
+            {
+                if (!TrySetActive(context, RestoreSchemeGuid))
+                {
+                    throw new TweakApplyException(
+                        "Не удалось переключиться со схемы WOTBO перед её удалением.");
+                }
+            }
+
+            if (SchemeExists(context))
+            {
+                ProcessOutput delete = RunPowercfg(context, "-delete " + SchemeGuid);
+                if (delete.ExitCode != 0)
+                {
+                    context.Log.Warn(LogName, "powercfg -delete завершился с кодом " + delete.ExitCode + ": " + delete.Text);
+                }
             }
 
             if (RegistryKeyExists(context))
             {
-                RunAsSystem(context, "reg.exe delete \"HKLM\\" + SchemeKey + "\" /f");
+                if (!RunAsSystem(context, "reg.exe delete \"HKLM\\" + SchemeKey + "\" /f"))
+                {
+                    context.Log.Warn(LogName, "не удалось удалить ключ схемы от SYSTEM");
+                }
+
                 WaitForKey(context, true);
+            }
+
+            if (RegistryKeyExists(context))
+            {
+                throw new TweakApplyException(
+                    "Импортированная схема питания осталась в реестре — откат не завершён.");
             }
         }
 
         /// <summary>
         /// Выполнить команду от SYSTEM через одноразовую задачу: ключи
-        /// PowerSchemes недоступны даже администратору.
+        /// PowerSchemes недоступны даже администратору. Возвращает false,
+        /// если задачу не удалось создать или запустить.
         /// </summary>
-        private static void RunAsSystem(TweakContext context, string command)
+        private static bool RunAsSystem(TweakContext context, string command)
         {
-            const string taskName = @"\WOTBO\PowerSchemeHelper";
             string runner = Path.Combine(context.Workspace.Root, "powerscheme-helper.cmd");
 
             try
             {
+                Directory.CreateDirectory(context.Workspace.Root);
                 File.WriteAllText(runner, "@echo off\r\n" + command + "\r\n");
 
-                context.Processes
-                    .ReadOutputAsync("schtasks.exe", "/create /tn \"" + taskName + "\" /tr \"" + runner + "\" /sc once /st 23:59 /ru SYSTEM /f")
+                // Задача создаётся через XML, чтобы разрешить запуск от
+                // батареи: обычный schtasks /create ставит
+                // DisallowStartIfOnBatteries=true, и на ноутбуках/VM задача
+                // остаётся в очереди и никогда не выполняется.
+                string taskXml = Path.Combine(context.Workspace.Root, "powerscheme-task.xml");
+                File.WriteAllText(taskXml, BuildTaskXml(runner), System.Text.Encoding.Unicode);
+
+                ProcessOutput create = context.Processes
+                    .RunAsync(
+                        "schtasks.exe",
+                        "/create /tn \"" + HelperTask + "\" /xml \"" + taskXml + "\" /f",
+                        ProcessTimeoutMs,
+                        null)
                     .GetAwaiter()
                     .GetResult();
 
-                context.Processes
-                    .ReadOutputAsync("schtasks.exe", "/run /tn \"" + taskName + "\"")
+                if (create.ExitCode != 0)
+                {
+                    context.Log.Error(
+                        LogName,
+                        "schtasks /create завершился с кодом " + create.ExitCode + ": " + create.Text,
+                        null);
+                    return false;
+                }
+
+                ProcessOutput run = context.Processes
+                    .RunAsync(
+                        "schtasks.exe",
+                        "/run /tn \"" + HelperTask + "\"",
+                        ProcessTimeoutMs,
+                        null)
                     .GetAwaiter()
                     .GetResult();
+
+                if (run.ExitCode != 0)
+                {
+                    context.Log.Error(
+                        LogName,
+                        "schtasks /run завершился с кодом " + run.ExitCode + ": " + run.Text,
+                        null);
+                    TryDeleteHelperTask(context);
+                    return false;
+                }
+
+                return true;
             }
             catch (Exception exception)
             {
-                context.Log.Error("Tweak:main.powerscheme", "не удалось выполнить команду от SYSTEM", exception);
+                context.Log.Error(LogName, "не удалось выполнить команду от SYSTEM", exception);
+                TryDeleteHelperTask(context);
+                return false;
             }
         }
 
-        private static void WaitForKey(TweakContext context, bool absent = false)
+        private static string BuildTaskXml(string runner)
         {
+            string escaped = (runner ?? string.Empty)
+                .Replace("&", "&amp;")
+                .Replace("<", "&lt;")
+                .Replace(">", "&gt;")
+                .Replace("\"", "&quot;");
+
+            return
+                "<?xml version=\"1.0\" encoding=\"UTF-16\"?>\r\n" +
+                "<Task version=\"1.3\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">\r\n" +
+                "  <Principals>\r\n" +
+                "    <Principal id=\"Author\">\r\n" +
+                "      <UserId>S-1-5-18</UserId>\r\n" +
+                "      <RunLevel>HighestAvailable</RunLevel>\r\n" +
+                "    </Principal>\r\n" +
+                "  </Principals>\r\n" +
+                "  <Settings>\r\n" +
+                "    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>\r\n" +
+                "    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>\r\n" +
+                "    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>\r\n" +
+                "    <IdleSettings>\r\n" +
+                "      <Duration>PT10M</Duration>\r\n" +
+                "      <WaitTimeout>PT1H</WaitTimeout>\r\n" +
+                "      <StopOnIdleEnd>true</StopOnIdleEnd>\r\n" +
+                "      <RestartOnIdle>false</RestartOnIdle>\r\n" +
+                "    </IdleSettings>\r\n" +
+                "    <UseUnifiedSchedulingEngine>true</UseUnifiedSchedulingEngine>\r\n" +
+                "  </Settings>\r\n" +
+                "  <Triggers />\r\n" +
+                "  <Actions Context=\"Author\">\r\n" +
+                "    <Exec>\r\n" +
+                "      <Command>cmd.exe</Command>\r\n" +
+                "      <Arguments>/c \"" + escaped + "\"</Arguments>\r\n" +
+                "    </Exec>\r\n" +
+                "  </Actions>\r\n" +
+                "</Task>\r\n";
+        }
+
+        private static bool WaitForKey(TweakContext context, bool absent)
+        {
+            bool result = false;
             for (int i = 0; i < 75; i++)
             {
                 bool exists = RegistryKeyExists(context);
                 if (absent ? !exists : exists)
                 {
+                    result = true;
                     break;
                 }
 
                 Thread.Sleep(200);
             }
 
+            TryDeleteHelperTask(context);
+            return result;
+        }
+
+        private static void TryDeleteHelperTask(TweakContext context)
+        {
             try
             {
                 context.Processes
-                    .ReadOutputAsync("schtasks.exe", "/delete /tn \"\\WOTBO\\PowerSchemeHelper\" /f")
+                    .RunAsync(
+                        "schtasks.exe",
+                        "/delete /tn \"" + HelperTask + "\" /f",
+                        ProcessTimeoutMs,
+                        null)
                     .GetAwaiter()
                     .GetResult();
             }
@@ -261,18 +420,17 @@ namespace WOTBO.Services.Tweaks
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(path));
 
-                // .reg хранится в Resources\payload.zip (13 КБ текста).
                 if (WOTBO.App.EmbeddedPayload.Extract("scheme_shingeki.reg", path))
                 {
                     return true;
                 }
 
-                context.Log.Warn("Tweak:main.powerscheme", "встроенный .reg схемы не найден");
+                context.Log.Warn(LogName, "встроенный .reg схемы не найден");
                 return false;
             }
             catch (Exception exception)
             {
-                context.Log.Error("Tweak:main.powerscheme", "не удалось записать .reg схемы", exception);
+                context.Log.Error(LogName, "не удалось записать .reg схемы", exception);
                 return false;
             }
         }
@@ -284,8 +442,30 @@ namespace WOTBO.Services.Tweaks
                 return false;
             }
 
-            Run(context, "-setactive " + guid);
+            ProcessOutput output = RunPowercfg(context, "-setactive " + guid);
+            if (output.ExitCode != 0)
+            {
+                context.Log.Warn(LogName, "powercfg -setactive завершился с кодом " + output.ExitCode + ": " + output.Text);
+                return false;
+            }
+
             return IsActive(context, guid);
+        }
+
+        private static void SetActiveOrThrow(TweakContext context, string guid)
+        {
+            if (!SchemeExists(context, guid))
+            {
+                throw new TweakApplyException("Схема питания отсутствует в реестре: " + guid);
+            }
+
+            ProcessOutput output = RunPowercfg(context, "-setactive " + guid);
+            if (output.ExitCode != 0 || !IsActive(context, guid))
+            {
+                throw new TweakApplyException(
+                    "Не удалось активировать схему питания (код " + output.ExitCode + ").\n" +
+                    output.Text);
+            }
         }
 
         private static bool IsActive(TweakContext context, string guid)
@@ -326,11 +506,7 @@ namespace WOTBO.Services.Tweaks
             return GuidOf(GetActiveSchemeOutput(context));
         }
 
-        /// <summary>
-        /// Вывод powercfg локализован: на русской Windows это
-        /// «GUID схемы электропитания: ...», поэтому ищем просто GUID,
-        /// а не английское «GUID:».
-        /// </summary>
+        /// <summary>Вывод powercfg локализован, поэтому ищем просто GUID.</summary>
         private static string GuidOf(string output)
         {
             Match match = Regex.Match(
@@ -340,17 +516,19 @@ namespace WOTBO.Services.Tweaks
             return match.Success ? match.Value : null;
         }
 
-        private static void Run(TweakContext context, string arguments)
+        private static ProcessOutput RunPowercfg(TweakContext context, string arguments)
         {
-            string output = context.Processes
-                .ReadOutputAsync("powercfg.exe", arguments)
+            ProcessOutput output = context.Processes
+                .RunAsync("powercfg.exe", arguments, ProcessTimeoutMs, null)
                 .GetAwaiter()
                 .GetResult();
 
-            if (!string.IsNullOrWhiteSpace(output))
+            if (!string.IsNullOrWhiteSpace(output.Text))
             {
-                context.Log.Debug("Tweak:main.powerscheme", output.Trim());
+                context.Log.Debug(LogName, output.Text.Trim());
             }
+
+            return output;
         }
     }
 }

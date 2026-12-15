@@ -25,5 +25,15 @@ namespace WOTBO.Services.Tweaks
         {
             get { return Names; }
         }
+
+        protected override int DefaultStart(string name)
+        {
+            if (string.Equals(name, "DiagTrack", System.StringComparison.OrdinalIgnoreCase))
+            {
+                return 2;
+            }
+
+            return 3;
+        }
     }
 }
