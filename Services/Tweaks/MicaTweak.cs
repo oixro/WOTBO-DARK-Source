@@ -1,14 +1,15 @@
 using System.IO;
 using System.IO.Compression;
 using System.Threading;
+using WOTBO.App;
 
 namespace WOTBO.Services.Tweaks
 {
     /// <summary>Прозрачный проводник (ExplorerBlurMica).</summary>
     public sealed class MicaTweak : TweakBase
     {
-        private const string Dll = @"C:\Windows\ExplorerBlurMica.dll";
-        private const string Config = @"C:\Windows\config.ini";
+        private static readonly string Dll = Path.Combine(AppPaths.Windows, "ExplorerBlurMica.dll");
+        private static readonly string Config = Path.Combine(AppPaths.Windows, "config.ini");
 
         public override string Id { get { return "ui.mica"; } }
         public override string Category { get { return "UI"; } }
@@ -43,13 +44,13 @@ namespace WOTBO.Services.Tweaks
             File.Copy(Path.Combine(root, "Release", "ExplorerBlurMica.dll"), Dll, true);
             File.Copy(Path.Combine(root, "Release", "config.ini"), Config, true);
             context.Processes.StartCaptured(
-                "regsvr32 /s C:\\Windows\\ExplorerBlurMica.dll & taskkill /f /im explorer.exe & explorer.exe & timeout /t 1 & explorer.exe");
+                "regsvr32 /s \"" + Dll + "\" & taskkill /f /im explorer.exe & explorer.exe & timeout /t 1 & explorer.exe");
         }
 
         public override void Rollback(TweakContext context)
         {
             context.Processes.StartCaptured(
-                "regsvr32 /s /u C:\\Windows\\ExplorerBlurMica.dll & taskkill /f /im explorer.exe & explorer.exe & timeout /t 1 & explorer.exe");
+                "regsvr32 /s /u \"" + Dll + "\" & taskkill /f /im explorer.exe & explorer.exe & timeout /t 1 & explorer.exe");
             Thread.Sleep(1000);
             if (File.Exists(Dll)) File.Delete(Dll);
             if (File.Exists(Config)) File.Delete(Config);

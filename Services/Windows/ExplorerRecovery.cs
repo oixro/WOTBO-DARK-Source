@@ -20,7 +20,7 @@ namespace WOTBO.Services.Windows
     {
         private const string Category = "Recovery";
         private const string InProcKey = @"CLSID\{6480100b-5a83-4d1e-9f69-8ae5a88e9a33}\InProcServer32";
-        private const string FileExplorerDll = @"C:\Windows\System32\Windows.UI.FileExplorer.dll";
+        private static readonly string FileExplorerDll = Path.Combine(AppPaths.System32, "Windows.UI.FileExplorer.dll");
 
         /// <summary>Твики, которые вмешиваются в проводник и могут его сломать.</summary>
         private static readonly string[] Tweaks =

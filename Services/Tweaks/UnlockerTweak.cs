@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.IO.Compression;
 using Microsoft.Win32;
+using WOTBO.App;
 using WOTBO.Services.Registry;
 
 namespace WOTBO.Services.Tweaks
@@ -9,8 +10,9 @@ namespace WOTBO.Services.Tweaks
     /// <summary>Unlocker в контекстном меню.</summary>
     public sealed class UnlockerTweak : TweakBase
     {
-        private const string Directory = @"C:\Windows\unlocker";
-        private const string Exe = @"C:\Windows\unlocker\Unlocker.exe";
+        private static readonly string Directory = Path.Combine(AppPaths.Windows, "unlocker");
+        private static readonly string Exe = Path.Combine(Directory, "Unlocker.exe");
+        private static readonly string Icon = Path.Combine(Directory, "Icons", "Unlocker.ico");
 
         public override string Id { get { return "pro.unlocker"; } }
         public override string Category { get { return "Pro"; } }
@@ -46,11 +48,12 @@ namespace WOTBO.Services.Tweaks
 
             System.IO.Directory.Move(source, Directory);
 
-            context.Registry.WriteValue(RegistryHive.ClassesRoot, RegistryPaths.UnlockerFile, "Icon", @"C:\Windows\unlocker\Icons\Unlocker.ico", RegistryValueKind.String);
-            context.Registry.WriteValue(RegistryHive.ClassesRoot, RegistryPaths.UnlockerFile + @"\command", "", "\"C:\\Windows\\unlocker\\Unlocker.exe\" /contextMenu \"%1\"", RegistryValueKind.String);
+            string command = "\"" + Exe + "\" /contextMenu \"%1\"";
+            context.Registry.WriteValue(RegistryHive.ClassesRoot, RegistryPaths.UnlockerFile, "Icon", Icon, RegistryValueKind.String);
+            context.Registry.WriteValue(RegistryHive.ClassesRoot, RegistryPaths.UnlockerFile + @"\command", "", command, RegistryValueKind.String);
             context.Registry.WriteValue(RegistryHive.ClassesRoot, RegistryPaths.UnlockerDirectory, "", "Уничтожить", RegistryValueKind.String);
-            context.Registry.WriteValue(RegistryHive.ClassesRoot, RegistryPaths.UnlockerDirectory, "Icon", @"C:\Windows\unlocker\Icons\Unlocker.ico", RegistryValueKind.String);
-            context.Registry.WriteValue(RegistryHive.ClassesRoot, RegistryPaths.UnlockerDirectory + @"\command", "", "\"C:\\Windows\\unlocker\\Unlocker.exe\" /contextMenu \"%1\"", RegistryValueKind.String);
+            context.Registry.WriteValue(RegistryHive.ClassesRoot, RegistryPaths.UnlockerDirectory, "Icon", Icon, RegistryValueKind.String);
+            context.Registry.WriteValue(RegistryHive.ClassesRoot, RegistryPaths.UnlockerDirectory + @"\command", "", command, RegistryValueKind.String);
         }
 
         public override void Rollback(TweakContext context)

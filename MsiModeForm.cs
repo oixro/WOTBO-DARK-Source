@@ -6,7 +6,7 @@ namespace WOTBO
 {
     public partial class MsiModeForm : Form
     {
-        static string tempfolder = @"c:\Windows\oixro";
+        static string tempfolder = AppPaths.WorkDirectory;
         public MsiModeForm()
         {
             InitializeComponent();

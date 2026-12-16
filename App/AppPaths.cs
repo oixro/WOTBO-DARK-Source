@@ -8,7 +8,7 @@ namespace WOTBO.App
     ///
     /// Значения намеренно совпадают с тем, что раньше было разбросано по
     /// <c>MainForm</c>: <c>SysFolder</c> (папки Windows) и <c>tempfolder</c>
-    /// (рабочая папка <c>c:\Windows\oixro</c>). Менять их без причины нельзя:
+    /// (рабочая папка <c>%SystemRoot%\oixro</c>). Менять их без причины нельзя:
     /// от них зависят ресурсы, бэкапы и очистка temp.
     /// </summary>
     public static class AppPaths
@@ -58,6 +58,6 @@ namespace WOTBO.App
         /// При старте очищается (см. логику в <c>MainForm</c>), при неудаче
         /// заменяется папкой со случайным суффиксом.
         /// </summary>
-        public static string WorkDirectory { get; } = @"c:\Windows\oixro";
+        public static string WorkDirectory { get; } = Path.Combine(Windows, "oixro");
     }
 }

@@ -6,6 +6,7 @@ using System.Security.Cryptography;
 using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
+using WOTBO.App;
 using WOTBO.UI;
 
 namespace WOTBO.Services.Tweaks
@@ -24,8 +25,8 @@ namespace WOTBO.Services.Tweaks
     {
         private const string LogName = "Tweak:ui.bluefolders";
 
-        private const string MunPath = @"C:\Windows\SystemResources\imageres.dll.mun";
-        private const string DllPath = @"C:\Windows\System32\imageres.dll";
+        private static readonly string MunPath = Path.Combine(AppPaths.Windows, "SystemResources", "imageres.dll.mun");
+        private static readonly string DllPath = Path.Combine(AppPaths.System32, "imageres.dll");
         private const string CompressedIconKey = @"SOFTWARE\Classes\CompressedFolder\DefaultIcon";
 
         private const string HashValue = "bluefolders.hash";

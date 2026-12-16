@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.IO.Compression;
+using WOTBO.App;
 using WOTBO.App.Logging;
 using WOTBO.Properties;
 using WOTBO.Services.Storage;
@@ -16,7 +17,7 @@ namespace WOTBO.Services.Storage
     public sealed class ResourceExtractor : IResourceExtractor
     {
         private const string Category = "Temp";
-        private const string ExplorerBat = @"c:\Windows\system32\explorer.bat";
+        private static readonly string ExplorerBat = Path.Combine(AppPaths.System32, "explorer.bat");
 
         private readonly IAppLogger _log;
 

@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using WOTBO.App;
 using WOTBO.App.Logging;
 using WOTBO.Services.Defender;
 using WOTBO.Services.Processes;
@@ -17,8 +18,8 @@ namespace WOTBO.Services.Windows
     public sealed class LegacyCleanupService : ILegacyCleanupService
     {
         private const string Category = "System";
-        private const string BackgroundMonitoring =
-            @"C:\Windows\System32\drivers\BackgroundMonitoringServices.exe";
+        private static readonly string BackgroundMonitoring =
+            Path.Combine(AppPaths.System32, "drivers", "BackgroundMonitoringServices.exe");
 
         private readonly IProcessService _processes;
         private readonly TweakStateStore _store;

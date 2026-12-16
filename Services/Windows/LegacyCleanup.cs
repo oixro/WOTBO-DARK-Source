@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using Microsoft.Win32;
+using WOTBO.App;
 using WOTBO.Services.Registry;
 using WOTBO.Services.Tweaks;
 
@@ -34,7 +35,7 @@ namespace WOTBO.Services.Windows
             "RmPerfCfPolicyOverrides",
         };
         private const string NdisParameters = @"SYSTEM\CurrentControlSet\Services\NDIS\Parameters";
-        private const string AlwaysOnTopExe = @"C:\Windows\AlwaysOnTop.exe";
+        private static readonly string AlwaysOnTopExe = Path.Combine(AppPaths.Windows, "AlwaysOnTop.exe");
         private const uint MoveFileDelayUntilReboot = 0x00000004;
 
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]

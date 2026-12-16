@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using WOTBO.App;
 
 namespace WOTBO.Services.Tweaks
 {
@@ -10,7 +11,7 @@ namespace WOTBO.Services.Tweaks
 
         public override TweakState Detect(TweakContext context)
         {
-            string[] roots = { @"C:\Windows\SysWOW64", @"C:\Windows\System32" };
+            string[] roots = { AppPaths.SysWOW64, AppPaths.System32 };
             foreach (string root in roots)
             {
                 try

@@ -43,7 +43,7 @@ namespace WOTBO
         string curver = FormatVersion(Assembly.GetExecutingAssembly().GetName().Version);
         string exename = AppDomain.CurrentDomain.FriendlyName;
         string exepath = Assembly.GetEntryAssembly().Location;
-        string contexpath = @"C:\Windows\wotbo.exe";
+        string contexpath = Path.Combine(AppPaths.Windows, "wotbo.exe");
         public string uilanguage = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
         string logfile = AppPaths.LogFilePath;
         public static string gpu;

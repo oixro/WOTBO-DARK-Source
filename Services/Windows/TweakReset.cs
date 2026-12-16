@@ -23,8 +23,8 @@ namespace WOTBO.Services.Windows
 
         private static readonly string[] ImageresPaths =
         {
-            @"C:\Windows\SystemResources\imageres.dll.mun",
-            @"C:\Windows\System32\imageres.dll",
+            Path.Combine(AppPaths.Windows, "SystemResources", "imageres.dll.mun"),
+            Path.Combine(AppPaths.System32, "imageres.dll"),
         };
 
         public static void Run()

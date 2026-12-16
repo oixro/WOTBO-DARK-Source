@@ -1,4 +1,6 @@
+using System.IO;
 using Microsoft.Win32;
+using WOTBO.App;
 
 namespace WOTBO.Services.Tweaks
 {
@@ -13,7 +15,7 @@ namespace WOTBO.Services.Tweaks
     {
         private const string GameBar = @"SOFTWARE\Classes\ms-gamebar";
         private const string GameBarServices = @"SOFTWARE\Classes\ms-gamebarservices";
-        private const string Systray = @"C:\Windows\System32\systray.exe";
+        private static readonly string Systray = Path.Combine(AppPaths.System32, "systray.exe");
 
         public override string Id
         {

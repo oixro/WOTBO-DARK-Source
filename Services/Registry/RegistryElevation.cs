@@ -443,9 +443,7 @@ namespace WOTBO.Services.Registry
 
         private static string TempFile()
         {
-            string directory = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.Windows),
-                "Temp");
+            string directory = Path.Combine(AppPaths.Windows, "Temp");
             Directory.CreateDirectory(directory);
             return Path.Combine(directory, "wotbo-" + Guid.NewGuid().ToString("N") + ".reg");
         }

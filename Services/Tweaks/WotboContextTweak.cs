@@ -3,6 +3,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Reflection;
 using Microsoft.Win32;
+using WOTBO.App;
 using WOTBO.Properties;
 using WOTBO.Services.Registry;
 
@@ -11,8 +12,8 @@ namespace WOTBO.Services.Tweaks
     /// <summary>Пункт WOTBO в контекстном меню рабочего стола.</summary>
     public sealed class WotboContextTweak : TweakBase
     {
-        private const string Gear = @"C:\Windows\gear.ico";
-        private const string WotboExe = @"C:\Windows\wotbo.exe";
+        private static readonly string Gear = Path.Combine(AppPaths.Windows, "gear.ico");
+        private static readonly string WotboExe = Path.Combine(AppPaths.Windows, "wotbo.exe");
 
         public override string Id { get { return "ui.wotbocontext"; } }
         public override string Category { get { return "UI"; } }
@@ -34,7 +35,7 @@ namespace WOTBO.Services.Tweaks
             {
                 string zip = Path.Combine(context.Workspace.Root, "gear.zip");
                 File.WriteAllBytes(zip, Resources.gear);
-                ZipFile.ExtractToDirectory(zip, @"C:\Windows");
+                ZipFile.ExtractToDirectory(zip, AppPaths.Windows);
             }
 
             string key = RegistryPaths.DesktopBackgroundWotbo;
