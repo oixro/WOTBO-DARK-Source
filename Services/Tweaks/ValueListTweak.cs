@@ -65,8 +65,8 @@ namespace WOTBO.Services.Tweaks
             switch (Kind)
             {
                 case RegistryValueKind.DWord:
-                    int actual;
-                    int expected;
+                    int actual = 0;
+                    int expected = 0;
                     return RegistryValueConvert.TryToInt32(current, out actual)
                         && RegistryValueConvert.TryToInt32(Value, out expected)
                         && actual == expected;
