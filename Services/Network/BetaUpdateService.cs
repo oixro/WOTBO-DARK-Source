@@ -350,17 +350,46 @@ namespace WOTBO.Services.Network
                     Directory.CreateDirectory(directory);
                 }
 
-                string temp = path + ".tmp";
-                File.WriteAllText(
-                    temp,
-                    (etag ?? string.Empty) + "\n" + body,
-                    new UTF8Encoding(false));
-                if (File.Exists(path))
+                string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+                try
                 {
-                    File.Delete(path);
-                }
+                    File.WriteAllText(
+                        temp,
+                        (etag ?? string.Empty) + "\n" + body,
+                        new UTF8Encoding(false));
+                    if (File.Exists(path))
+                    {
+                        try
+                        {
+                            File.Replace(temp, path, null);
+                        }
+                        catch
+                        {
+                            TryDelete(temp);
+                            File.WriteAllText(
+                                temp,
+                                (etag ?? string.Empty) + "\n" + body,
+                                new UTF8Encoding(false));
+                            try
+                            {
+                                File.Delete(path);
+                            }
+                            catch
+                            {
+                            }
 
-                File.Move(temp, path);
+                            File.Move(temp, path);
+                        }
+                    }
+                    else
+                    {
+                        File.Move(temp, path);
+                    }
+                }
+                finally
+                {
+                    TryDelete(temp);
+                }
             }
             catch
             {

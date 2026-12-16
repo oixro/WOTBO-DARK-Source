@@ -50,21 +50,37 @@ namespace WOTBO.Services.Network
         {
             if (update == null) throw new ArgumentNullException(nameof(update));
 
-            string expectedHash = await Task.Run(() => DownloadExpectedHash());
-            await Task.Run(() => DownloadNewVersion(expectedHash));
+            string updateDir = Path.Combine(
+                Path.GetTempPath(),
+                "wotbo-update-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(updateDir);
+            string newPath = Path.Combine(updateDir, "new.exe");
 
-            await InstallPreparedAsync(
-                Path.GetFullPath("new.exe"),
-                update.ChangeLog ?? string.Empty,
-                exename,
-                exepath,
-                contexpath);
+            try
+            {
+                string expectedHash = await Task.Run(() => DownloadExpectedHash());
+                await Task.Run(() => DownloadNewVersion(newPath, expectedHash));
+
+                await InstallPreparedAsync(
+                    newPath,
+                    update.ChangeLog ?? string.Empty,
+                    exename,
+                    exepath,
+                    contexpath);
+            }
+            catch
+            {
+                TryDeleteDirectory(updateDir);
+                throw;
+            }
         }
 
         /// <summary>
         /// Заменить текущий exe уже подготовленным файлом (публичное или
-        /// beta-обновление) и перезапустить WOTBO. Скрипт ждёт завершения
-        /// процесса, копирует файл и удаляет временный exe.
+        /// beta-обновление) и перезапустить WOTBO. Установка идёт из
+        /// уникальной папки в %TEMP% отдельным PowerShell-скриптом:
+        /// он ждёт выхода родителя, закрывает оставшиеся процессы WOTBO,
+        /// копирует exe, проверяет SHA-256 и при ошибке возвращает .bak.
         /// </summary>
         public Task InstallPreparedAsync(
             string newExePath,
@@ -73,61 +89,136 @@ namespace WOTBO.Services.Network
             string exepath,
             string contexpath)
         {
-            string newPath = Path.GetFullPath(newExePath);
-            if (!File.Exists(newPath))
+            if (string.IsNullOrWhiteSpace(newExePath))
             {
-                throw new FileNotFoundException("Нет подготовленного exe для установки.", newPath);
+                throw new ArgumentException("Путь к подготовленному exe пуст.", nameof(newExePath));
             }
 
-            if (changeLog != null)
+            string preparedPath = Path.GetFullPath(newExePath);
+            if (!File.Exists(preparedPath))
             {
-                File.WriteAllText("lastchange.json", changeLog);
+                throw new FileNotFoundException("Нет подготовленного exe для установки.", preparedPath);
             }
 
-            string scriptPath = Path.Combine(
-                Path.GetTempPath(),
-                "wotbo-update-" + Guid.NewGuid().ToString("N") + ".cmd");
+            string tempRoot = Path.GetFullPath(Path.GetTempPath());
+            string preparedDirectory = Path.GetDirectoryName(preparedPath) ?? tempRoot;
+            string fullPreparedDirectory = Path.GetFullPath(preparedDirectory);
+            string directoryName = Path.GetFileName(fullPreparedDirectory);
+            string parentName = Path.GetDirectoryName(fullPreparedDirectory);
+
+            bool inUpdateDirectory =
+                string.Equals(parentName, tempRoot, StringComparison.OrdinalIgnoreCase)
+                && !string.IsNullOrEmpty(directoryName)
+                && directoryName.StartsWith("wotbo-update-", StringComparison.OrdinalIgnoreCase);
+
+            string updateDir = inUpdateDirectory
+                ? fullPreparedDirectory
+                : Path.Combine(tempRoot, "wotbo-update-" + Guid.NewGuid().ToString("N"));
+            string stagedPath = preparedPath;
+
+            if (!inUpdateDirectory)
+            {
+                Directory.CreateDirectory(updateDir);
+                stagedPath = Path.Combine(updateDir, "new.exe");
+                File.Copy(preparedPath, stagedPath, true);
+            }
+
             string targetPath = Path.GetFullPath(exepath);
-            string contextPath = Path.GetFullPath(contexpath);
+            string expectedHash = ComputeSha256(stagedPath).ToLowerInvariant();
+            string scriptPath = Path.Combine(updateDir, "update.ps1");
+            string errorPath = Path.Combine(updateDir, "error.txt");
+            string changePath = Path.Combine(updateDir, "change.txt");
+            bool hasChangeLog = changeLog != null;
 
-            string script =
-                "@echo off\r\n" +
-                "setlocal\r\n" +
-                "set \"NEW=" + newPath + "\"\r\n" +
-                "set \"TARGET=" + targetPath + "\"\r\n" +
-                "set \"CONTE=" + contextPath + "\"\r\n" +
-                ":retry\r\n" +
-                "taskkill /f /im \"" + exename + "\" >nul 2>&1\r\n" +
-                "timeout /t 1 /nobreak >nul\r\n" +
-                "if exist \"%TARGET%\" del /f /q \"%TARGET%\" >nul 2>&1\r\n" +
-                "if exist \"%TARGET%\" goto retry\r\n" +
-                "copy /y \"%NEW%\" \"%TARGET%\" >nul\r\n" +
-                "if errorlevel 1 exit /b 1\r\n" +
-                "copy /y \"%TARGET%\" \"%CONTE%\" >nul 2>&1\r\n" +
-                "del /f /q \"%NEW%\" >nul 2>&1\r\n" +
-                (changeLog != null ? "del /f /q \"lastchange.json\" >nul 2>&1\r\n" : string.Empty) +
-                "start \"\" \"%TARGET%\"\r\n" +
-                "del /f /q \"" + scriptPath + "\" >nul 2>&1\r\n" +
-                "exit /b 0\r\n";
+            if (hasChangeLog)
+            {
+                File.WriteAllText(changePath, changeLog, new UTF8Encoding(false));
+            }
 
-            File.WriteAllText(scriptPath, script, Encoding.Default);
+            int parentPid = Process.GetCurrentProcess().Id;
+            string script = BuildInstallScript(
+                targetPath,
+                stagedPath,
+                expectedHash,
+                errorPath,
+                updateDir,
+                hasChangeLog ? changePath : string.Empty,
+                hasChangeLog,
+                parentPid);
+
+            File.WriteAllText(scriptPath, script, new UTF8Encoding(false));
 
             try
             {
                 Process.Start(new ProcessStartInfo
                 {
-                    FileName = "cmd.exe",
-                    Arguments = "/c \"" + scriptPath + "\"",
+                    FileName = "powershell.exe",
+                    Arguments = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \""
+                        + scriptPath + "\"",
+                    WorkingDirectory = updateDir,
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
                     WindowStyle = ProcessWindowStyle.Hidden,
                 });
             }
             catch (Exception exception)
             {
                 _log.Error(Category, "не удалось запустить обновление", exception);
+                TryDeleteDirectory(updateDir);
                 throw new InvalidOperationException("Не удалось запустить установку обновления.", exception);
             }
 
             return Task.CompletedTask;
+        }
+
+        private static string BuildInstallScript(
+            string targetPath,
+            string newPath,
+            string expectedHash,
+            string errorPath,
+            string updateDir,
+            string changePath,
+            bool hasChangeLog,
+            int parentPid)
+        {
+            var text = new StringBuilder();
+            text.AppendLine("$ErrorActionPreference = 'Stop'");
+            text.AppendLine("$target = " + PsQuote(targetPath));
+            text.AppendLine("$new = " + PsQuote(newPath));
+            text.AppendLine("$backup = \"$target.bak\"");
+            text.AppendLine("$hash = " + PsQuote(expectedHash));
+            text.AppendLine("$log = " + PsQuote(errorPath));
+            text.AppendLine("$scriptDir = " + PsQuote(updateDir));
+            text.AppendLine("$changeFile = " + PsQuote(changePath));
+            text.AppendLine("$hasChange = " + (hasChangeLog ? "$true" : "$false"));
+            text.AppendLine("$parentPid = " + parentPid.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            text.AppendLine("try {");
+            text.AppendLine("  $p = Get-Process -Id $parentPid -ErrorAction SilentlyContinue");
+            text.AppendLine("  if ($p) { $p.WaitForExit(15000) | Out-Null }");
+            text.AppendLine("  Get-Process -Name 'WOTBO' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue");
+            text.AppendLine("  Start-Sleep -Milliseconds 500");
+            text.AppendLine("  if (Test-Path -LiteralPath $target) { Copy-Item -LiteralPath $target -Destination $backup -Force }");
+            text.AppendLine("  for ($i = 0; $i -lt 20; $i++) {");
+            text.AppendLine("    try { Copy-Item -LiteralPath $new -Destination $target -Force; break }");
+            text.AppendLine("    catch { Start-Sleep -Milliseconds 500 }");
+            text.AppendLine("  }");
+            text.AppendLine("  if (-not (Test-Path -LiteralPath $target)) { throw 'target not found after copy' }");
+            text.AppendLine("  $actual = (Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash.ToLowerInvariant()");
+            text.AppendLine("  if ($actual -ne $hash.ToLowerInvariant()) { throw \"hash mismatch: $actual\" }");
+            text.AppendLine("  if ($hasChange -and (Test-Path -LiteralPath $changeFile)) { Copy-Item -LiteralPath $changeFile -Destination (Join-Path (Split-Path -Parent $target) 'lastchange.json') -Force }");
+            text.AppendLine("  Start-Process -FilePath $target -WorkingDirectory (Split-Path -Parent $target)");
+            text.AppendLine("  Remove-Item -LiteralPath $scriptDir -Recurse -Force -ErrorAction SilentlyContinue");
+            text.AppendLine("} catch {");
+            text.AppendLine("  try { if (Test-Path -LiteralPath $backup) { Copy-Item -LiteralPath $backup -Destination $target -Force } } catch {}");
+            text.AppendLine("  try { $_ | Out-String | Set-Content -LiteralPath $log -Encoding UTF8 } catch {}");
+            text.AppendLine("  if (Test-Path -LiteralPath $target) { Start-Process -FilePath $target -WorkingDirectory (Split-Path -Parent $target) }");
+            text.AppendLine("}");
+            return text.ToString();
+        }
+
+        private static string PsQuote(string value)
+        {
+            return "'" + (value ?? string.Empty).Replace("'", "''") + "'";
         }
 
         private string DownloadExpectedHash()
@@ -156,25 +247,25 @@ namespace WOTBO.Services.Network
         }
 
         /// <summary>
-        /// Скачивает новый exe и сверяет SHA-256. Без хеша файл не принимается:
-        /// иначе вместо exe мог оказаться HTML от прокси или captive portal.
+        /// Скачивает новый exe в уникальную временную папку и сверяет SHA-256.
+        /// Без хеша файл не принимается: иначе вместо exe мог оказаться HTML
+        /// от прокси или captive portal.
         /// </summary>
-        private void DownloadNewVersion(string expectedHash)
+        private void DownloadNewVersion(string destinationPath, string expectedHash)
         {
             _log.Info(Category, "скачиваем новую: " + UpdateUrl);
-            TryDelete("new.exe");
-            _network.DownloadFile(UpdateUrl, "new.exe");
+            _network.DownloadFile(UpdateUrl, destinationPath);
 
-            if (!LooksLikeExecutable("new.exe"))
+            if (!LooksLikeExecutable(destinationPath))
             {
-                TryDelete("new.exe");
+                TryDelete(destinationPath);
                 throw new InvalidDataException("скачанный файл не похож на WOTBO.exe");
             }
 
-            string actualHash = ComputeSha256("new.exe");
+            string actualHash = ComputeSha256(destinationPath);
             if (!string.Equals(actualHash, expectedHash, StringComparison.OrdinalIgnoreCase))
             {
-                TryDelete("new.exe");
+                TryDelete(destinationPath);
                 _log.Error(
                     Category,
                     "SHA-256 не совпал: ожидался " + expectedHash + ", получен " + actualHash,
@@ -238,6 +329,20 @@ namespace WOTBO.Services.Network
             catch
             {
                 // мусорный файл не должен мешать сообщить об ошибке
+            }
+        }
+
+        private static void TryDeleteDirectory(string path)
+        {
+            try
+            {
+                if (!string.IsNullOrEmpty(path) && Directory.Exists(path))
+                {
+                    Directory.Delete(path, true);
+                }
+            }
+            catch
+            {
             }
         }
     }

@@ -206,6 +206,7 @@ namespace WOTBO
                 await FadeInAsync();
                 if (IsShuttingDown) return;
                 long fadeMs = watch.ElapsedMilliseconds;
+                _ = ShowPendingUpdateErrorsAsync();
 
                 await Task.Yield();
                 if (IsShuttingDown) return;
@@ -293,6 +294,86 @@ namespace WOTBO
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Error);
             }
+        }
+
+        /// <summary>
+        /// Показать ошибку прошлой установки обновления (error.txt из
+        /// %TEMP%\wotbo-update-*), один раз: файл удаляется после прочтения.
+        /// </summary>
+        private async Task ShowPendingUpdateErrorsAsync()
+        {
+            List<string> errors = await Task.Run(delegate { return CollectPendingUpdateErrors(); });
+            if (errors.Count == 0 || IsShuttingDown)
+            {
+                return;
+            }
+
+            string text = string.Join("\n\n", errors.ToArray());
+            if (IsShuttingDown)
+            {
+                return;
+            }
+
+            MessageBox.Show(
+                this,
+                "Не удалось установить обновление WOTBO.\n\n" + text,
+                "Обновление WOTBO",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Warning);
+        }
+
+        private static List<string> CollectPendingUpdateErrors()
+        {
+            var errors = new List<string>();
+            try
+            {
+                string temp = Path.GetTempPath();
+                foreach (string directory in Directory.GetDirectories(temp, "wotbo-update-*"))
+                {
+                    string errorFile = Path.Combine(directory, "error.txt");
+                    if (!File.Exists(errorFile))
+                    {
+                        continue;
+                    }
+
+                    string text = string.Empty;
+                    try
+                    {
+                        text = File.ReadAllText(errorFile, Encoding.UTF8).Trim();
+                    }
+                    catch
+                    {
+                    }
+
+                    try
+                    {
+                        File.Delete(errorFile);
+                    }
+                    catch
+                    {
+                    }
+
+                    try
+                    {
+                        if (Directory.Exists(directory) && Directory.GetFileSystemEntries(directory).Length == 0)
+                        {
+                            Directory.Delete(directory, false);
+                        }
+                    }
+                    catch
+                    {
+                    }
+
+                    errors.Add(string.IsNullOrEmpty(text)
+                        ? "Обновление не установлено (подробности не сохранены)."
+                        : text);
+                }
+            }
+            catch
+            {
+            }
+
+            return errors;
         }
 
         private async Task FadeInAsync()

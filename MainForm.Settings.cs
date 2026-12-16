@@ -29,7 +29,24 @@ namespace WOTBO
         private Button[] settingsScaleButtons;
         private CheckBox settingsRememberTabCheck;
         private bool betaUpdateBusy;
-        private bool betaUpdateCheckRunning;
+        private bool betaOperationActive;
+
+        /// <summary>Единый гвард параллельных beta-проверок и обновлений.</summary>
+        private bool TryBeginBetaOperation()
+        {
+            if (betaOperationActive)
+            {
+                return false;
+            }
+
+            betaOperationActive = true;
+            return true;
+        }
+
+        private void EndBetaOperation()
+        {
+            betaOperationActive = false;
+        }
 
         private void SetupSettingsPanel()
         {
@@ -345,29 +362,36 @@ namespace WOTBO
 
         private async void SettingsBetaButton_Click(object sender, EventArgs e)
         {
-            if (betaUpdateBusy)
+            if (!TryBeginBetaOperation())
             {
                 return;
             }
 
-            bool wasBeta = AppSettings.BetaChannel;
-            string title = wasBeta ? "Обновить beta версию" : "Обновиться до beta версии";
-            string question = wasBeta
-                ? "Проверить и установить свежую beta-сборку WOTBO?"
-                : "Скачать и установить beta-версию WOTBO?";
-            DialogResult answer = MessageBox.Show(
-                question + "\n\n"
-                + "Будет загружена последняя сборка master из GitHub Actions.\n"
-                + "После установки WOTBO перезапустится. Beta может содержать ошибки.",
-                title,
-                MessageBoxButtons.YesNo,
-                MessageBoxIcon.Question);
-            if (answer != DialogResult.Yes)
+            try
             {
-                return;
-            }
+                bool wasBeta = AppSettings.BetaChannel;
+                string title = wasBeta ? "Обновить beta версию" : "Обновиться до beta версии";
+                string question = wasBeta
+                    ? "Проверить и установить свежую beta-сборку WOTBO?"
+                    : "Скачать и установить beta-версию WOTBO?";
+                DialogResult answer = MessageBox.Show(
+                    question + "\n\n"
+                    + "Будет загружена последняя сборка master из GitHub Actions.\n"
+                    + "После установки WOTBO перезапустится. Beta может содержать ошибки.",
+                    title,
+                    MessageBoxButtons.YesNo,
+                    MessageBoxIcon.Question);
+                if (answer != DialogResult.Yes)
+                {
+                    return;
+                }
 
-            await RunBetaUpdateAsync(title);
+                await RunBetaUpdateAsync(title);
+            }
+            finally
+            {
+                EndBetaOperation();
+            }
         }
 
         /// <summary>
@@ -377,12 +401,11 @@ namespace WOTBO
         /// </summary>
         private async Task CheckBetaUpdatesAsync()
         {
-            if (ScreenshotMode || betaUpdateBusy || betaUpdateCheckRunning)
+            if (ScreenshotMode || !TryBeginBetaOperation())
             {
                 return;
             }
 
-            betaUpdateCheckRunning = true;
             try
             {
                 string localCommit = BetaUpdateService.ReadBuildCommit(Assembly.GetExecutingAssembly());
@@ -440,7 +463,7 @@ namespace WOTBO
             }
             finally
             {
-                betaUpdateCheckRunning = false;
+                EndBetaOperation();
             }
         }
 
@@ -452,7 +475,7 @@ namespace WOTBO
 
         private async Task RunBetaUpdateAsync(string title)
         {
-            if (betaUpdateBusy)
+            if (betaUpdateBusy || !betaOperationActive)
             {
                 return;
             }
@@ -586,11 +609,8 @@ namespace WOTBO
                 }
 
                 TryDeleteFile(zipPath);
-                if (!installLaunched)
-                {
-                    TryDeleteFile(exePath);
-                    TryDeleteDirectory(directory);
-                }
+                TryDeleteFile(exePath);
+                TryDeleteDirectory(directory);
             }
         }
 
