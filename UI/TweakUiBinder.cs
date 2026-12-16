@@ -101,6 +101,18 @@ namespace WOTBO.UI
             get { return _id; }
         }
 
+        /// <summary>Чекбокс твика в интерфейсе.</summary>
+        public CheckBox CheckBox
+        {
+            get { return _checkBox; }
+        }
+
+        /// <summary>Стрелка отката твика (может отсутствовать).</summary>
+        public PictureBox RollbackArrow
+        {
+            get { return _rollback; }
+        }
+
         /// <summary>Detect завершён (успешно или с ошибкой).</summary>
         public bool IsDetected { get; private set; }
 

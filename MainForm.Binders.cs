@@ -403,22 +403,34 @@ namespace WOTBO
 
                 int uncheckedCount = 0;
 
-                foreach (CheckBox box in DescendantControls<CheckBox>(this))
+                foreach (Control control in TweakDefenderControls())
                 {
-                    if (box == checkBox_disabledefender)
+                    CheckBox box = control as CheckBox;
+                    if (box != null)
                     {
+                        if (box == checkBox_disabledefender)
+                        {
+                            continue;
+                        }
+
+                        _defenderLockEnabled[box] = box.Enabled;
+
+                        if (box.Checked)
+                        {
+                            box.Checked = false;
+                            uncheckedCount++;
+                        }
+
+                        box.Enabled = false;
                         continue;
                     }
 
-                    _defenderLockEnabled[box] = box.Enabled;
-
-                    if (box.Checked)
+                    PictureBox back = control as PictureBox;
+                    if (back != null)
                     {
-                        box.Checked = false;
-                        uncheckedCount++;
+                        _defenderLockVisible[back] = back.Visible;
+                        back.Visible = false;
                     }
-
-                    box.Enabled = false;
                 }
 
                 if (uncheckedCount > 0)
@@ -429,17 +441,6 @@ namespace WOTBO
                         "и брандмауэр, поэтому вместе с ним они не применяются. " +
                         "Выберите их отдельно после перезагрузки.",
                         ToolTipIcon.Info);
-                }
-
-                foreach (PictureBox back in DescendantControls<PictureBox>(this))
-                {
-                    if (back.Name == null || !back.Name.StartsWith("back_", StringComparison.Ordinal))
-                    {
-                        continue;
-                    }
-
-                    _defenderLockVisible[back] = back.Visible;
-                    back.Visible = false;
                 }
 
                 return;
@@ -457,6 +458,38 @@ namespace WOTBO
 
             _defenderLockEnabled.Clear();
             _defenderLockVisible.Clear();
+        }
+
+        /// <summary>
+        /// Чекбоксы и стрелки отката именно твиков. Настройки WOTBO и списки
+        /// приложений, очистки и автозагрузки сюда не входят: режим Defender
+        /// блокирует только твики и не должен снимать обычные настройки.
+        /// </summary>
+        private IEnumerable<Control> TweakDefenderControls()
+        {
+            foreach (TweakUiBinder binder in tweakBinders.Values)
+            {
+                if (binder.CheckBox != null)
+                {
+                    yield return binder.CheckBox;
+                }
+
+                if (binder.RollbackArrow != null)
+                {
+                    yield return binder.RollbackArrow;
+                }
+            }
+
+            // NVIDIA Ansel привязан к своей кнопке вручную, не через Bind.
+            if (checkBox_ansel != null)
+            {
+                yield return checkBox_ansel;
+            }
+
+            if (back_gpu_4 != null)
+            {
+                yield return back_gpu_4;
+            }
         }
 
         private static System.Collections.Generic.IEnumerable<T> DescendantControls<T>(Control root)
