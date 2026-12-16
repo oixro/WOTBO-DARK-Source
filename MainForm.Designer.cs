@@ -1024,8 +1024,8 @@ namespace WOTBO
             this.checkBox_animation.Size = new System.Drawing.Size(263, 17);
             this.checkBox_animation.TabIndex = 21;
             this.checkBox_animation.Tag = "";
-            this.checkBox_animation.Text = "Анимация переключения страниц";
-            this.toolTip1.SetToolTip(this.checkBox_animation, "Плавно показывать содержимое при переключении разделов WOTBO");
+            this.checkBox_animation.Text = "Анимации интерфейса";
+            this.toolTip1.SetToolTip(this.checkBox_animation, "Плавные переходы разделов, галочек и стрелок отката");
             this.checkBox_animation.UseVisualStyleBackColor = true;
             this.checkBox_animation.CheckedChanged += new System.EventHandler(this.CheckBox_CheckedChanged);
             // 

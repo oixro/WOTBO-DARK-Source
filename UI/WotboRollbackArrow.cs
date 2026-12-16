@@ -8,17 +8,26 @@ namespace WOTBO.UI
     /// <summary>
     /// Кнопка отката твика: дуга возврата рисуется вектором, поэтому остаётся
     /// чёткой при любом масштабе интерфейса. Наведение подсвечивает стрелку
-    /// голубым и добавляет мягкую круглую подложку; кнопка занимает тот же
-    /// слот 15×15, что и прежняя картинка, поэтому раскладка строк не меняется.
+    /// голубым, поворачивает её к возврату и добавляет мягкую круглую
+    /// подложку; при нажатии стрелка сжимается, а при появлении мягко
+    /// «выпрыгивает». Кнопка занимает тот же слот 15×15, что и прежняя
+    /// картинка, поэтому раскладка строк не меняется.
     /// </summary>
     public sealed class WotboRollbackArrow : PictureBox
     {
         private static readonly Color IconColor = Color.FromArgb(219, 228, 236);
         private static readonly Color Accent = Color.FromArgb(121, 192, 255);
-        private static readonly Color HoverFill = Color.FromArgb(36, 121, 192, 255);
-        private static readonly Color DisabledIcon = Color.FromArgb(115, 219, 228, 236);
+        private static readonly Color DisabledIcon = Color.FromArgb(219, 228, 236);
 
-        private bool _hover;
+        private const float HoverMs = 160f;
+        private const float PressDownMs = 90f;
+        private const float PressUpMs = 160f;
+        private const float AppearMs = 210f;
+
+        private readonly AnimatedValue _hoverAnim = new AnimatedValue(0f);
+        private readonly AnimatedValue _pressAnim = new AnimatedValue(0f);
+        private readonly AnimatedValue _appearAnim = new AnimatedValue(1f);
+        private readonly Timer _animTimer;
 
         public WotboRollbackArrow()
         {
@@ -30,6 +39,74 @@ namespace WOTBO.UI
                 | ControlStyles.SupportsTransparentBackColor,
                 true);
             BackColor = Color.Transparent;
+
+            _animTimer = new Timer { Interval = 15 };
+            _animTimer.Tick += OnAnimTick;
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing && _animTimer != null)
+            {
+                _animTimer.Stop();
+                _animTimer.Tick -= OnAnimTick;
+                _animTimer.Dispose();
+            }
+
+            base.Dispose(disposing);
+        }
+
+        private void OnAnimTick(object sender, EventArgs e)
+        {
+            bool more = false;
+            if (_hoverAnim.Tick()) more = true;
+            if (_pressAnim.Tick()) more = true;
+            if (_appearAnim.Tick()) more = true;
+
+            Invalidate();
+            if (!more)
+            {
+                _animTimer.Stop();
+            }
+        }
+
+        private void StartTimerIfAnimating()
+        {
+            bool any = _hoverAnim.IsAnimating
+                || _pressAnim.IsAnimating
+                || _appearAnim.IsAnimating;
+            if (any && IsHandleCreated && Visible && !_animTimer.Enabled)
+            {
+                _animTimer.Start();
+            }
+        }
+
+        private static float AppearOpacity(float t)
+        {
+            t = UiMotion.Clamp01(t);
+            return t >= 0.7f ? 1f : t / 0.7f;
+        }
+
+        private static float AppearScale(float t)
+        {
+            t = UiMotion.Clamp01(t);
+            if (t < 0.7f)
+            {
+                return 0.45f + (1.07f - 0.45f) * (t / 0.7f);
+            }
+
+            return 1.07f + (1f - 1.07f) * ((t - 0.7f) / 0.3f);
+        }
+
+        private static float AppearRotation(float t)
+        {
+            t = UiMotion.Clamp01(t);
+            if (t < 0.7f)
+            {
+                return -28f + (3f + 28f) * (t / 0.7f);
+            }
+
+            return 3f + (0f - 3f) * ((t - 0.7f) / 0.3f);
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -44,24 +121,55 @@ namespace WOTBO.UI
 
             graphics.SmoothingMode = SmoothingMode.AntiAlias;
 
-            if (_hover && Enabled)
+            bool enabled = Enabled;
+            float appearT = UiMotion.Clamp01(_appearAnim.Value);
+            float appearOpacity = AppearOpacity(appearT);
+            float appearScale = AppearScale(appearT);
+            float appearRotation = AppearRotation(appearT);
+            float hover = enabled ? UiMotion.Clamp01(_hoverAnim.Value) : 0f;
+            float press = enabled ? _pressAnim.Value : 0f;
+
+            float centerX = Width / 2f;
+            float centerY = Height / 2f;
+
+            float backgroundScale = appearScale * (0.7f + 0.3f * hover);
+            float backgroundAlpha = 36f * hover * appearOpacity;
+            if (backgroundAlpha > 0.5f)
             {
-                using (var fill = new SolidBrush(HoverFill))
+                float radius = size * 0.5f * backgroundScale;
+                using (var fill = new SolidBrush(Color.FromArgb(
+                    (int)Math.Round(backgroundAlpha),
+                    121,
+                    192,
+                    255)))
                 {
-                    graphics.FillEllipse(fill, 0f, 0f, size, size);
+                    graphics.FillEllipse(
+                        fill,
+                        centerX - radius,
+                        centerY - radius,
+                        radius * 2f,
+                        radius * 2f);
                 }
             }
 
+            Color baseColor = enabled ? UiMotion.Mix(IconColor, Accent, hover) : DisabledIcon;
+            int iconAlpha = (int)Math.Round((enabled ? 255f : 115f) * appearOpacity);
+            Color color = Color.FromArgb(iconAlpha, baseColor.R, baseColor.G, baseColor.B);
+            float iconScale = appearScale * (1f - 0.14f * press);
+            float angle = appearRotation - 18f * hover - 20f * press;
+
             float offsetX = (Width - size) / 2f;
             float offsetY = (Height - size) / 2f;
-            float scale = size / 16f;
 
             GraphicsState state = graphics.Save();
             graphics.TranslateTransform(offsetX, offsetY);
-            graphics.ScaleTransform(scale, scale);
+            graphics.ScaleTransform(size / 16f, size / 16f);
+            graphics.TranslateTransform(8f, 8f);
+            graphics.RotateTransform(angle);
+            graphics.ScaleTransform(iconScale, iconScale);
+            graphics.TranslateTransform(-8f, -8f);
 
-            Color color = !Enabled ? DisabledIcon : (_hover ? Accent : IconColor);
-            const float radius = 3.5f;
+            const float radiusArc = 3.5f;
             using (var path = new GraphicsPath())
             using (var arrowHead = new GraphicsPath())
             using (var pen = new Pen(color, 1.55f))
@@ -77,7 +185,7 @@ namespace WOTBO.UI
                 // Дуга возврата в системе координат 16×16:
                 // верхняя полка, полукруг справа, нижняя полка и наконечник слева.
                 path.AddLine(3.1f, 5.4f, 8.6f, 5.4f);
-                path.AddArc(8.6f - radius, 5.4f, radius * 2f, radius * 2f, 270f, 180f);
+                path.AddArc(8.6f - radiusArc, 5.4f, radiusArc * 2f, radiusArc * 2f, 270f, 180f);
                 path.AddLine(8.6f, 12.4f, 6.2f, 12.4f);
 
                 arrowHead.AddLines(new[]
@@ -94,35 +202,108 @@ namespace WOTBO.UI
             graphics.Restore(state);
         }
 
-        protected override void OnMouseEnter(EventArgs e)
+        protected override void OnVisibleChanged(EventArgs e)
         {
-            base.OnMouseEnter(e);
-            _hover = true;
-            Invalidate();
-        }
+            base.OnVisibleChanged(e);
 
-        protected override void OnMouseLeave(EventArgs e)
-        {
-            base.OnMouseLeave(e);
-            _hover = false;
+            if (Visible)
+            {
+                _hoverAnim.Snap(0f);
+                _pressAnim.Snap(0f);
+                if (IsHandleCreated && UiMotion.Enabled)
+                {
+                    _appearAnim.Snap(0f);
+                    _appearAnim.Set(1f, AppearMs, UiMotion.Linear);
+                    StartTimerIfAnimating();
+                }
+                else
+                {
+                    _appearAnim.Snap(1f);
+                }
+
+                Invalidate();
+                return;
+            }
+
+            _hoverAnim.Snap(0f);
+            _pressAnim.Snap(0f);
+            _appearAnim.Snap(1f);
+            if (_animTimer != null)
+            {
+                _animTimer.Stop();
+            }
+
             Invalidate();
         }
 
         protected override void OnEnabledChanged(EventArgs e)
         {
             base.OnEnabledChanged(e);
-            Invalidate();
-        }
-
-        protected override void OnVisibleChanged(EventArgs e)
-        {
-            base.OnVisibleChanged(e);
-            if (!Visible)
+            _hoverAnim.Snap(0f);
+            _pressAnim.Snap(0f);
+            if (_animTimer != null)
             {
-                _hover = false;
+                _animTimer.Stop();
             }
 
             Invalidate();
+        }
+
+        protected override void OnMouseEnter(EventArgs e)
+        {
+            base.OnMouseEnter(e);
+            if (Enabled)
+            {
+                _hoverAnim.Set(1f, HoverMs, UiMotion.EaseOut);
+                StartTimerIfAnimating();
+                Invalidate();
+            }
+        }
+
+        protected override void OnMouseLeave(EventArgs e)
+        {
+            base.OnMouseLeave(e);
+            _hoverAnim.Set(0f, HoverMs, UiMotion.EaseOut);
+            if (_pressAnim.Value != 0f || _pressAnim.IsAnimating)
+            {
+                _pressAnim.Set(0f, PressUpMs, UiMotion.EaseOut);
+            }
+
+            StartTimerIfAnimating();
+            Invalidate();
+        }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            base.OnMouseDown(e);
+            if (e.Button == MouseButtons.Left && Enabled && IsHandleCreated)
+            {
+                _pressAnim.Set(1f, PressDownMs, UiMotion.EaseOut);
+                StartTimerIfAnimating();
+                Invalidate();
+            }
+        }
+
+        protected override void OnMouseUp(MouseEventArgs e)
+        {
+            base.OnMouseUp(e);
+            if (e.Button == MouseButtons.Left && Visible)
+            {
+                _pressAnim.Set(0f, PressUpMs, UiMotion.EaseOut);
+                StartTimerIfAnimating();
+                Invalidate();
+            }
+        }
+
+        protected override void OnMouseCaptureChanged(EventArgs e)
+        {
+            base.OnMouseCaptureChanged(e);
+            if (!Capture && (_pressAnim.Value != 0f || _pressAnim.IsAnimating))
+            {
+                _pressAnim.Set(0f, PressUpMs, UiMotion.EaseOut);
+                StartTimerIfAnimating();
+                Invalidate();
+            }
         }
     }
 }

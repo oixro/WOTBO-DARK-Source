@@ -74,22 +74,24 @@ namespace WOTBO
 
             MoveToSettings(checkBox_animation, 30, 20);
             checkBox_animation.Enabled = true;
-            checkBox_animation.Text = "Анимация переключения страниц";
+            checkBox_animation.Text = "Анимации интерфейса";
             toolTip1.SetToolTip(
                 checkBox_animation,
-                "Плавно показывать содержимое при переключении разделов WOTBO");
+                "Плавные переходы разделов, галочек и стрелок отката");
             bool animations = AppSettings.AnimationsEnabled;
             animation = animations;
+            UiMotion.SetEnabled(animations);
             checkBox_animation.Checked = animations;
             checkBox_animation.CheckedChanged += delegate
             {
                 animation = checkBox_animation.Checked;
                 AppSettings.AnimationsEnabled = animation;
+                UiMotion.SetEnabled(animation);
                 Log.Info(
                     "UI",
                     animation
-                        ? "анимация переключения страниц включена"
-                        : "анимация переключения страниц выключена");
+                        ? "анимации интерфейса включены"
+                        : "анимации интерфейса выключены");
             };
 
             settingsRememberTabCheck = new WotboCheckBox

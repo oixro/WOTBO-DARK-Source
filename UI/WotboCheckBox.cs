@@ -12,7 +12,8 @@ namespace WOTBO.UI
     /// масштаба WOTBO, поэтому при 150 % он теряется рядом с увеличенным
     /// текстом. Оформление — объёмный градиент, голубая обводка и белая
     /// отметка у выбранного, в палитре главного окна WOTBO; поведение и
-    /// доступность остаются обычного CheckBox.
+    /// доступность остаются обычного CheckBox. Наведение, нажатие и выбор
+    /// анимируются короткими переходами (отключаются настройкой анимаций).
     /// </summary>
     public sealed class WotboCheckBox : CheckBox
     {
@@ -35,7 +36,24 @@ namespace WOTBO.UI
         private static readonly Color Accent = Color.FromArgb(121, 192, 255);
         private static readonly Color DisabledText = Color.FromArgb(125, 139, 152);
 
-        private bool _hover;
+        private const float HoverMs = 160f;
+        private const float CheckMs = 130f;
+        private const float UncheckMs = 110f;
+        private const float TickDrawMs = 165f;
+        private const float TickEraseMs = 100f;
+        private const float PressDownMs = 80f;
+        private const float PressUpMs = 180f;
+        private const float PopMs = 180f;
+        private const float PressAmount = 0.12f;
+
+        private readonly AnimatedValue _hoverAnim = new AnimatedValue(0f);
+        private readonly AnimatedValue _checkAnim = new AnimatedValue(0f);
+        private readonly AnimatedValue _tickAnim = new AnimatedValue(0f);
+        private readonly AnimatedValue _pressAnim = new AnimatedValue(0f);
+        private readonly AnimatedValue _popAnim = new AnimatedValue(1f);
+        private readonly Timer _animTimer;
+
+        private bool _wasChecked;
 
         public WotboCheckBox()
         {
@@ -46,6 +64,9 @@ namespace WOTBO.UI
                 | ControlStyles.ResizeRedraw
                 | ControlStyles.SupportsTransparentBackColor,
                 true);
+
+            _animTimer = new Timer { Interval = 15 };
+            _animTimer.Tick += OnAnimTick;
         }
 
         private static float ScaleFactor
@@ -55,6 +76,11 @@ namespace WOTBO.UI
                 float scale = Dpi.EffectiveScale;
                 return scale > 0f ? scale : 1f;
             }
+        }
+
+        private static bool IsCheckedState(CheckState state)
+        {
+            return state == CheckState.Checked || state == CheckState.Indeterminate;
         }
 
         public override Size GetPreferredSize(Size proposedSize)
@@ -83,6 +109,69 @@ namespace WOTBO.UI
             return new Size(width, height);
         }
 
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing && _animTimer != null)
+            {
+                _animTimer.Stop();
+                _animTimer.Tick -= OnAnimTick;
+                _animTimer.Dispose();
+            }
+
+            base.Dispose(disposing);
+        }
+
+        private void OnAnimTick(object sender, EventArgs e)
+        {
+            bool more = false;
+            if (_hoverAnim.Tick()) more = true;
+            if (_checkAnim.Tick()) more = true;
+            if (_tickAnim.Tick()) more = true;
+            if (_pressAnim.Tick()) more = true;
+            if (_popAnim.Tick()) more = true;
+
+            Invalidate();
+            if (!more)
+            {
+                _animTimer.Stop();
+            }
+        }
+
+        private void StartTimerIfAnimating()
+        {
+            bool any = _hoverAnim.IsAnimating
+                || _checkAnim.IsAnimating
+                || _tickAnim.IsAnimating
+                || _pressAnim.IsAnimating
+                || _popAnim.IsAnimating;
+            if (any && IsHandleCreated && Visible && !_animTimer.Enabled)
+            {
+                _animTimer.Start();
+            }
+        }
+
+        private void SnapCheck(bool check)
+        {
+            _checkAnim.Snap(check ? 1f : 0f);
+            _tickAnim.Snap(check ? 1f : 0f);
+        }
+
+        private static float PopScale(float progress)
+        {
+            progress = UiMotion.Clamp01(progress);
+            if (progress < 0.4f)
+            {
+                return 1f + 0.06f * (progress / 0.4f);
+            }
+
+            if (progress < 0.72f)
+            {
+                return 1.06f + (0.973f - 1.06f) * ((progress - 0.4f) / 0.32f);
+            }
+
+            return 0.973f + (1f - 0.973f) * ((progress - 0.72f) / 0.28f);
+        }
+
         protected override void OnPaint(PaintEventArgs e)
         {
             base.OnPaintBackground(e);
@@ -92,7 +181,28 @@ namespace WOTBO.UI
             int offset = CheckBoxMetrics.TextOffset(scale);
             int top = Math.Max(0, (Height - glyph) / 2);
 
-            DrawGlyph(graphics, new RectangleF(0f, top, glyph, glyph), glyph, scale);
+            RectangleF glyphBounds = new RectangleF(0f, top, glyph, glyph);
+            float glyphScale = 1f;
+            if (Enabled)
+            {
+                glyphScale = (1f - PressAmount * _pressAnim.Value) * PopScale(_popAnim.Value);
+            }
+
+            if (Math.Abs(glyphScale - 1f) > 0.0005f)
+            {
+                GraphicsState state = graphics.Save();
+                float centerX = glyphBounds.X + glyphBounds.Width / 2f;
+                float centerY = glyphBounds.Y + glyphBounds.Height / 2f;
+                graphics.TranslateTransform(centerX, centerY);
+                graphics.ScaleTransform(glyphScale, glyphScale);
+                graphics.TranslateTransform(-centerX, -centerY);
+                DrawGlyph(graphics, glyphBounds, glyph, scale);
+                graphics.Restore(state);
+            }
+            else
+            {
+                DrawGlyph(graphics, glyphBounds, glyph, scale);
+            }
 
             if (!string.IsNullOrEmpty(Text))
             {
@@ -140,41 +250,36 @@ namespace WOTBO.UI
             SmoothingMode previousMode = graphics.SmoothingMode;
             graphics.SmoothingMode = SmoothingMode.AntiAlias;
 
-            bool check = CheckState == CheckState.Checked || CheckState == CheckState.Indeterminate;
+            bool check = IsCheckedState(CheckState);
             bool enabled = Enabled;
-            bool active = enabled && _hover;
+            float checkT = enabled ? UiMotion.Clamp01(_checkAnim.Value) : (check ? 1f : 0f);
+            float hoverT = enabled ? UiMotion.Clamp01(_hoverAnim.Value) : 0f;
             float stroke = Math.Max(1f, 1f * scale);
             float radius = Math.Max(2f, size * 0.23f);
 
             Color top;
             Color bottom;
             Color border;
-            if (check)
+            Color highlight;
+            if (!enabled)
             {
-                if (!enabled)
-                {
-                    top = CheckedDisabledTop;
-                    bottom = CheckedDisabledBottom;
-                    border = CheckedDisabledBorder;
-                }
-                else
-                {
-                    top = active ? CheckedHoverTop : CheckedTop;
-                    bottom = active ? CheckedHoverBottom : CheckedBottom;
-                    border = Accent;
-                }
-            }
-            else if (!enabled)
-            {
-                top = UncheckedDisabledTop;
-                bottom = UncheckedDisabledBottom;
-                border = UncheckedDisabledBorder;
+                top = check ? CheckedDisabledTop : UncheckedDisabledTop;
+                bottom = check ? CheckedDisabledBottom : UncheckedDisabledBottom;
+                border = check ? CheckedDisabledBorder : UncheckedDisabledBorder;
+                highlight = Color.Empty;
             }
             else
             {
-                top = active ? UncheckedHoverTop : UncheckedTop;
-                bottom = active ? UncheckedHoverBottom : UncheckedBottom;
-                border = active ? Accent : UncheckedBorder;
+                Color baseTop = UiMotion.Mix(UncheckedTop, CheckedTop, checkT);
+                Color baseBottom = UiMotion.Mix(UncheckedBottom, CheckedBottom, checkT);
+                Color baseBorder = UiMotion.Mix(UncheckedBorder, Accent, checkT);
+                Color hoverTop = UiMotion.Mix(UncheckedHoverTop, CheckedHoverTop, checkT);
+                Color hoverBottom = UiMotion.Mix(UncheckedHoverBottom, CheckedHoverBottom, checkT);
+                top = UiMotion.Mix(baseTop, hoverTop, hoverT);
+                bottom = UiMotion.Mix(baseBottom, hoverBottom, hoverT);
+                border = UiMotion.Mix(baseBorder, Accent, hoverT);
+                int highlightAlpha = (int)Math.Round(20f + 51f * checkT);
+                highlight = Color.FromArgb(highlightAlpha, 255, 255, 255);
             }
 
             RectangleF box = new RectangleF(
@@ -202,11 +307,10 @@ namespace WOTBO.UI
                 {
                     GraphicsState state = graphics.Save();
                     graphics.SetClip(path);
-                    using (var highlight = new SolidBrush(
-                        Color.FromArgb(check ? 71 : 20, 255, 255, 255)))
+                    using (var highlightBrush = new SolidBrush(highlight))
                     {
                         graphics.FillRectangle(
-                            highlight,
+                            highlightBrush,
                             box.X,
                             box.Y,
                             box.Width,
@@ -222,7 +326,8 @@ namespace WOTBO.UI
                 }
             }
 
-            if (check)
+            float tickProgress = UiMotion.Clamp01(_tickAnim.Value);
+            if (tickProgress > 0.001f)
             {
                 float width = Math.Max(1.5f, bounds.Width * 0.15f);
                 Color tickColor = enabled ? Color.White : CheckedDisabledTick;
@@ -234,34 +339,79 @@ namespace WOTBO.UI
                     if (CheckState == CheckState.Indeterminate)
                     {
                         float midY = bounds.Y + bounds.Height * 0.5f;
+                        float left = bounds.X + bounds.Width * 0.25f;
+                        float right = bounds.X + bounds.Width * 0.75f;
                         graphics.DrawLine(
                             pen,
-                            bounds.X + bounds.Width * 0.25f,
+                            left,
                             midY,
-                            bounds.X + bounds.Width * 0.75f,
+                            left + (right - left) * tickProgress,
                             midY);
                     }
                     else
                     {
-                        graphics.DrawLines(
-                            pen,
-                            new[]
-                            {
-                                new PointF(
-                                    bounds.X + bounds.Width * 0.25f,
-                                    bounds.Y + bounds.Height * 0.52f),
-                                new PointF(
-                                    bounds.X + bounds.Width * 0.43f,
-                                    bounds.Y + bounds.Height * 0.70f),
-                                new PointF(
-                                    bounds.X + bounds.Width * 0.76f,
-                                    bounds.Y + bounds.Height * 0.32f),
-                            });
+                        PointF first = new PointF(
+                            bounds.X + bounds.Width * 0.25f,
+                            bounds.Y + bounds.Height * 0.52f);
+                        PointF middle = new PointF(
+                            bounds.X + bounds.Width * 0.43f,
+                            bounds.Y + bounds.Height * 0.70f);
+                        PointF last = new PointF(
+                            bounds.X + bounds.Width * 0.76f,
+                            bounds.Y + bounds.Height * 0.32f);
+                        DrawPartialTick(graphics, pen, first, middle, last, tickProgress);
                     }
                 }
             }
 
             graphics.SmoothingMode = previousMode;
+        }
+
+        private static void DrawPartialTick(
+            Graphics graphics,
+            Pen pen,
+            PointF first,
+            PointF middle,
+            PointF last,
+            float progress)
+        {
+            float dx1 = middle.X - first.X;
+            float dy1 = middle.Y - first.Y;
+            float dx2 = last.X - middle.X;
+            float dy2 = last.Y - middle.Y;
+            float firstLength = (float)Math.Sqrt(dx1 * dx1 + dy1 * dy1);
+            float secondLength = (float)Math.Sqrt(dx2 * dx2 + dy2 * dy2);
+            if (firstLength + secondLength <= 0.001f)
+            {
+                return;
+            }
+
+            float limit = (firstLength + secondLength) * UiMotion.Clamp01(progress);
+            if (limit <= 0.001f)
+            {
+                return;
+            }
+
+            if (limit <= firstLength)
+            {
+                float part = limit / firstLength;
+                graphics.DrawLine(
+                    pen,
+                    first,
+                    new PointF(first.X + dx1 * part, first.Y + dy1 * part));
+                return;
+            }
+
+            graphics.DrawLine(pen, first, middle);
+            float rest = (limit - firstLength) / secondLength;
+            if (rest > 0.001f)
+            {
+                rest = Math.Min(1f, rest);
+                graphics.DrawLine(
+                    pen,
+                    middle,
+                    new PointF(middle.X + dx2 * rest, middle.Y + dy2 * rest));
+            }
         }
 
         private static GraphicsPath CreateRoundedRect(RectangleF rect, float radius)
@@ -289,12 +439,67 @@ namespace WOTBO.UI
         protected override void OnCheckedChanged(EventArgs e)
         {
             base.OnCheckedChanged(e);
+
+            bool check = IsCheckedState(CheckState);
+            bool enabled = Enabled;
+            bool canAnimate = _animTimer != null
+                && IsHandleCreated
+                && Visible
+                && enabled
+                && UiMotion.Enabled;
+            bool changed = check != _wasChecked;
+            _wasChecked = check;
+
+            if (!canAnimate)
+            {
+                SnapCheck(check);
+                _popAnim.Snap(1f);
+                if (!enabled)
+                {
+                    _hoverAnim.Snap(0f);
+                    _pressAnim.Snap(0f);
+                }
+
+                if (_animTimer != null)
+                {
+                    _animTimer.Stop();
+                }
+
+                Invalidate();
+                return;
+            }
+
+            _checkAnim.Set(check ? 1f : 0f, check ? CheckMs : UncheckMs, UiMotion.EaseOut);
+            _tickAnim.Set(check ? 1f : 0f, check ? TickDrawMs : TickEraseMs, UiMotion.EaseOut);
+
+            if (changed && check)
+            {
+                _popAnim.Snap(0f);
+                _popAnim.Set(1f, PopMs, UiMotion.Linear);
+            }
+            else if (!check)
+            {
+                _popAnim.Snap(1f);
+            }
+
+            StartTimerIfAnimating();
             Invalidate();
         }
 
         protected override void OnEnabledChanged(EventArgs e)
         {
             base.OnEnabledChanged(e);
+
+            bool check = IsCheckedState(CheckState);
+            _hoverAnim.Snap(0f);
+            _pressAnim.Snap(0f);
+            _popAnim.Snap(1f);
+            SnapCheck(check);
+            if (_animTimer != null)
+            {
+                _animTimer.Stop();
+            }
+
             Invalidate();
         }
 
@@ -313,15 +518,58 @@ namespace WOTBO.UI
         protected override void OnMouseEnter(EventArgs e)
         {
             base.OnMouseEnter(e);
-            _hover = true;
-            Invalidate();
+            if (Enabled)
+            {
+                _hoverAnim.Set(1f, HoverMs, UiMotion.EaseOut);
+                StartTimerIfAnimating();
+                Invalidate();
+            }
         }
 
         protected override void OnMouseLeave(EventArgs e)
         {
             base.OnMouseLeave(e);
-            _hover = false;
+            _hoverAnim.Set(0f, HoverMs, UiMotion.EaseOut);
+            if (_pressAnim.Value != 0f || _pressAnim.IsAnimating)
+            {
+                _pressAnim.Set(0f, PressUpMs, UiMotion.EaseOutBack);
+            }
+
+            StartTimerIfAnimating();
             Invalidate();
+        }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            base.OnMouseDown(e);
+            if (e.Button == MouseButtons.Left && Enabled && IsHandleCreated)
+            {
+                _pressAnim.Set(1f, PressDownMs, UiMotion.EaseOut);
+                StartTimerIfAnimating();
+                Invalidate();
+            }
+        }
+
+        protected override void OnMouseUp(MouseEventArgs e)
+        {
+            base.OnMouseUp(e);
+            if (e.Button == MouseButtons.Left)
+            {
+                _pressAnim.Set(0f, PressUpMs, UiMotion.EaseOutBack);
+                StartTimerIfAnimating();
+                Invalidate();
+            }
+        }
+
+        protected override void OnMouseCaptureChanged(EventArgs e)
+        {
+            base.OnMouseCaptureChanged(e);
+            if (!Capture && (_pressAnim.Value != 0f || _pressAnim.IsAnimating))
+            {
+                _pressAnim.Set(0f, PressUpMs, UiMotion.EaseOutBack);
+                StartTimerIfAnimating();
+                Invalidate();
+            }
         }
 
         protected override void OnGotFocus(EventArgs e)
