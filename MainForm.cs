@@ -12,6 +12,7 @@ using System.Management;
 using System.Net;
 using System.Reflection;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using WOTBO;
@@ -60,12 +61,182 @@ namespace WOTBO
         private volatile bool _closingAnimation;
         private volatile bool _closeReady;
         private volatile bool _shutdownStarted;
-        private Timer _closeFadeTimer;
+        private System.Windows.Forms.Timer _closeFadeTimer;
         private readonly Stopwatch _closeFadeClock = new Stopwatch();
         private double _closeFadeFrom;
+        private bool _detectionInProgress;
+        private int _pendingDetects;
+        private readonly List<string> _failedDetectTweaks = new List<string>();
+        private readonly object _failedDetectLock = new object();
+        private int _activeMutations;
         private bool IsShuttingDown
         {
             get { return _shutdownStarted || IsDisposed || Disposing; }
+        }
+
+        /// <summary>Выполнить обновление UI из фонового потока, если окно ещё живо.</summary>
+        /// <summary>Идёт изменение системы (применение/откат твика).</summary>
+        public bool IsMutationInProgress
+        {
+            get { return Volatile.Read(ref _activeMutations) > 0; }
+        }
+
+        private void BeginMutation()
+        {
+            Interlocked.Increment(ref _activeMutations);
+        }
+
+        private void EndMutation()
+        {
+            while (true)
+            {
+                int current = Volatile.Read(ref _activeMutations);
+                if (current <= 0)
+                {
+                    return;
+                }
+
+                if (Interlocked.CompareExchange(ref _activeMutations, current - 1, current) == current)
+                {
+                    return;
+                }
+            }
+        }
+
+        /// <summary>Начать стартовый Detect-гейт: «Применить» и стрелки пока недоступны.</summary>
+        private void BeginDetectPhase()
+        {
+            if (IsShuttingDown)
+            {
+                return;
+            }
+
+            _detectionInProgress = true;
+            _pendingDetects = 0;
+            if (button_new != null && !button_new.IsDisposed)
+            {
+                button_new.Enabled = false;
+                button_new.Text = "Ожидайте…";
+            }
+
+            foreach (PictureBox back in DescendantControls<PictureBox>(this))
+            {
+                if (back.Name != null && back.Name.StartsWith("back_", StringComparison.Ordinal))
+                {
+                    back.Visible = false;
+                }
+            }
+        }
+
+        /// <summary>Учесть фоновую Detect-задачу: счётчик уменьшится в UI-потоке в любом случае.</summary>
+        private void TrackDetect(string id, Task task)
+        {
+            _pendingDetects++;
+            if (task == null)
+            {
+                _pendingDetects--;
+                if (_pendingDetects == 0)
+                {
+                    EndDetectPhase();
+                }
+
+                return;
+            }
+
+            task.ContinueWith(
+                delegate(Task completed)
+                {
+                    string failure = null;
+                    if (completed.IsFaulted)
+                    {
+                        Exception baseError = completed.Exception == null
+                            ? null
+                            : completed.Exception.GetBaseException();
+                        failure = baseError == null || string.IsNullOrEmpty(baseError.Message)
+                            ? "ошибка проверки"
+                            : baseError.Message;
+                        Log.Error("Tweak:" + id, "detect: " + failure, baseError);
+                    }
+                    else if (completed.IsCanceled)
+                    {
+                        failure = "проверка отменена";
+                        Log.Warn("Tweak:" + id, "detect отменён");
+                    }
+
+                    PostUi(delegate
+                    {
+                        if (failure != null)
+                        {
+                            RecordDetectFailure(id, failure);
+                        }
+
+                        if (_pendingDetects > 0)
+                        {
+                            _pendingDetects--;
+                        }
+
+                        if (_pendingDetects == 0)
+                        {
+                            EndDetectPhase();
+                        }
+                    });
+                },
+                TaskScheduler.Default);
+        }
+
+        /// <summary>Запомнить ошибку Detect (потокобезопасно; показывается одним тостом).</summary>
+        private void RecordDetectFailure(string id, string message)
+        {
+            string prefix = (id ?? "твик") + ": ";
+            string text = prefix + (string.IsNullOrWhiteSpace(message) ? "ошибка проверки" : message);
+            lock (_failedDetectLock)
+            {
+                for (int i = 0; i < _failedDetectTweaks.Count; i++)
+                {
+                    if (_failedDetectTweaks[i].StartsWith(prefix, StringComparison.Ordinal))
+                    {
+                        return;
+                    }
+                }
+
+                _failedDetectTweaks.Add(text);
+            }
+        }
+
+        /// <summary>Завершить Detect-гейт: вернуть «Применить» и показать один тост об ошибках.</summary>
+        private void EndDetectPhase()
+        {
+            if (IsShuttingDown)
+            {
+                return;
+            }
+
+            _detectionInProgress = false;
+            if (button_new != null && !button_new.IsDisposed)
+            {
+                button_new.Enabled = true;
+                button_new.Text = "Применить";
+            }
+
+            string summary = null;
+            int count = 0;
+            lock (_failedDetectLock)
+            {
+                if (_failedDetectTweaks.Count > 0)
+                {
+                    count = _failedDetectTweaks.Count;
+                    summary = string.Join(", ", _failedDetectTweaks.ToArray());
+                    _failedDetectTweaks.Clear();
+                }
+            }
+
+            if (count > 0)
+            {
+                ShowNotification(
+                    "Проверка твиков",
+                    "Не удалось проверить " + count + " твиков: " + summary,
+                    ToolTipIcon.Warning);
+            }
         }
 
         /// <summary>Выполнить обновление UI из фонового потока, если окно ещё живо.</summary>
@@ -225,6 +396,13 @@ namespace WOTBO
 
                 if (e.KeyValue == (char)Keys.F11)
                 {
+                    if (_detectionInProgress)
+                    {
+                        e.Handled = true;
+                        e.SuppressKeyPress = true;
+                        return;
+                    }
+
                     DialogResult result = MessageBox.Show(
                         "Выбрать все доступные твики?\n\n" +
                         "Defender не входит: его нельзя применять вместе с остальными.\n" +
@@ -644,7 +822,7 @@ namespace WOTBO
             // от ThreadPool, который может быть занят фоновыми Detect-ами.
             if (_closeFadeTimer == null)
             {
-                _closeFadeTimer = new Timer { Interval = 15 };
+                _closeFadeTimer = new System.Windows.Forms.Timer { Interval = 15 };
                 _closeFadeTimer.Tick += OnCloseFadeTick;
             }
 

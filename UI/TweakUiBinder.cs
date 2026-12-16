@@ -33,6 +33,9 @@ namespace WOTBO.UI
         private readonly bool _showRollbackOnApply;
         private readonly bool _showRollbackOnDetect;
         private readonly bool _uncheckOnDetect;
+        private readonly Action<string> _onDetectError;
+        private readonly Action _onOperationStarted;
+        private readonly Action _onOperationEnded;
 
         /// <summary>UI-контекст: detect идёт в фоне, а ShowApplied — в UI-потоке.</summary>
         private readonly SynchronizationContext _ui;
@@ -54,7 +57,10 @@ namespace WOTBO.UI
             bool disableOnApply = true,
             bool showRollbackOnApply = true,
             bool showRollbackOnDetect = true,
-            bool uncheckOnDetect = false)
+            bool uncheckOnDetect = false,
+            Action<string> onDetectError = null,
+            Action onOperationStarted = null,
+            Action onOperationEnded = null)
         {
             if (string.IsNullOrWhiteSpace(id)) throw new ArgumentException("id пуст", nameof(id));
             if (checkBox == null) throw new ArgumentNullException(nameof(checkBox));
@@ -79,12 +85,33 @@ namespace WOTBO.UI
             _showRollbackOnApply = showRollbackOnApply;
             _showRollbackOnDetect = showRollbackOnDetect;
             _uncheckOnDetect = uncheckOnDetect;
+            _onDetectError = onDetectError;
+            _onOperationStarted = onOperationStarted;
+            _onOperationEnded = onOperationEnded;
+
+            // Стрелка отката не должна быть видна до завершения стартового Detect.
+            if (_rollback != null)
+            {
+                _rollback.Visible = false;
+            }
         }
 
         public string Id
         {
             get { return _id; }
         }
+
+        /// <summary>Detect завершён (успешно или с ошибкой).</summary>
+        public bool IsDetected { get; private set; }
+
+        /// <summary>Detect завершился ошибкой; состояние твика неизвестно.</summary>
+        public bool DetectFailed { get; private set; }
+
+        /// <summary>Текст последней ошибки Detect.</summary>
+        public string DetectError { get; private set; }
+
+        /// <summary>Вызывается один раз после завершения Detect в UI-потоке.</summary>
+        public event Action<TweakUiBinder> DetectCompleted;
 
         /// <summary>
         /// Detect при старте. Возвращает true, если твик применён.
@@ -93,20 +120,36 @@ namespace WOTBO.UI
         public bool Detect()
         {
             var watch = Stopwatch.StartNew();
-            TweakState state = Tweak().Detect(AppServices.TweakContext);
-            watch.Stop();
-            return CompleteDetect(state, watch);
+            try
+            {
+                try
+                {
+                    TweakState state = Tweak().Detect(AppServices.TweakContext);
+                    watch.Stop();
+                    return CompleteDetect(state, watch);
+                }
+                catch (Exception exception)
+                {
+                    HandleDetectFailure(exception);
+                    return false;
+                }
+            }
+            finally
+            {
+                RaiseDetectCompleted();
+            }
         }
 
         private bool CompleteDetect(TweakState state, Stopwatch watch)
         {
+            IsDetected = true;
             Log.Debug(
                 "Tweak:" + _id,
                 "detect=" + state + " за " + watch.ElapsedMilliseconds + " мс");
 
             if (state == TweakState.Unavailable)
             {
-                ShowUnavailable();
+                RunOnUi(ShowUnavailable);
                 return false;
             }
 
@@ -124,7 +167,7 @@ namespace WOTBO.UI
                 return false;
             }
 
-            ShowApplied();
+            RunOnUi(ShowApplied);
             return true;
         }
 
@@ -132,69 +175,76 @@ namespace WOTBO.UI
         /// Тяжёлый Detect (WMI, netsh, PowerShell) в фоне: окно не замирает,
         /// а состояние применяется уже в UI-потоке.
         /// </summary>
-        public void DetectInBackground()
+        public Task DetectInBackground()
         {
-            Task.Run(delegate
+            return Task.Run(delegate
             {
-                TweakState state;
                 var watch = Stopwatch.StartNew();
-
                 try
                 {
-                    state = Tweak().Detect(AppServices.TweakContext);
-                }
-                catch (Exception exception)
-                {
-                    Log.Error("Tweak:" + _id, "detect: " + exception.Message, exception);
-                    return;
-                }
-
-                watch.Stop();
-
-                Log.Debug(
-                    "Tweak:" + _id,
-                    "detect=" + state + " за " + watch.ElapsedMilliseconds + " мс");
-
-                if (state == TweakState.Unavailable)
-                {
-                    if (_ui != null)
+                    try
                     {
-                        _ui.Post(delegate { ShowUnavailable(); }, null);
+                        TweakState state = Tweak().Detect(AppServices.TweakContext);
+                        watch.Stop();
+
+                        Log.Debug(
+                            "Tweak:" + _id,
+                            "detect=" + state + " за " + watch.ElapsedMilliseconds + " мс");
+
+                        if (state == TweakState.Unavailable)
+                        {
+                            RunOnUi(ShowUnavailable);
+                            return;
+                        }
+
+                        try
+                        {
+                            AppServices.Tweaks.Reconcile(_id, state == TweakState.Applied);
+                        }
+                        catch (Exception exception)
+                        {
+                            Log.Error("Tweak:" + _id, "reconcile: " + exception.Message, exception);
+                        }
+
+                        if (state != TweakState.Applied)
+                        {
+                            return;
+                        }
+
+                        // Вкладка могла ещё ни разу не открываться: у контролов на
+                        // скрытой панели нет хендла, поэтому обновляем UI через
+                        // сохранённый SynchronizationContext, а не BeginInvoke.
+                        RunOnUi(ShowApplied);
                     }
-                    else if (_checkBox.IsHandleCreated)
+                    catch (Exception exception)
                     {
-                        _checkBox.BeginInvoke(new Action(ShowUnavailable));
+                        HandleDetectFailure(exception);
                     }
-
-                    return;
                 }
-
-                try
+                finally
                 {
-                    AppServices.Tweaks.Reconcile(_id, state == TweakState.Applied);
+                    RaiseDetectCompleted();
                 }
-                catch (Exception exception)
-                {
-                    Log.Error("Tweak:" + _id, "reconcile: " + exception.Message, exception);
-                }
+            });
+        }
 
-                if (state != TweakState.Applied)
-                {
-                    return;
-                }
+        private void HandleDetectFailure(Exception exception)
+        {
+            DetectFailed = true;
+            DetectError = exception == null ? "Ошибка проверки" : exception.Message;
+            IsDetected = true;
+            Log.Error("Tweak:" + _id, "detect: " + DetectError, exception);
+            RunOnUi(ShowDetectFailure);
+        }
 
-                // Вкладка могла ещё ни разу не открываться: у контролов на
-                // скрытой панели нет хендла, старый BeginInvoke молча не
-                // выполнялся — и твик выглядел доступным, хотя уже применён.
-                if (_ui != null)
+        private void RaiseDetectCompleted()
+        {
+            RunOnUi(delegate
+            {
+                Action<TweakUiBinder> handler = DetectCompleted;
+                if (handler != null)
                 {
-                    _ui.Post(delegate { ShowApplied(); }, null);
-                    return;
-                }
-
-                if (_checkBox.IsHandleCreated)
-                {
-                    _checkBox.BeginInvoke(new Action(ShowApplied));
+                    handler(this);
                 }
             });
         }
@@ -211,18 +261,42 @@ namespace WOTBO.UI
                 return ReferenceEquals(SynchronizationContext.Current, _ui);
             }
 
-            return !_checkBox.InvokeRequired;
+            return _checkBox != null && !_checkBox.IsDisposed && !_checkBox.InvokeRequired;
+        }
+
+        /// <summary>Выполнить действие в UI-потоке: сразу или через Post.</summary>
+        private void RunOnUi(Action action)
+        {
+            if (action == null)
+            {
+                return;
+            }
+
+            if (IsOnUiThread())
+            {
+                action();
+                return;
+            }
+
+            PostToUi(action);
         }
 
         private void PostToUi(Action action)
         {
             if (_ui != null)
             {
-                _ui.Post(delegate { action(); }, null);
+                try
+                {
+                    _ui.Post(delegate { action(); }, null);
+                }
+                catch
+                {
+                }
+
                 return;
             }
 
-            Control root = _checkBox.FindForm();
+            Control root = _checkBox == null || IsDisposed() ? null : _checkBox.FindForm();
             if (root != null && root.IsHandleCreated)
             {
                 try
@@ -243,9 +317,19 @@ namespace WOTBO.UI
                 return;
             }
 
-            if (!IsOnUiThread())
+            _checkBox.Enabled = false;
+            _checkBox.Checked = false;
+            if (_rollback != null)
             {
-                PostToUi(new Action(ShowUnavailable));
+                _rollback.Visible = false;
+            }
+        }
+
+        /// <summary>Ошибка Detect: не роняем старт, выключаем строку и скрываем откат.</summary>
+        private void ShowDetectFailure()
+        {
+            if (IsDisposed())
+            {
                 return;
             }
 
@@ -255,6 +339,18 @@ namespace WOTBO.UI
             {
                 _rollback.Visible = false;
             }
+
+            if (_onDetectError != null)
+            {
+                try
+                {
+                    _onDetectError(DetectError);
+                }
+                catch (Exception exception)
+                {
+                    Log.Error("Tweak:" + _id, "onDetectError: " + exception.Message, exception);
+                }
+            }
         }
 
         /// <summary>Пометки «применён» в интерфейсе (всегда в UI-потоке).</summary>
@@ -262,12 +358,6 @@ namespace WOTBO.UI
         {
             if (IsDisposed())
             {
-                return;
-            }
-
-            if (!IsOnUiThread())
-            {
-                PostToUi(new Action(ShowApplied));
                 return;
             }
 
@@ -313,119 +403,149 @@ namespace WOTBO.UI
                 return;
             }
 
-            if (_confirmApply != null && !_confirmApply())
+            if (_onOperationStarted != null)
             {
-                _checkBox.Checked = false;
-                return;
-            }
-
-            if (_beforeApply != null)
-            {
-                _beforeApply();
+                _onOperationStarted();
             }
 
             try
             {
-                RunWrapped(delegate
+                if (_confirmApply != null && !_confirmApply())
                 {
-                    using (TweakScope scope = TweakScope.Apply(_id))
-                    {
-                        try
-                        {
-                            Tweak().Apply(AppServices.TweakContext);
+                    _checkBox.Checked = false;
+                    return;
+                }
 
-                            if (_inApply != null)
+                if (_beforeApply != null)
+                {
+                    _beforeApply();
+                }
+
+                try
+                {
+                    RunWrapped(delegate
+                    {
+                        using (TweakScope scope = TweakScope.Apply(_id))
+                        {
+                            try
                             {
-                                _inApply();
+                                Tweak().Apply(AppServices.TweakContext);
+
+                                if (_inApply != null)
+                                {
+                                    _inApply();
+                                }
+                            }
+                            catch
+                            {
+                                scope.Abort();
+                                throw;
                             }
                         }
-                        catch
-                        {
-                            scope.Abort();
-                            throw;
-                        }
-                    }
-                });
-            }
-            catch (Exception exception)
-            {
+                    });
+                }
+                catch (Exception exception)
+                {
+                    _checkBox.Checked = false;
+                    _checkBox.Enabled = true;
+                    _checkBox.Invalidate();
+
+                    Log.Error("Tweak:" + _id, "применение не удалось", exception);
+
+                    string message = exception is TweakApplyException
+                        ? exception.Message
+                        : "Не удалось применить твик.\n\n" + exception.Message;
+
+                    MessageBox.Show(message, "WOTBO", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+
                 _checkBox.Checked = false;
-                _checkBox.Enabled = true;
-                _checkBox.Invalidate();
+                if (_disableOnApply)
+                {
+                    _checkBox.Enabled = false;
+                }
 
-                Log.Error("Tweak:" + _id, "применение не удалось", exception);
+                if (_showRollbackOnApply)
+                {
+                    if (_rollback != null) _rollback.Visible = true;
+                }
 
-                string message = exception is TweakApplyException
-                    ? exception.Message
-                    : "Не удалось применить твик.\n\n" + exception.Message;
-
-                MessageBox.Show(message, "WOTBO", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
+                if (_afterApply != null)
+                {
+                    _afterApply();
+                }
             }
-
-            _checkBox.Checked = false;
-            if (_disableOnApply)
+            finally
             {
-                _checkBox.Enabled = false;
-            }
-
-            if (_showRollbackOnApply)
-            {
-                if (_rollback != null) _rollback.Visible = true;
-            }
-
-            if (_afterApply != null)
-            {
-                _afterApply();
+                if (_onOperationEnded != null)
+                {
+                    _onOperationEnded();
+                }
             }
         }
 
         /// <summary>Штатный откат из обработчика стрелки.</summary>
         public void Rollback()
         {
-            if (_confirmRollback != null && !_confirmRollback())
+            if (_onOperationStarted != null)
             {
-                return;
+                _onOperationStarted();
             }
 
             try
             {
-                RunWrapped(delegate
+                if (_confirmRollback != null && !_confirmRollback())
                 {
-                    using (TweakScope scope = TweakScope.Rollback(_id))
-                    {
-                        Tweak().Rollback(AppServices.TweakContext);
-                        scope.DeferStateRestore = Tweak().DeferStateRestoreAfterRollback;
-                        if (_inRollback != null)
-                        {
-                            _inRollback();
-                        }
-                    }
-                });
-            }
-            catch (Exception exception)
-            {
-                Log.Error("Tweak:" + _id, "откат не удался", exception);
-                if (!IsDisposed())
-                {
-                    MessageBox.Show(
-                        "Не удалось полностью выполнить откат.\n\n" + exception.Message +
-                        "\n\nБэкап сохранён — исправьте причину и повторите откат.",
-                        "WOTBO",
-                        MessageBoxButtons.OK,
-                        MessageBoxIcon.Warning);
+                    return;
                 }
 
-                return;
+                try
+                {
+                    RunWrapped(delegate
+                    {
+                        using (TweakScope scope = TweakScope.Rollback(_id))
+                        {
+                            Tweak().Rollback(AppServices.TweakContext);
+                            scope.DeferStateRestore = Tweak().DeferStateRestoreAfterRollback;
+                            if (_inRollback != null)
+                            {
+                                _inRollback();
+                            }
+                        }
+                    });
+                }
+                catch (Exception exception)
+                {
+                    Log.Error("Tweak:" + _id, "откат не удался", exception);
+                    if (!IsDisposed())
+                    {
+                        MessageBox.Show(
+                            "Не удалось полностью выполнить откат.\n\n" + exception.Message +
+                            "\n\nБэкап сохранён — исправьте причину и повторите откат.",
+                            "WOTBO",
+                            MessageBoxButtons.OK,
+                            MessageBoxIcon.Warning);
+                    }
+
+                    return;
+                }
+
+                _checkBox.Checked = false;
+                _checkBox.Enabled = true;
+                if (_rollback != null) _rollback.Visible = false;
+
+                if (_afterRollback != null)
+                {
+                    _afterRollback();
+                }
             }
-
-            _checkBox.Checked = false;
-            _checkBox.Enabled = true;
-            if (_rollback != null) _rollback.Visible = false;
-
-            if (_afterRollback != null)
+            finally
             {
-                _afterRollback();
+                if (_onOperationEnded != null)
+                {
+                    _onOperationEnded();
+                }
             }
         }
 

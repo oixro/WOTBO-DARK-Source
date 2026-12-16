@@ -261,11 +261,17 @@ namespace WOTBO
                 LoadSystemInfoAsync();
                 long pcInfoMs = watch.ElapsedMilliseconds;
 
-                await DetectAllTweaks();
-                if (IsShuttingDown) return;
-                await DetectGpuTweaksAsync();
-                if (IsShuttingDown) return;
-                BeginInvoke(new Action(DetectHeavyTweaks));
+                // Единый гейт стартового Detect: «Применить», F11 и стрелки
+                // отката недоступны, пока все проверки не завершатся.
+                BeginDetectPhase();
+                TrackDetect("detect-all", DetectAllTweaks());
+                TrackDetect("gpu", DetectGpuTweaksAsync());
+                TrackDetect("main.reservedstorage", UpdateReservedStorageStateAsync());
+                TrackDetect("main.powerscheme", Binder("main.powerscheme").DetectInBackground());
+                TrackDetect("main.vbs", Binder("main.vbs").DetectInBackground());
+                TrackDetect("main.mmagent", Binder("main.mmagent").DetectInBackground());
+                TrackDetect("pro.bufferbloat", Binder("pro.bufferbloat").DetectInBackground());
+                TrackDetect("extra.compactos", Binder("extra.compactos").DetectInBackground());
                 RestoreLastTab();
                 _ = CheckForUpdatesAsync();
                 long detectMs = watch.ElapsedMilliseconds;
@@ -275,7 +281,7 @@ namespace WOTBO
                     $"FinishStartup: {watch.ElapsedMilliseconds} мс "
                     + $"(fade={fadeMs}, panels={panelsMs - fadeMs}, simple={simpleMs - panelsMs}, "
                     + $"workspace={workspaceMs - simpleMs}, pcInfo={pcInfoMs - workspaceMs}, "
-                    + $"detect+gpu={detectMs - pcInfoMs})");
+                    + $"detect launch={detectMs - pcInfoMs})");
             }
             catch (Exception exception)
             {
@@ -395,22 +401,47 @@ namespace WOTBO
         /// окно появлялось сразу и оставалось отзывчивым; в логе видно,
         /// сколько занял detect-цикл.
         /// </summary>
-        private async Task DetectAllTweaks()
+        private Task DetectAllTweaks()
         {
             if (IsShuttingDown)
             {
-                return;
+                return Task.CompletedTask;
             }
 
-            UpdateReservedStorageState();
             var detectWatch = Stopwatch.StartNew();
 
             // Все Detect-ы идут в фоновом потоке: UI-поток остаётся свободным,
             // поэтому окно можно плавно закрыть в любой момент запуска.
-            await Task.Run(delegate { DetectAllTweaksCore(); });
+            return Task.Run(delegate
+            {
+                DetectAllTweaksCore();
+                detectWatch.Stop();
+                Log.Debug("UI", $"detect loop: {detectWatch.ElapsedMilliseconds} мс");
+            });
+        }
 
-            detectWatch.Stop();
-            Log.Debug("UI", $"detect loop: {detectWatch.ElapsedMilliseconds} мс");
+        /// <summary>
+        /// Безопасный Detect для ручных проверок вне TweakUiBinder: ошибка
+        /// пишется в лог и в общий список неудачных проверок, остальные
+        /// Detect-ы продолжают работать.
+        /// </summary>
+        private TweakState? DetectTweakSafe(string id)
+        {
+            var watch = Stopwatch.StartNew();
+            try
+            {
+                TweakState state = AppServices.TweakCatalog.Get(id).Detect(AppServices.TweakContext);
+                watch.Stop();
+                Log.Debug("Tweak:" + id, "detect=" + state + " за " + watch.ElapsedMilliseconds + " мс");
+                return state;
+            }
+            catch (Exception exception)
+            {
+                watch.Stop();
+                Log.Error("Tweak:" + id, "detect: " + exception.Message, exception);
+                RecordDetectFailure(id, exception.Message);
+                return null;
+            }
         }
 
         private void DetectAllTweaksCore()
@@ -421,25 +452,40 @@ namespace WOTBO
             Binder("main.hibernate").Detect();
             if (IsShuttingDown) return;
             #region mousefix
-            bool mousefixApplied = AppServices.TweakCatalog.Get("main.mousefix").Detect(AppServices.TweakContext) == TweakState.Applied;
-            AppServices.Tweaks.Reconcile("main.mousefix", mousefixApplied);
-            PostUi(delegate
+            TweakState? mousefixResult = DetectTweakSafe("main.mousefix");
+            if (IsShuttingDown) return;
+            if (!mousefixResult.HasValue)
             {
-                if (IsShuttingDown) return;
-                if (mousefixApplied)
+                PostUi(delegate
                 {
-                    // Твик уже применён: повторно не предлагаем.
+                    if (IsShuttingDown) return;
                     checkBox_mousefix.Enabled = false;
-                    back_main_5.Visible = true;
-                    Log.Info("Tweak:main.mousefix", "Чекбокс отключен: твик уже применён.");
-                }
-                else
+                    back_main_5.Visible = false;
+                });
+            }
+            else
+            {
+                bool mousefixApplied = mousefixResult.Value == TweakState.Applied;
+                AppServices.Tweaks.Reconcile("main.mousefix", mousefixApplied);
+                PostUi(delegate
                 {
-                    // Ускорение мыши не зависит от масштаба экрана.
-                    checkBox_mousefix.Enabled = true;
-                    Log.Info("Tweak:main.mousefix", "Чекбокс включен: твик не применён.");
-                }
-            });
+                    if (IsShuttingDown) return;
+                    if (mousefixApplied)
+                    {
+                        // Твик уже применён: повторно не предлагаем.
+                        checkBox_mousefix.Enabled = false;
+                        back_main_5.Visible = true;
+                        Log.Info("Tweak:main.mousefix", "Чекбокс отключен: твик уже применён.");
+                    }
+                    else
+                    {
+                        // Ускорение мыши не зависит от масштаба экрана.
+                        checkBox_mousefix.Enabled = true;
+                        back_main_5.Visible = false;
+                        Log.Info("Tweak:main.mousefix", "Чекбокс включен: твик не применён.");
+                    }
+                });
+            }
             #endregion
             Binder("main.mpo").Detect();
             if (IsShuttingDown) return;
@@ -450,22 +496,35 @@ namespace WOTBO
             if (IsShuttingDown) return;
             // WMI PS_MMAgent и netsh bufferbloat — отдельным проходом после fade.
             #region pagefile
-            TweakState pagefileState = AppServices.TweakCatalog.Get("main.pagefile").Detect(AppServices.TweakContext);
+            TweakState? pagefileResult = DetectTweakSafe("main.pagefile");
             if (IsShuttingDown) return;
-            AppServices.Tweaks.Reconcile("main.pagefile", pagefileState == TweakState.Applied);
-            if (pagefileState == TweakState.Applied)
+            if (!pagefileResult.HasValue)
             {
-                Log.Info("Tweak:main.pagefile", "[pagefile check] Параметры файла подкачки уже установлены.");
                 PostUi(delegate
                 {
                     if (IsShuttingDown) return;
                     checkBox_page.Enabled = false;
-                    back_main_11.Visible = true;
+                    back_main_11.Visible = false;
                 });
             }
             else
             {
-                Log.Info("Tweak:main.pagefile", "[pagefile check] Параметры файла подкачки отличаются от заданных или не установлены.");
+                TweakState pagefileState = pagefileResult.Value;
+                AppServices.Tweaks.Reconcile("main.pagefile", pagefileState == TweakState.Applied);
+                if (pagefileState == TweakState.Applied)
+                {
+                    Log.Info("Tweak:main.pagefile", "[pagefile check] Параметры файла подкачки уже установлены.");
+                    PostUi(delegate
+                    {
+                        if (IsShuttingDown) return;
+                        checkBox_page.Enabled = false;
+                        back_main_11.Visible = true;
+                    });
+                }
+                else
+                {
+                    Log.Info("Tweak:main.pagefile", "[pagefile check] Параметры файла подкачки отличаются от заданных или не установлены.");
+                }
             }
             #endregion
             Binder("ui.buttons").Detect();
@@ -609,19 +668,6 @@ namespace WOTBO
             #endregion
         }
 
-        /// <summary>
-        /// Тяжёлые детекты (WMI и netsh), которые не должны задерживать показ
-        /// окна. Запускаются после fade, обновляют только свои чекбоксы.
-        /// </summary>
-        private void DetectHeavyTweaks()
-        {
-            Binder("main.powerscheme").DetectInBackground();
-            Binder("main.vbs").DetectInBackground();
-            Binder("main.mmagent").DetectInBackground();
-            Binder("pro.bufferbloat").DetectInBackground();
-            Binder("extra.compactos").DetectInBackground();
-        }
-
         /// <summary>GPU-детекты и WMI-запрос имени GPU — тоже после первого кадра.</summary>
         private async Task DetectGpuTweaksAsync()
         {
@@ -640,37 +686,63 @@ namespace WOTBO
                 nvidia = true;
                 Log.Info("GPU", $"GPU IS NVIDIA? - {nvidia}, gpu is - {gpu}");
 
-                TweakState hdcpState = await Task.Run(delegate
+                TweakState? hdcpResult = await Task.Run(delegate
                 {
-                    return AppServices.TweakCatalog.Get("gpu.hdcp").Detect(AppServices.TweakContext);
+                    return DetectTweakSafe("gpu.hdcp");
                 });
                 if (IsShuttingDown) return;
-                AppServices.Tweaks.Reconcile("gpu.hdcp", hdcpState == TweakState.Applied);
-                if (hdcpState == TweakState.Applied)
+                if (hdcpResult.HasValue)
                 {
-                    Log.Info("Tweak:gpu.hdcp", $"hdcp disabled");
-                    checkBox_hdcp.Checked = false;
+                    TweakState hdcpState = hdcpResult.Value;
+                    AppServices.Tweaks.Reconcile("gpu.hdcp", hdcpState == TweakState.Applied);
+                    if (hdcpState == TweakState.Applied)
+                    {
+                        Log.Info("Tweak:gpu.hdcp", $"hdcp disabled");
+                        checkBox_hdcp.Checked = false;
+                        checkBox_hdcp.Enabled = false;
+                        back_gpu_2.Visible = true;
+                    } //hdcp check
+                    else
+                    {
+                        back_gpu_2.Visible = false;
+                    }
+                }
+                else
+                {
                     checkBox_hdcp.Enabled = false;
-                    back_gpu_2.Visible = true;
-                } //hdcp check
+                    back_gpu_2.Visible = false;
+                }
 
-                TweakState nvidiaState = await Task.Run(delegate
+                TweakState? nvidiaResult = await Task.Run(delegate
                 {
-                    return AppServices.TweakCatalog.Get("gpu.nvidia").Detect(AppServices.TweakContext);
+                    return DetectTweakSafe("gpu.nvidia");
                 });
                 if (IsShuttingDown) return;
-                AppServices.Tweaks.Reconcile("gpu.nvidia", nvidiaState == TweakState.Applied);
-                if (nvidiaState == TweakState.Applied)
+                if (nvidiaResult.HasValue)
                 {
-                    Log.Info("Tweak:gpu.nvidia", $"DisplayPowerSaving disabled");
+                    TweakState nvidiaState = nvidiaResult.Value;
+                    AppServices.Tweaks.Reconcile("gpu.nvidia", nvidiaState == TweakState.Applied);
+                    if (nvidiaState == TweakState.Applied)
+                    {
+                        Log.Info("Tweak:gpu.nvidia", $"DisplayPowerSaving disabled");
+                        checkBox_dopNVIDIA_tweaks.Enabled = false;
+                        back_gpu_3.Visible = true;
+                    }//tweaksnvidia
+                    else
+                    {
+                        back_gpu_3.Visible = false;
+                    }
+                }
+                else
+                {
                     checkBox_dopNVIDIA_tweaks.Enabled = false;
-                    back_gpu_3.Visible = true;
-                }//tweaksnvidia
+                    back_gpu_3.Visible = false;
+                }
 
                 // Поиск NvCameraEnable.exe по DriverStore и его запуск — тяжёлые:
                 // раньше это выполнялось в UI-потоке через GetResult() и на
                 // машинах с NVIDIA окно могло зависнуть навсегда.
-                _ = Task.Run(delegate
+                Task anselTask = Task.Run(delegate
                 {
                     TweakState anselState;
                     var anselWatch = Stopwatch.StartNew();
@@ -682,41 +754,54 @@ namespace WOTBO
                     catch (Exception ex)
                     {
                         Log.Error("Tweak:gpu.ansel", "detect: " + ex.Message, ex);
+                        RecordDetectFailure("gpu.ansel", ex.Message);
+                        PostUi(delegate
+                        {
+                            if (IsShuttingDown) return;
+                            checkBox_ansel.Enabled = false;
+                            back_gpu_4.Visible = false;
+                        });
                         return;
                     }
 
                     if (anselState == TweakState.Unavailable)
                     {
                         Log.Debug("Tweak:gpu.ansel", "NvCameraEnable.exe не найден за " + anselWatch.ElapsedMilliseconds + " мс");
+                        PostUi(delegate
+                        {
+                            if (IsShuttingDown) return;
+                            back_gpu_4.Visible = false;
+                        });
                         return;
                     }
 
                     Log.Debug("Tweak:gpu.ansel", "detect " + anselWatch.ElapsedMilliseconds + " мс");
-                    AppServices.Tweaks.Reconcile("gpu.ansel", anselState == TweakState.Applied);
-
-                    if (!IsHandleCreated || IsDisposed) return;
-
                     try
                     {
-                        BeginInvoke(new Action(delegate
-                        {
-                            if (anselState == TweakState.Applied)
-                            {
-                                Log.Info("Tweak:gpu.ansel", "anselstate == \"0\"");
-                                checkBox_ansel.Enabled = false;
-                                back_gpu_4.Visible = true;
-                            }
-                            else
-                            {
-                                checkBox_ansel.Enabled = true;
-                            }
-                        }));
+                        AppServices.Tweaks.Reconcile("gpu.ansel", anselState == TweakState.Applied);
                     }
                     catch (Exception ex)
                     {
-                        Log.Debug("Tweak:gpu.ansel", "не удалось обновить чекбокс: " + ex.Message);
+                        Log.Error("Tweak:gpu.ansel", "reconcile: " + ex.Message, ex);
                     }
+
+                    PostUi(delegate
+                    {
+                        if (IsShuttingDown) return;
+                        if (anselState == TweakState.Applied)
+                        {
+                            Log.Info("Tweak:gpu.ansel", "anselstate == \"0\"");
+                            checkBox_ansel.Enabled = false;
+                            back_gpu_4.Visible = true;
+                        }
+                        else
+                        {
+                            checkBox_ansel.Enabled = true;
+                            back_gpu_4.Visible = false;
+                        }
+                    });
                 });
+                TrackDetect("gpu.ansel", anselTask);
             }
             else
             {
@@ -742,7 +827,7 @@ namespace WOTBO
         /// DISM /Get-ReservedStorageState — самый долгий одиночный вызов на
         /// старте (~190 мс). Запускается в фоне, чекбокс обновится по ответу.
         /// </summary>
-        private async void UpdateReservedStorageState()
+        private async Task UpdateReservedStorageStateAsync()
         {
             checkBox_dism.Checked = false;
             checkBox_dism.Enabled = false;
@@ -778,10 +863,12 @@ namespace WOTBO
             }
             catch (Exception ex)
             {
-                Log.Warn("Tweak:main.reservedstorage", "не удалось получить состояние: " + ex.Message);
+                Log.Error("Tweak:main.reservedstorage", "не удалось получить состояние: " + ex.Message, ex);
+                RecordDetectFailure("main.reservedstorage", ex.Message);
                 if (!IsShuttingDown)
                 {
                     checkBox_dism.Enabled = true;
+                    back_main_2.Visible = false;
                 }
             }
         }

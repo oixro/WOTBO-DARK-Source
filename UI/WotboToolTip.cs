@@ -61,6 +61,17 @@ namespace WOTBO.UI
             }
         }
 
+        public string GetToolTip(Control control)
+        {
+            if (control == null)
+            {
+                return string.Empty;
+            }
+
+            string text;
+            return _texts.TryGetValue(control, out text) ? text : string.Empty;
+        }
+
         public void SetToolTip(Control control, string caption)
         {
             if (control == null)

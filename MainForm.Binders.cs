@@ -66,12 +66,30 @@ namespace WOTBO
                 disableOnApply,
                 showRollbackOnApply,
                 showRollbackOnDetect,
-                uncheckOnDetect);
+                uncheckOnDetect,
+                onDetectError: message =>
+                {
+                    RecordDetectFailure(id, message);
+                    if (checkBox != null && !checkBox.IsDisposed)
+                    {
+                        string description = toolTip1.GetToolTip(checkBox) ?? string.Empty;
+                        string suffix = "Ошибка проверки: " + message;
+                        if (description.IndexOf(suffix, StringComparison.Ordinal) < 0)
+                        {
+                            toolTip1.SetToolTip(
+                                checkBox,
+                                string.IsNullOrEmpty(description) ? suffix : description + "\n\n" + suffix);
+                        }
+                    }
+                },
+                onOperationStarted: BeginMutation,
+                onOperationEnded: EndMutation);
 
             tweakBinders[id] = binder;
             TweakHoverInfo.Register(checkBox.Name, id);
             if (rollback != null)
             {
+                rollback.Visible = false;
                 rollback.Cursor = SystemCursors.Hand;
                 TweakHoverInfo.Register(rollback.Name, id);
                 rollback.Click += (sender, args) => binder.Rollback();
