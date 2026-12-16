@@ -92,7 +92,7 @@ namespace WOTBO
                         : "анимация переключения страниц выключена");
             };
 
-            settingsRememberTabCheck = new CheckBox
+            settingsRememberTabCheck = new WotboCheckBox
             {
                 AutoSize = true,
                 BackColor = Color.Transparent,

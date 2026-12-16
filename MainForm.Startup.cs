@@ -247,7 +247,7 @@ namespace WOTBO
 
         private void AddStartupRow(StartupEntry entry, int top)
         {
-            var row = new CheckBox
+            var row = new WotboCheckBox
             {
                 Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
                 AutoEllipsis = true,

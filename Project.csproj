@@ -252,6 +252,8 @@
     <Compile Include="UI\TweakUiBinder.cs" />
     <Compile Include="UI\HoverAnimator.cs" />
     <Compile Include="UI\Dpi.cs" />
+    <Compile Include="UI\CheckBoxMetrics.cs" />
+    <Compile Include="UI\WotboCheckBox.cs" />
     <Compile Include="UI\DefenderProgressForm.cs" />
     <Compile Include="UI\DefenderSafeModeProgressForm.cs" />
     <Compile Include="UI\DefenderResultForm.cs" />

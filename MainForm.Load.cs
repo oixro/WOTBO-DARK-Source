@@ -34,7 +34,7 @@ namespace WOTBO
         {
             // Описание твика при наведении — обычная настройка, не твик:
             // без «Применить» и без стрелки отката.
-            checkBox_tooltips = new CheckBox
+            checkBox_tooltips = new WotboCheckBox
             {
                 Name = "checkBox_tooltips",
                 Text = "Показывать описание твика при наведении",
@@ -68,7 +68,7 @@ namespace WOTBO
             panel_settings.Controls.Add(checkBox_tooltips);
 
             // Подробности о применённых твиках — тоже просто галочка.
-            checkBox_tweak_tooltips = new CheckBox
+            checkBox_tweak_tooltips = new WotboCheckBox
             {
                 Name = "checkBox_tweak_tooltips",
                 Text = "Показывать подсказки о применённых твиках",

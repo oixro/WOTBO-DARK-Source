@@ -314,7 +314,7 @@ namespace WOTBO
         {
             int top = NextRowTop(content);
 
-            var row = new CheckBox
+            var row = new WotboCheckBox
             {
                 AutoEllipsis = true,
                 AutoSize = false,
@@ -360,7 +360,7 @@ namespace WOTBO
                 Width = Math.Max(80, content.ClientSize.Width - 14),
             };
 
-            var check = new CheckBox
+            var check = new WotboCheckBox
             {
                 AutoSize = false,
                 BackColor = Color.Transparent,

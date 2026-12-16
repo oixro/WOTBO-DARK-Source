@@ -10,6 +10,7 @@ using WOTBO.Services.Defender;
 using WOTBO.Services.Logging;
 using WOTBO.Services.Network;
 using WOTBO.Services.Registry;
+using WOTBO.UI;
 
 internal static class Program
 {
@@ -71,6 +72,7 @@ internal static class Program
         Run("defender progress translates apply steps", DefenderProgressTranslatesApplySteps);
         Run("defender progress translates restore steps", DefenderProgressTranslatesRestoreSteps);
         Run("defender progress ignores exec noise", DefenderProgressIgnoresExecNoise);
+        Run("checkbox glyph scales with ui scale", CheckBoxGlyphScalesWithUiScale);
 
         Console.WriteLine();
         Console.WriteLine("Passed: " + _passed + ", failed: " + _failed);
@@ -1117,6 +1119,17 @@ internal static class Program
             "Восстанавливаем брандмауэр Windows…",
             DefenderProgressText.TranslateLine("[16:16:30] exec: netsh.exe advfirewall set domainprofile state on", "restore"),
             "netsh mapped");
+    }
+
+    private static void CheckBoxGlyphScalesWithUiScale()
+    {
+        AssertEqual(13, CheckBoxMetrics.GlyphSize(1.0f), "100% glyph");
+        AssertEqual(14, CheckBoxMetrics.GlyphSize(1.1f), "110% glyph");
+        AssertEqual(16, CheckBoxMetrics.GlyphSize(1.25f), "125% glyph");
+        AssertEqual(20, CheckBoxMetrics.GlyphSize(1.5f), "150% glyph");
+        AssertEqual(17, CheckBoxMetrics.TextOffset(1.0f), "100% text offset");
+        AssertEqual(26, CheckBoxMetrics.TextOffset(1.5f), "150% text offset");
+        AssertEqual(13, CheckBoxMetrics.GlyphSize(0.5f), "too small scale clamps to 100%");
     }
 
     private sealed class FakeNetwork : INetworkService

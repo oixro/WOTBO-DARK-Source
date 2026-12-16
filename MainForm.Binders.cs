@@ -529,7 +529,7 @@ namespace WOTBO
                 Visible = false,
             };
 
-            checkBox_flipmodel = new CheckBox
+            checkBox_flipmodel = new WotboCheckBox
             {
                 Name = "checkBox_flipmodel",
                 Text = "Оптимизация оконного режима DirectX\n(Windowed Flip-Model)",

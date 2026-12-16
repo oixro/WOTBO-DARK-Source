@@ -184,7 +184,7 @@ namespace WOTBO
             CheckBox template = panel.Controls.OfType<CheckBox>().FirstOrDefault();
             int left = template != null ? template.Left : Dpi.Px(20);
 
-            var checkBox = new CheckBox
+            var checkBox = new WotboCheckBox
             {
                 AutoSize = true,
                 BackColor = Color.Transparent,
