@@ -19,7 +19,7 @@ namespace WOTBO.UI
         private readonly Label _status;
         private readonly LogProgressBar _bar;
         private readonly Label _hint;
-        private readonly TextBox _details;
+        private readonly LogTextPanel _details;
         private readonly Timer _timer;
         private readonly List<string> _steps = new List<string>();
         private readonly DateTime _baselineUtc;
@@ -87,25 +87,19 @@ namespace WOTBO.UI
                 BackColor = Color.Transparent,
             };
 
-            _details = new TextBox
+            _details = new LogTextPanel(
+                Dpi.CreateFont("Tahoma", 8.25f, FontStyle.Regular),
+                Dpi.Px(8))
             {
-                Dock = DockStyle.Fill,
-                Multiline = true,
-                ReadOnly = true,
-                ScrollBars = ScrollBars.Vertical,
-                WordWrap = true,
-                TabStop = false,
-                Font = Dpi.CreateFont("Tahoma", 8.25f, FontStyle.Regular),
+                Bounds = new Rectangle(Dpi.Px(14), Dpi.Px(168), Dpi.Px(522), Dpi.Px(126)),
             };
-            Panel detailsPanel = LogTheme.CreateInputPanel(_details, Dpi.Px(8));
-            detailsPanel.Bounds = new Rectangle(Dpi.Px(14), Dpi.Px(168), Dpi.Px(522), Dpi.Px(126));
 
             Controls.Add(_heading);
             Controls.Add(_status);
             Controls.Add(_bar);
             Controls.Add(_hint);
             Controls.Add(detailsLabel);
-            Controls.Add(detailsPanel);
+            Controls.Add(_details);
 
             RenderDetails();
 
@@ -279,11 +273,7 @@ namespace WOTBO.UI
             }
 
             _details.Text = text;
-            if (_details.IsHandleCreated)
-            {
-                _details.SelectionStart = _details.TextLength;
-                _details.ScrollToCaret();
-            }
+            _details.ScrollToBottom();
         }
 
         private void OnFormClosing(object sender, FormClosingEventArgs e)

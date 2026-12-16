@@ -151,6 +151,12 @@ namespace WOTBO.UI
             SetOffset(0);
         }
 
+        public void ScrollToBottom()
+        {
+            if (IsLocked) return;
+            SetOffset(int.MaxValue);
+        }
+
         public void ScrollBy(int delta)
         {
             SetOffset(_offset + delta);

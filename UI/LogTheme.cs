@@ -82,32 +82,6 @@ namespace WOTBO.UI
             return button;
         }
 
-        public static Panel CreateInputPanel(TextBox input, int borderInset)
-        {
-            var panel = new Panel
-            {
-                BackColor = InputBackColor,
-                Padding = new Padding(borderInset),
-            };
-            panel.Paint += delegate(object sender, PaintEventArgs e)
-            {
-                using (var pen = new Pen(FieldBorderColor))
-                {
-                    e.Graphics.DrawRectangle(
-                        pen,
-                        0,
-                        0,
-                        Math.Max(0, panel.ClientSize.Width - 1),
-                        Math.Max(0, panel.ClientSize.Height - 1));
-                }
-            };
-            input.BackColor = InputBackColor;
-            input.ForeColor = TextColor;
-            input.BorderStyle = BorderStyle.None;
-            panel.Controls.Add(input);
-            return panel;
-        }
-
         public static Color Blend(Color color, Color background, float amount)
         {
             amount = Math.Max(0f, Math.Min(1f, amount));

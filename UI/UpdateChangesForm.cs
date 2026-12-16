@@ -58,19 +58,13 @@ namespace WOTBO.UI
                 AutoEllipsis = true,
             };
 
-            var notesBox = new TextBox
+            var notesBox = new LogTextPanel(
+                Dpi.CreateFont("Tahoma", 8.5f, FontStyle.Regular),
+                Dpi.Px(8))
             {
-                Dock = DockStyle.Fill,
-                Multiline = true,
-                ReadOnly = true,
-                ScrollBars = ScrollBars.Vertical,
-                WordWrap = true,
-                Font = Dpi.CreateFont("Tahoma", 8.5f, FontStyle.Regular),
+                Bounds = new Rectangle(Dpi.Px(14), Dpi.Px(138), Dpi.Px(532), Dpi.Px(306)),
                 Text = string.IsNullOrEmpty(notes) ? "Список изменений недоступен." : notes,
-                TabStop = false,
             };
-            Panel notesPanel = LogTheme.CreateInputPanel(notesBox, Dpi.Px(8));
-            notesPanel.Bounds = new Rectangle(Dpi.Px(14), Dpi.Px(138), Dpi.Px(532), Dpi.Px(306));
 
             var updateButton = LogTheme.CreateActionButton("Обновить", true, true);
             updateButton.Bounds = new Rectangle(Dpi.Px(426), Dpi.Px(460), Dpi.Px(120), Dpi.Px(28));
@@ -83,7 +77,7 @@ namespace WOTBO.UI
             Controls.Add(headingLabel);
             Controls.Add(subtitleLabel);
             Controls.Add(releaseLabel);
-            Controls.Add(notesPanel);
+            Controls.Add(notesBox);
             Controls.Add(updateButton);
             Controls.Add(laterButton);
 
