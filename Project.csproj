@@ -254,6 +254,9 @@
     <Compile Include="UI\DefenderResultForm.cs" />
     <Compile Include="UI\LogListView.cs" />
     <Compile Include="UI\LogViewerForm.cs" />
+    <Compile Include="UI\LogTheme.cs" />
+    <Compile Include="UI\LogDialogForm.cs" />
+    <Compile Include="UI\LogProgressBar.cs" />
     <Compile Include="UI\UpdateChangesForm.cs" />
     <Compile Include="UI\DarkTrackBar.cs" />
     <Compile Include="UI\AnimatedTip.cs" />

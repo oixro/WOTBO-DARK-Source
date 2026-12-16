@@ -9,7 +9,7 @@ namespace WOTBO.UI
     /// установлена и какая доступна, список изменений релиза и кнопки
     /// «Обновить» / «Позже». Длинный список прокручивается.
     /// </summary>
-    public sealed class UpdateChangesForm : Form
+    public sealed class UpdateChangesForm : LogDialogForm
     {
         public UpdateChangesForm(
             string windowTitle,
@@ -18,42 +18,33 @@ namespace WOTBO.UI
             string releaseName,
             string notes,
             bool changesAreDelta = false)
+            : base(windowTitle, 560, 506)
         {
-            Text = windowTitle;
-            FormBorderStyle = FormBorderStyle.FixedDialog;
-            StartPosition = FormStartPosition.CenterParent;
-            MaximizeBox = false;
-            MinimizeBox = false;
-            ShowInTaskbar = false;
-            BackColor = Color.FromArgb(22, 22, 22);
-            ForeColor = Color.White;
-            Font = Dpi.CreateFont("Tahoma", 8.25f, FontStyle.Regular);
-            AutoScaleMode = AutoScaleMode.None;
-
-            ClientSize = new Size(Dpi.Px(560), Dpi.Px(470));
-
             var headingLabel = new Label
             {
                 AutoSize = false,
-                Bounds = new Rectangle(Dpi.Px(14), Dpi.Px(12), Dpi.Px(532), Dpi.Px(24)),
+                Bounds = new Rectangle(Dpi.Px(14), Dpi.Px(48), Dpi.Px(532), Dpi.Px(24)),
                 Text = heading,
-                Font = Dpi.CreateFont("Tahoma", 11.25f, FontStyle.Bold),
-                ForeColor = Color.White,
+                Font = LogTheme.HeadingFont(),
+                ForeColor = LogTheme.TextColor,
+                BackColor = Color.Transparent,
                 AutoEllipsis = true,
             };
 
             var subtitleLabel = new Label
             {
                 AutoSize = false,
-                Bounds = new Rectangle(Dpi.Px(14), Dpi.Px(40), Dpi.Px(532), Dpi.Px(34)),
+                Bounds = new Rectangle(Dpi.Px(14), Dpi.Px(76), Dpi.Px(532), Dpi.Px(34)),
                 Text = subtitle,
-                ForeColor = Color.FromArgb(190, 198, 206),
+                ForeColor = LogTheme.MutedColor,
+                Font = LogTheme.SmallFont(),
+                BackColor = Color.Transparent,
             };
 
             var releaseLabel = new Label
             {
                 AutoSize = false,
-                Bounds = new Rectangle(Dpi.Px(14), Dpi.Px(80), Dpi.Px(532), Dpi.Px(18)),
+                Bounds = new Rectangle(Dpi.Px(14), Dpi.Px(116), Dpi.Px(532), Dpi.Px(18)),
                 Text = changesAreDelta
                     ? (string.IsNullOrEmpty(releaseName)
                         ? "Изменения с вашей сборки:"
@@ -61,58 +52,38 @@ namespace WOTBO.UI
                     : (string.IsNullOrEmpty(releaseName)
                         ? "Изменения в этом релизе:"
                         : "Изменения в релизе " + releaseName + ":"),
-                Font = Dpi.CreateFont("Tahoma", 8.25f, FontStyle.Bold),
-                ForeColor = Color.FromArgb(121, 192, 255),
+                Font = LogTheme.SmallBoldFont(),
+                ForeColor = LogTheme.InfoColor,
+                BackColor = Color.Transparent,
                 AutoEllipsis = true,
             };
 
             var notesBox = new TextBox
             {
-                Bounds = new Rectangle(Dpi.Px(14), Dpi.Px(102), Dpi.Px(532), Dpi.Px(306)),
+                Dock = DockStyle.Fill,
                 Multiline = true,
                 ReadOnly = true,
                 ScrollBars = ScrollBars.Vertical,
                 WordWrap = true,
-                BackColor = Color.FromArgb(16, 21, 26),
-                ForeColor = Color.FromArgb(215, 223, 231),
-                BorderStyle = BorderStyle.FixedSingle,
                 Font = Dpi.CreateFont("Tahoma", 8.5f, FontStyle.Regular),
                 Text = string.IsNullOrEmpty(notes) ? "Список изменений недоступен." : notes,
                 TabStop = false,
             };
+            Panel notesPanel = LogTheme.CreateInputPanel(notesBox, Dpi.Px(8));
+            notesPanel.Bounds = new Rectangle(Dpi.Px(14), Dpi.Px(138), Dpi.Px(532), Dpi.Px(306));
 
-            var updateButton = new Button
-            {
-                Bounds = new Rectangle(Dpi.Px(426), Dpi.Px(424), Dpi.Px(120), Dpi.Px(28)),
-                Text = "Обновить",
-                DialogResult = DialogResult.OK,
-                FlatStyle = FlatStyle.Flat,
-                BackColor = Color.FromArgb(52, 78, 104),
-                ForeColor = Color.White,
-                Cursor = SystemCursors.Hand,
-                UseVisualStyleBackColor = false,
-            };
-            updateButton.FlatAppearance.BorderColor = Color.FromArgb(91, 127, 160);
-            updateButton.FlatAppearance.MouseOverBackColor = Color.FromArgb(64, 95, 126);
+            var updateButton = LogTheme.CreateActionButton("Обновить", true, true);
+            updateButton.Bounds = new Rectangle(Dpi.Px(426), Dpi.Px(460), Dpi.Px(120), Dpi.Px(28));
+            updateButton.DialogResult = DialogResult.OK;
 
-            var laterButton = new Button
-            {
-                Bounds = new Rectangle(Dpi.Px(318), Dpi.Px(424), Dpi.Px(98), Dpi.Px(28)),
-                Text = "Позже",
-                DialogResult = DialogResult.Cancel,
-                FlatStyle = FlatStyle.Flat,
-                BackColor = Color.FromArgb(44, 57, 67),
-                ForeColor = Color.White,
-                Cursor = SystemCursors.Hand,
-                UseVisualStyleBackColor = false,
-            };
-            laterButton.FlatAppearance.BorderColor = Color.FromArgb(70, 86, 102);
-            laterButton.FlatAppearance.MouseOverBackColor = Color.FromArgb(39, 52, 59);
+            var laterButton = LogTheme.CreateActionButton("Позже", false, true);
+            laterButton.Bounds = new Rectangle(Dpi.Px(318), Dpi.Px(460), Dpi.Px(98), Dpi.Px(28));
+            laterButton.DialogResult = DialogResult.Cancel;
 
             Controls.Add(headingLabel);
             Controls.Add(subtitleLabel);
             Controls.Add(releaseLabel);
-            Controls.Add(notesBox);
+            Controls.Add(notesPanel);
             Controls.Add(updateButton);
             Controls.Add(laterButton);
 

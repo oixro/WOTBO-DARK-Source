@@ -156,7 +156,7 @@ function New-Journal {
     $mode = 'fast'
     if ($SafeMode) { $mode = 'safemode' }
     return [pscustomobject]@{
-        version   = 1
+        version   = 2
         createdAt = (Get-Date).ToString('o')
         stage     = 'prepared'
         mode      = $mode
@@ -164,6 +164,8 @@ function New-Journal {
         files     = @()
         tasks     = @()
         exclusions = @()
+        values    = @()
+        keys      = @()
         firewall  = $false
         heartbeat = (Get-Date).ToString('o')
     }
@@ -186,6 +188,161 @@ function Save-Journal($Journal) {
         ($Journal | ConvertTo-Json -Depth 8) | Set-Content -LiteralPath $script:JournalPath -Encoding UTF8
     } catch {
         Write-Log ('journal write failed: ' + $_.Exception.Message)
+    }
+}
+
+function Open-RegistryKey([string]$Key, [bool]$Writable) {
+    if ([string]::IsNullOrWhiteSpace($Key)) { return $null }
+    $parts = $Key -split '\\', 2
+    $hive = $parts[0].ToUpperInvariant()
+    $sub = ''
+    if ($parts.Count -gt 1) { $sub = $parts[1] }
+
+    switch ($hive) {
+        'HKLM' { $base = [Microsoft.Win32.Registry]::LocalMachine }
+        'HKEY_LOCAL_MACHINE' { $base = [Microsoft.Win32.Registry]::LocalMachine }
+        'HKCR' { $base = [Microsoft.Win32.Registry]::ClassesRoot }
+        'HKEY_CLASSES_ROOT' { $base = [Microsoft.Win32.Registry]::ClassesRoot }
+        'HKCU' { $base = [Microsoft.Win32.Registry]::CurrentUser }
+        'HKEY_CURRENT_USER' { $base = [Microsoft.Win32.Registry]::CurrentUser }
+        'HKU' { $base = [Microsoft.Win32.Registry]::Users }
+        'HKEY_USERS' { $base = [Microsoft.Win32.Registry]::Users }
+        default { throw ('unsupported registry hive: ' + $hive) }
+    }
+
+    if ([string]::IsNullOrEmpty($sub)) { return $base }
+    return $base.OpenSubKey($sub, $Writable)
+}
+
+function Ensure-RegistryKeySnapshot($Journal, [string]$Key) {
+    if (-not ($Journal.PSObject.Properties.Name -contains 'keys')) {
+        $Journal | Add-Member -NotePropertyName keys -NotePropertyValue @() -Force
+    }
+    foreach ($entry in @($Journal.keys)) {
+        if ([string]::Equals([string]$entry.key, $Key, [System.StringComparison]::OrdinalIgnoreCase)) {
+            return
+        }
+    }
+
+    $exists = $false
+    $keyObj = $null
+    try {
+        $keyObj = Open-RegistryKey $Key $false
+        $exists = ($null -ne $keyObj)
+    } catch {
+    } finally {
+        if ($keyObj) { $keyObj.Close() }
+    }
+
+    $Journal.keys += [pscustomobject]@{ key = $Key; existed = $exists }
+}
+
+function Snapshot-RegistryKey($Journal, [string]$Key) {
+    Ensure-RegistryKeySnapshot $Journal $Key
+}
+
+function Snapshot-RegistryValue($Journal, [string]$Key, [string]$Name) {
+    Ensure-RegistryKeySnapshot $Journal $Key
+    if (-not ($Journal.PSObject.Properties.Name -contains 'values')) {
+        $Journal | Add-Member -NotePropertyName values -NotePropertyValue @() -Force
+    }
+    foreach ($entry in @($Journal.values)) {
+        if ([string]::Equals([string]$entry.key, $Key, [System.StringComparison]::OrdinalIgnoreCase) -and
+            [string]::Equals([string]$entry.name, $Name, [System.StringComparison]::OrdinalIgnoreCase)) {
+            return
+        }
+    }
+
+    $exists = $false
+    $kind = ''
+    $value = $null
+    $keyObj = $null
+    try {
+        $keyObj = Open-RegistryKey $Key $false
+        if ($keyObj) {
+            foreach ($candidate in $keyObj.GetValueNames()) {
+                if ([string]::Equals($candidate, $Name, [System.StringComparison]::OrdinalIgnoreCase)) {
+                    $exists = $true
+                    break
+                }
+            }
+            if ($exists) {
+                $kind = $keyObj.GetValueKind($Name).ToString()
+                $raw = $keyObj.GetValue(
+                    $Name,
+                    $null,
+                    [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+                switch ($kind) {
+                    'DWord' { $value = [int64]([int]$raw) }
+                    'QWord' { $value = [int64]$raw }
+                    'String' { $value = [string]$raw }
+                    'ExpandString' { $value = [string]$raw }
+                    'MultiString' { $value = @($raw) }
+                    'Binary' { $value = [Convert]::ToBase64String([byte[]]$raw) }
+                    default { $value = [string]$raw }
+                }
+            }
+        }
+    } catch {
+        Write-Log ('value snapshot failed: ' + $Key + '\' + $Name + ' :: ' + $_.Exception.Message)
+    } finally {
+        if ($keyObj) { $keyObj.Close() }
+    }
+
+    $Journal.values += [pscustomobject]@{
+        key     = $Key
+        name    = $Name
+        existed = $exists
+        kind    = $kind
+        value   = $value
+    }
+}
+
+function Get-RegistryValueSnapshot($Journal, [string]$Key, [string]$Name) {
+    if (-not ($Journal.PSObject.Properties.Name -contains 'values')) { return $null }
+    foreach ($entry in @($Journal.values)) {
+        if ([string]::Equals([string]$entry.key, $Key, [System.StringComparison]::OrdinalIgnoreCase) -and
+            [string]::Equals([string]$entry.name, $Name, [System.StringComparison]::OrdinalIgnoreCase)) {
+            return $entry
+        }
+    }
+    return $null
+}
+
+function Backup-RegistryChanges($Journal) {
+    $policy = 'HKLM\SOFTWARE\Policies\Microsoft\Windows Defender'
+    Snapshot-RegistryKey $Journal $policy
+    Snapshot-RegistryValue $Journal $policy 'DisableAntiSpyware'
+    Snapshot-RegistryValue $Journal $policy 'DisableAntiVirus'
+
+    $realtime = $policy + '\Real-Time Protection'
+    Snapshot-RegistryKey $Journal $realtime
+    foreach ($name in 'DisableRealtimeMonitoring', 'DisableBehaviorMonitoring', 'DisableOnAccessProtection', 'DisableScanOnRealtimeEnable') {
+        Snapshot-RegistryValue $Journal $realtime $name
+    }
+
+    $spynet = $policy + '\Spynet'
+    Snapshot-RegistryKey $Journal $spynet
+    foreach ($name in 'SpynetReporting', 'SubmitSamplesConsent') {
+        Snapshot-RegistryValue $Journal $spynet $name
+    }
+
+    Snapshot-RegistryValue $Journal 'HKLM\SOFTWARE\Policies\Microsoft\Windows\System' 'EnableSmartScreen'
+    Snapshot-RegistryValue $Journal 'HKLM\SOFTWARE\Policies\Microsoft\MicrosoftEdge\PhishingFilter' 'EnabledV9'
+    Snapshot-RegistryValue $Journal 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer' 'SmartScreenEnabled'
+    Snapshot-RegistryValue $Journal 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Run' 'SecurityHealth'
+
+    foreach ($service in Get-DefenderServiceNames) {
+        $key = 'HKLM\SYSTEM\CurrentControlSet\Services\' + $service
+        if (-not (Test-RegKey $key)) { continue }
+        Snapshot-RegistryValue $Journal $key 'Start'
+        Snapshot-RegistryValue $Journal $key 'LaunchProtected'
+    }
+
+    foreach ($profile in 'DomainProfile', 'StandardProfile', 'PublicProfile') {
+        $key = 'HKLM\SYSTEM\CurrentControlSet\Services\SharedAccess\Parameters\FirewallPolicy\' + $profile
+        if (-not (Test-RegKey $key)) { continue }
+        Snapshot-RegistryValue $Journal $key 'EnableFirewall'
     }
 }
 
@@ -569,8 +726,8 @@ function Restore-WinDefendSafeBoot {
 function Test-DefenderArmed {
     $undo = Join-Path $env:SystemDrive 'WOTBO-UNDO-SAFE-MODE.bat'
     if (Test-Path -LiteralPath $undo) { return $true }
-    $phase = Join-Path $script:Root 'service-phase.txt'
-    if (Test-Path -LiteralPath $phase) { return $true }
+    # service-phase.txt exists during any one-shot helper run (including a
+    # normal-mode restore), so it is not an armed safe-mode marker here.
     & schtasks.exe /query /tn $script:StageTask 2>$null | Out-Null
     if ($LASTEXITCODE -eq 0) { return $true }
     return $false
@@ -650,6 +807,7 @@ function Invoke-Prepare {
     Backup-Registry $journal
     Backup-Files $journal
     Backup-Tasks $journal
+    Backup-RegistryChanges $journal
     Save-Journal $journal
     Write-State 'prepared' 'ok' 'backup complete'
     Write-Log 'prepare complete'
@@ -765,6 +923,36 @@ function Invoke-Apply {
 
 function Restore-DefenderAcl($Entry) {
     if (-not (Test-Path -LiteralPath $Entry.path)) { return $true }
+
+    if ($Entry.sddl) {
+        try {
+            $current = Get-Acl -LiteralPath $Entry.path
+            $sameSddl = [string]::Equals(
+                [string]$current.Sddl,
+                [string]$Entry.sddl,
+                [System.StringComparison]::OrdinalIgnoreCase)
+            $sameOwner = $true
+            if ($Entry.ownerSid) {
+                try {
+                    $currentOwnerSid = (New-Object System.Security.Principal.NTAccount(
+                        $current.Owner)).Translate(
+                        [System.Security.Principal.SecurityIdentifier]).Value
+                    $sameOwner = [string]::Equals(
+                        [string]$currentOwnerSid,
+                        [string]$Entry.ownerSid,
+                        [System.StringComparison]::OrdinalIgnoreCase)
+                } catch {
+                    $sameOwner = $false
+                }
+            }
+            if ($sameSddl -and $sameOwner) {
+                Write-Log ('acl already restored: ' + $Entry.path)
+                return $true
+            }
+        } catch {
+        }
+    }
+
     $ok = $true
     if ($Entry.ownerSid) {
         & icacls.exe $Entry.path /setowner ('*' + $Entry.ownerSid) /t /c /q 2>&1 | Out-Null
@@ -795,14 +983,26 @@ function Restore-DefenderDirectories($Journal) {
             if (-not (Restore-DefenderAcl $entry)) { $ok = $false }
             continue
         }
-        if (-not (Test-Path -LiteralPath $entry.bak)) {
+
+        $targetExists = Test-Path -LiteralPath $entry.path
+        $backupExists = Test-Path -LiteralPath $entry.bak
+        if (-not $backupExists) {
+            if ($targetExists) {
+                # A previous restore already moved the directory back but did
+                # not save the journal before failing later.
+                Write-Log ('already restored path: ' + $entry.path)
+                if (-not (Restore-DefenderAcl $entry)) { $ok = $false }
+                $entry.renamed = $false
+                Save-Journal $Journal
+                continue
+            }
             Write-Log ('restore failed, backup missing: ' + $entry.bak)
             $ok = $false
             continue
         }
 
         try {
-            if (Test-Path -LiteralPath $entry.path) {
+            if ($targetExists) {
                 $items = @(Get-ChildItem -LiteralPath $entry.path -Force -ErrorAction SilentlyContinue)
                 if ($items.Count -gt 0) {
                     # Do not delete a non-empty folder: move it aside.
@@ -816,6 +1016,8 @@ function Restore-DefenderDirectories($Journal) {
 
             Rename-Item -LiteralPath $entry.bak -NewName (Split-Path -Leaf $entry.path) -ErrorAction Stop
             Write-Log ('restored path: ' + $entry.path)
+            $entry.renamed = $false
+            Save-Journal $Journal
             if (-not (Restore-DefenderAcl $entry)) { $ok = $false }
         } catch {
             $ok = $false
@@ -868,11 +1070,241 @@ function Remove-ExtraRegistryData($Shape) {
     }
 }
 
-function Import-Registry($Journal) {
+function Convert-SnapshotValue($Entry) {
+    switch ([string]$Entry.kind) {
+        'DWord' { return [int]([int64]$Entry.value) }
+        'QWord' { return [int64]$Entry.value }
+        'String' { return [string]$Entry.value }
+        'ExpandString' { return [string]$Entry.value }
+        'MultiString' { return [string[]]@($Entry.value) }
+        'Binary' { return [Convert]::FromBase64String([string]$Entry.value) }
+        default { return $Entry.value }
+    }
+}
+
+function Restore-RegistryValues($Journal) {
     $ok = $true
+    $entries = @()
+    if ($Journal.PSObject.Properties.Name -contains 'values') {
+        $entries = @($Journal.values)
+    }
+    if ($entries.Count -eq 0) { return $true }
+
+    foreach ($entry in $entries) {
+        $key = $null
+        try {
+            $key = Open-RegistryKey ([string]$entry.key) $true
+            if (-not $key) {
+                if ($entry.existed) {
+                    if ([string]$entry.key -match '\\Services\\webthreatdefusersvc_[^\\]+$') {
+                        Write-Log ('dynamic service key absent, skipped: ' + $entry.key)
+                        continue
+                    }
+                    throw 'registry key is missing'
+                }
+                continue
+            }
+
+            $hasValue = $false
+            foreach ($candidate in $key.GetValueNames()) {
+                if ([string]::Equals($candidate, [string]$entry.name, [System.StringComparison]::OrdinalIgnoreCase)) {
+                    $hasValue = $true
+                    break
+                }
+            }
+
+            if ($entry.existed) {
+                $kind = [Microsoft.Win32.RegistryValueKind]$entry.kind
+                $value = Convert-SnapshotValue $entry
+                $key.SetValue([string]$entry.name, $value, $kind)
+                Write-Log ('registry value restored: ' + $entry.key + '\' + $entry.name)
+            } elseif ($hasValue) {
+                $key.DeleteValue([string]$entry.name, $false)
+                Write-Log ('registry value removed: ' + $entry.key + '\' + $entry.name)
+            }
+        } catch {
+            $ok = $false
+            Write-Log ('registry value restore failed: ' + $entry.key + '\' + $entry.name + ' :: ' + $_.Exception.Message)
+        } finally {
+            if ($key) { $key.Close() }
+        }
+    }
+
+    $keys = @()
+    if ($Journal.PSObject.Properties.Name -contains 'keys') {
+        $keys = @($Journal.keys)
+    }
+    $keys = $keys | Sort-Object { ([string]$_.key).Length } -Descending
+    foreach ($entry in $keys) {
+        if ($entry.existed) { continue }
+        $path = 'Registry::' + [string]$entry.key
+        try {
+            if (Test-Path -LiteralPath $path) {
+                Remove-Item -LiteralPath $path -Recurse -Force -ErrorAction Stop
+                Write-Log ('registry key removed: ' + $entry.key)
+            }
+        } catch {
+            $ok = $false
+            Write-Log ('registry key remove failed: ' + $entry.key + ' :: ' + $_.Exception.Message)
+        }
+    }
+
+    return $ok
+}
+
+function Restore-ServiceStartSettings($Journal) {
+    if (-not ($Journal.PSObject.Properties.Name -contains 'values')) { return }
+    foreach ($entry in @($Journal.values)) {
+        if (-not $entry.existed) { continue }
+        if (-not [string]::Equals([string]$entry.name, 'Start', [System.StringComparison]::OrdinalIgnoreCase)) { continue }
+        $key = [string]$entry.key
+        $prefix = 'HKLM\SYSTEM\CurrentControlSet\Services\'
+        if (-not $key.StartsWith($prefix, [System.StringComparison]::OrdinalIgnoreCase)) { continue }
+        $service = $key.Substring($prefix.Length)
+        if ($service.Contains('\')) { continue }
+
+        $start = 0
+        try { $start = [int]([int64]$entry.value) } catch { continue }
+        $scStart = ''
+        switch ($start) {
+            0 { $scStart = 'boot' }
+            1 { $scStart = 'system' }
+            2 { $scStart = 'auto' }
+            3 { $scStart = 'demand' }
+            4 { $scStart = 'disabled' }
+        }
+        if ($scStart) {
+            $code = Exec 'sc.exe' @('config', $service, 'start=', $scStart)
+            if ($code -ne 0) {
+                Write-Log ('service start type live update skipped, will apply after reboot: ' + $service)
+            }
+        }
+    }
+}
+
+function Test-ExportKeyNeeded($Journal, [string]$Key, [bool]$IsNewJournal) {
+    if ($Key -match '\\shellex\\ContextMenuHandlers\\EPP$') { return $true }
+    if ($IsNewJournal) { return $false }
+
+    if ([string]::Equals($Key, 'HKLM\SOFTWARE\Policies\Microsoft\Windows Defender', [System.StringComparison]::OrdinalIgnoreCase)) { return $true }
+    if ([string]::Equals($Key, 'HKLM\SOFTWARE\Policies\Microsoft\Windows\System', [System.StringComparison]::OrdinalIgnoreCase)) { return $true }
+    if ([string]::Equals($Key, 'HKLM\SOFTWARE\Policies\Microsoft\MicrosoftEdge\PhishingFilter', [System.StringComparison]::OrdinalIgnoreCase)) { return $true }
+    if ([string]::Equals($Key, 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Run', [System.StringComparison]::OrdinalIgnoreCase)) { return $true }
+    return $false
+}
+
+function Read-RegistryDword([string]$Key, [string]$Name) {
+    $regKey = $null
+    try {
+        $regKey = Open-RegistryKey $Key $false
+        if (-not $regKey) { return $null }
+        foreach ($candidate in $regKey.GetValueNames()) {
+            if ([string]::Equals($candidate, $Name, [System.StringComparison]::OrdinalIgnoreCase)) {
+                return [int]$regKey.GetValue($Name)
+            }
+        }
+    } catch {
+    } finally {
+        if ($regKey) { $regKey.Close() }
+    }
+    return $null
+}
+
+function Get-RegExportDword([string]$File, [string]$Name) {
+    foreach ($line in Get-Content -LiteralPath $File) {
+        if ($line -match ('^"' + [regex]::Escape($Name) + '"=dword:([0-9a-fA-F]+)')) {
+            return [int64][Convert]::ToInt64($Matches[1], 16)
+        }
+    }
+    return $null
+}
+
+function Set-RegistryDword([string]$Key, [string]$Name, [int]$Value) {
+    $regKey = $null
+    try {
+        $regKey = Open-RegistryKey $Key $true
+        if (-not $regKey) { throw 'registry key is missing' }
+        $regKey.SetValue($Name, [int]$Value, [Microsoft.Win32.RegistryValueKind]::DWord)
+    } finally {
+        if ($regKey) { $regKey.Close() }
+    }
+}
+
+function Restore-LegacyServiceSettings($Journal) {
+    $hasSnapshots = ($Journal.PSObject.Properties.Name -contains 'values') -and (@($Journal.values).Count -gt 0)
+    if ($hasSnapshots) { return $true }
+
+    $ok = $true
+    $prefix = 'HKLM\SYSTEM\CurrentControlSet\Services\'
+    foreach ($entry in @($Journal.exports)) {
+        $key = [string]$entry.key
+        if ($key -notmatch '^HKLM\\SYSTEM\\CurrentControlSet\\Services\\[^\\]+$') { continue }
+        if (-not $entry.existed) { continue }
+        if (-not $entry.exportOk -or -not (Test-Path -LiteralPath $entry.file)) {
+            $ok = $false
+            Write-Log ('legacy service export missing: ' + $key)
+            continue
+        }
+
+        $service = $key.Substring($prefix.Length)
+        $start = Get-RegExportDword $entry.file 'Start'
+        if ($null -ne $start) {
+            $desiredStart = [int]$start
+            $currentStart = Read-RegistryDword $key 'Start'
+            if ($null -eq $currentStart -or $currentStart -ne $desiredStart) {
+                try {
+                    Set-RegistryDword $key 'Start' $desiredStart
+                } catch {
+                    $ok = $false
+                    Write-Log ('legacy service start registry failed: ' + $service + ' :: ' + $_.Exception.Message)
+                }
+                $scStart = ''
+                switch ($desiredStart) {
+                    0 { $scStart = 'boot' }
+                    1 { $scStart = 'system' }
+                    2 { $scStart = 'auto' }
+                    3 { $scStart = 'demand' }
+                    4 { $scStart = 'disabled' }
+                }
+                if ($scStart) {
+                    $code = Exec 'sc.exe' @('config', $service, 'start=', $scStart)
+                    if ($code -ne 0) {
+                        $ok = $false
+                        Write-Log ('legacy service start type failed: ' + $service + ' code=' + [string]$code)
+                    }
+                }
+                Write-Log ('legacy service start restored: ' + $service + ' start=' + [string]$desiredStart)
+            }
+        }
+
+        $launchProtected = Get-RegExportDword $entry.file 'LaunchProtected'
+        if ($null -ne $launchProtected) {
+            $desiredProtected = [int]$launchProtected
+            $currentProtected = Read-RegistryDword $key 'LaunchProtected'
+            if ($null -eq $currentProtected -or $currentProtected -ne $desiredProtected) {
+                try {
+                    Set-RegistryDword $key 'LaunchProtected' $desiredProtected
+                    Write-Log ('legacy service LaunchProtected restored: ' + $service + '=' + [string]$desiredProtected)
+                } catch {
+                    $ok = $false
+                    Write-Log ('legacy service LaunchProtected failed: ' + $service + ' :: ' + $_.Exception.Message)
+                }
+            }
+        }
+    }
+    return $ok
+}
+
+function Restore-RegistryExports($Journal) {
+    $ok = $true
+    $hasSnapshots = ($Journal.PSObject.Properties.Name -contains 'values') -and (@($Journal.values).Count -gt 0)
     $exports = @($Journal.exports)
     for ($i = $exports.Count - 1; $i -ge 0; $i--) {
         $entry = $exports[$i]
+        if (-not (Test-ExportKeyNeeded $Journal ([string]$entry.key) $hasSnapshots)) {
+            continue
+        }
+
         if (-not $entry.existed) {
             if (Test-RegKey $entry.key) {
                 $code = Exec 'reg.exe' @('delete', $entry.key, '/f')
@@ -897,9 +1329,9 @@ function Import-Registry($Journal) {
             continue
         }
 
-        # Import only adds/overwrites values. Never prune the whole exported
-        # branch here: shared branches contain unrelated values created after
-        # prepare (Run, Explorer, firewall policies).
+        # Import only restores the backed-up values; Delete-ExtraRegistryData
+        # (legacy journals) or the value snapshots (new journals) remove what
+        # was added after the backup.
         $code = Exec 'reg.exe' @('import', $entry.file)
         if ($code -ne 0) {
             $ok = $false
@@ -909,8 +1341,134 @@ function Import-Registry($Journal) {
     return $ok
 }
 
+function Find-ExportEntry($Journal, [string]$Key) {
+    foreach ($entry in @($Journal.exports)) {
+        if ([string]::Equals([string]$entry.key, $Key, [System.StringComparison]::OrdinalIgnoreCase)) {
+            return $entry
+        }
+    }
+    return $null
+}
+
+function Restore-LegacyRegistryExtras($Journal) {
+    $hasSnapshots = ($Journal.PSObject.Properties.Name -contains 'values') -and (@($Journal.values).Count -gt 0)
+    if ($hasSnapshots) { return $true }
+
+    $ok = $true
+    foreach ($key in @(
+            'HKLM\SOFTWARE\Policies\Microsoft\Windows Defender',
+            'HKLM\SOFTWARE\Policies\Microsoft\MicrosoftEdge\PhishingFilter')) {
+        $entry = Find-ExportEntry $Journal $key
+        if (-not $entry) { continue }
+        if (-not $entry.existed) {
+            if (Test-RegKey $key) {
+                $code = Exec 'reg.exe' @('delete', $key, '/f')
+                if ($code -ne 0) {
+                    $ok = $false
+                    Write-Log ('legacy key delete failed: ' + $key)
+                }
+            }
+            continue
+        }
+        if (-not $entry.exportOk -or -not (Test-Path -LiteralPath $entry.file)) {
+            $ok = $false
+            Write-Log ('legacy policy restore missing export: ' + $key)
+            continue
+        }
+
+        try {
+            $shape = Get-RegExportShape $entry.file
+            Remove-ExtraRegistryData $shape
+            Write-Log ('legacy policy extras removed: ' + $key)
+        } catch {
+            $ok = $false
+            Write-Log ('legacy policy cleanup failed: ' + $key + ' :: ' + $_.Exception.Message)
+        }
+    }
+
+    $systemKey = 'HKLM\SOFTWARE\Policies\Microsoft\Windows\System'
+    $systemEntry = Find-ExportEntry $Journal $systemKey
+    if ($systemEntry -and $systemEntry.existed -and $systemEntry.exportOk -and (Test-Path -LiteralPath $systemEntry.file)) {
+        try {
+            $shape = Get-RegExportShape $systemEntry.file
+            $allowed = @()
+            if ($shape.ContainsKey($systemKey)) { $allowed = @($shape[$systemKey]) }
+            if ($allowed -notcontains 'EnableSmartScreen') {
+                $path = 'Registry::' + $systemKey
+                if (Test-Path -LiteralPath $path) {
+                    Remove-ItemProperty -LiteralPath $path -Name 'EnableSmartScreen' -Force -ErrorAction SilentlyContinue
+                    Write-Log 'legacy policy removed: EnableSmartScreen'
+                }
+            }
+        } catch {
+            $ok = $false
+            Write-Log ('legacy shared policy cleanup failed: ' + $_.Exception.Message)
+        }
+    }
+
+    $explorerKey = 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer'
+    $keyObj = $null
+    try {
+        $keyObj = Open-RegistryKey $explorerKey $true
+        if ($keyObj) {
+            $names = @($keyObj.GetValueNames())
+            if ($names -contains 'SmartScreenEnabled') {
+                $current = [string]$keyObj.GetValue('SmartScreenEnabled', '')
+                if ([string]::Equals($current, 'Off', [System.StringComparison]::OrdinalIgnoreCase)) {
+                    $keyObj.DeleteValue('SmartScreenEnabled', $false)
+                    Write-Log 'legacy policy removed: Explorer SmartScreenEnabled'
+                }
+            }
+        }
+    } catch {
+        $ok = $false
+        Write-Log ('legacy Explorer policy cleanup failed: ' + $_.Exception.Message)
+    } finally {
+        if ($keyObj) { $keyObj.Close() }
+    }
+
+    return $ok
+}
+
+function Restore-Registry($Journal) {
+    $ok = $true
+    if (-not (Restore-RegistryExports $Journal)) { $ok = $false }
+    if (-not (Restore-RegistryValues $Journal)) { $ok = $false }
+    Restore-ServiceStartSettings $Journal
+    if (-not (Restore-LegacyServiceSettings $Journal)) { $ok = $false }
+    if (-not (Restore-LegacyRegistryExtras $Journal)) { $ok = $false }
+    return $ok
+}
+
+function Ensure-ServiceRunning([string]$Name, [int]$TimeoutSeconds = 20) {
+    $service = Get-Service -Name $Name -ErrorAction SilentlyContinue
+    if (-not $service) { return $false }
+    if ($service.Status -eq 'Running') { return $true }
+
+    try {
+        Start-Service -Name $Name -ErrorAction Stop
+    } catch {
+        Exec 'sc.exe' @('start', $Name) | Out-Null
+    }
+
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    while ((Get-Date) -lt $deadline) {
+        Start-Sleep -Milliseconds 250
+        $service = Get-Service -Name $Name -ErrorAction SilentlyContinue
+        if ($service -and $service.Status -eq 'Running') { return $true }
+    }
+
+    Write-Log ('service did not start: ' + $Name)
+    return $false
+}
+
 function Enable-DefenderTasks($Journal) {
     $ok = $true
+    if (-not (Ensure-ServiceRunning 'Schedule' 20)) {
+        Write-Log 'task scheduler service is unavailable'
+        return $false
+    }
+
     foreach ($entry in @($Journal.tasks)) {
         if (-not $entry.existed) { continue }
         $code = Exec 'schtasks.exe' @('/change', '/tn', $entry.name, '/enable')
@@ -922,24 +1480,78 @@ function Enable-DefenderTasks($Journal) {
     return $ok
 }
 
-function Enable-Firewall($Journal) {
+function Restore-FirewallState($Journal) {
     if (-not $Journal.firewall) { return $true }
-    $code = Exec 'netsh.exe' @('advfirewall', 'set', 'allprofiles', 'state', 'on')
-    if ($code -ne 0) {
-        Write-Log ('firewall enable failed: code=' + [string]$code)
-        return $false
+
+    $ok = $true
+    $profiles = @(
+        @{ Name = 'domainprofile'; Registry = 'DomainProfile' },
+        @{ Name = 'privateprofile'; Registry = 'StandardProfile' },
+        @{ Name = 'publicprofile'; Registry = 'PublicProfile' }
+    )
+
+    $firewallServiceReady = Ensure-ServiceRunning 'MpsSvc' 20
+    foreach ($profile in $profiles) {
+        $keyPath = 'HKLM\SYSTEM\CurrentControlSet\Services\SharedAccess\Parameters\FirewallPolicy\' + $profile.Registry
+        $snapshot = Get-RegistryValueSnapshot $Journal $keyPath 'EnableFirewall'
+        $desired = $true
+        if ($snapshot -and $snapshot.existed) {
+            try { $desired = (([int64]$snapshot.value) -ne 0) } catch { $desired = $true }
+        }
+        $value = 0
+        if ($desired) { $value = 1 }
+
+        # Restore the stored profile state directly. This also works in safe
+        # mode where MpsSvc is not running and after a reboot takes effect.
+        $key = $null
+        try {
+            $key = Open-RegistryKey $keyPath $true
+            if (-not $key) { throw 'firewall profile key is missing' }
+            $key.SetValue('EnableFirewall', [int]$value, [Microsoft.Win32.RegistryValueKind]::DWord)
+            Write-Log ('firewall profile restored: ' + $profile.Registry + ' EnableFirewall=' + [string]$value)
+        } catch {
+            $ok = $false
+            Write-Log ('firewall registry restore failed: ' + $profile.Registry + ' :: ' + $_.Exception.Message)
+        } finally {
+            if ($key) { $key.Close() }
+        }
+
+        if ($firewallServiceReady) {
+            $state = 'off'
+            if ($desired) { $state = 'on' }
+            $code = Exec 'netsh.exe' @('advfirewall', 'set', $profile.Name, 'state', $state)
+            if ($code -ne 0) {
+                Write-Log ('firewall live update failed: ' + $profile.Registry + ' state=' + $state + ' code=' + [string]$code)
+            }
+        }
     }
-    Write-Log 'firewall profiles enabled'
-    return $true
+
+    return $ok
 }
 
 function Remove-DefenderExclusions($Journal) {
+    $ok = $true
     foreach ($entry in @($Journal.exclusions)) {
-        try {
-            Remove-MpPreference -ExclusionPath $entry.path -ErrorAction Stop
-            Write-Log ('exclusion removed: ' + $entry.path)
-        } catch { }
+        if ($entry.PSObject.Properties.Name -contains 'removed' -and $entry.removed) { continue }
+        $removed = $false
+        for ($i = 0; $i -lt 3 -and -not $removed; $i++) {
+            try {
+                Remove-MpPreference -ExclusionPath $entry.path -ErrorAction Stop
+                $removed = $true
+                Write-Log ('exclusion removed: ' + $entry.path)
+            } catch {
+                Start-Sleep -Milliseconds 300
+            }
+        }
+        if ($removed) {
+            $entry | Add-Member -NotePropertyName removed -NotePropertyValue $true -Force
+            Save-Journal $Journal
+        } else {
+            $ok = $false
+            Write-Log ('exclusion remove deferred: ' + $entry.path)
+        }
     }
+    return $ok
 }
 
 function Start-DefenderServices {
@@ -997,24 +1609,35 @@ function Invoke-Restore {
 
     Write-State 'restoring' 'ok' 'started'
     $errors = 0
+
     if (-not (Restore-DefenderDirectories $journal)) {
         $errors++
         Write-Log 'restore errors: defender directories'
     }
-    if (-not (Import-Registry $journal)) {
+    if (-not (Restore-Registry $journal)) {
         $errors++
         Write-Log 'restore errors: registry'
     }
     if (-not (Enable-DefenderTasks $journal)) {
-        $errors++
-        Write-Log 'restore errors: tasks'
+        if ($SafeMode) {
+            # Task Scheduler may be unavailable in safe mode; finalize enables
+            # the Defender tasks after the normal boot.
+            Write-Log 'restore deferred: defender tasks will be enabled by finalize'
+        } else {
+            $errors++
+            Write-Log 'restore errors: tasks'
+        }
     }
-    if (-not (Enable-Firewall $journal)) {
+    if (-not (Restore-FirewallState $journal)) {
         $errors++
         Write-Log 'restore errors: firewall'
     }
-    Remove-DefenderExclusions $journal
+
     Start-DefenderServices
+    $exclusionsRestored = Remove-DefenderExclusions $journal
+    if (-not $exclusionsRestored) {
+        Write-Log 'restore deferred: exclusions will be removed by finalize'
+    }
 
     if ($errors -gt 0) {
         Write-State 'failed' 'error' ('restore incomplete, errors=' + [string]$errors)
@@ -1039,15 +1662,23 @@ function Invoke-Restore {
     try {
         Set-MpPreference -DisableRealtimeMonitoring $false -ErrorAction SilentlyContinue
         Set-MpPreference -DisableBehaviorMonitoring $false -ErrorAction SilentlyContinue
-        Set-MpPreference -DisableOnAccessProtection $false -ErrorAction SilentlyContinue
+        Set-MpPreference -DisableIOAVProtection $false -ErrorAction SilentlyContinue
+        Set-MpPreference -DisableScriptScanning $false -ErrorAction SilentlyContinue
         Write-Log 'defender preferences re-enabled'
     } catch {
         Write-Log ('preference restore failed: ' + $_.Exception.Message)
     }
 
+    if (-not $SafeMode) {
+        Invoke-Verify
+    }
+
     $journal.stage = 'restored'
     Save-Journal $journal
     Write-State 'restored' 'ok' 'defender restored'
+
+    $winDefendService = Get-Service -Name 'WinDefend' -ErrorAction SilentlyContinue
+    $needsReboot = (-not $winDefendService) -or ($winDefendService.Status -ne 'Running')
 
     if ($SafeMode) {
         if (-not (Remove-SafeBoot)) {
@@ -1073,6 +1704,21 @@ function Invoke-Restore {
             Remove-StageTasks
         }
         Remove-ArmedHelpers
+        if ($needsReboot -or -not $exclusionsRestored) {
+            $finalize = Join-Path $script:Root 'wotbo-finalize.cmd'
+            if (Test-Path -LiteralPath $finalize) {
+                Exec 'schtasks.exe' @('/create', '/tn', '\WOTBO\DefenderFinalize', '/tr', $finalize, '/sc', 'onstart', '/delay', '0001:00', '/ru', 'SYSTEM', '/f') | Out-Null
+                if ($needsReboot) {
+                    Write-Log 'finalize task scheduled (reboot required to start Defender services)'
+                } else {
+                    Write-Log 'finalize task scheduled (exclusions will be removed after reboot)'
+                }
+            }
+            if ($needsReboot) {
+                Register-ResultLauncher 'restore'
+                Write-Log 'restore complete: reboot required to start Defender services'
+            }
+        }
     }
 }
 
@@ -1087,11 +1733,21 @@ function Invoke-Finalize {
         Start-Sleep -Seconds 5
     }
 
+    $journal = Load-Journal
+    if ($journal) {
+        if (-not (Enable-DefenderTasks $journal)) {
+            Write-Log 'finalize: task enable incomplete'
+        }
+        if (-not (Remove-DefenderExclusions $journal)) {
+            Write-Log 'finalize: exclusions still present'
+        }
+    }
+
     try {
         Set-MpPreference -DisableRealtimeMonitoring $false -ErrorAction SilentlyContinue
         Set-MpPreference -DisableBehaviorMonitoring $false -ErrorAction SilentlyContinue
-        Set-MpPreference -DisableOnAccessProtection $false -ErrorAction SilentlyContinue
-        Set-MpPreference -DisableScanOnRealtimeEnable $false -ErrorAction SilentlyContinue
+        Set-MpPreference -DisableIOAVProtection $false -ErrorAction SilentlyContinue
+        Set-MpPreference -DisableScriptScanning $false -ErrorAction SilentlyContinue
         Write-Log 'finalize: preferences applied'
     } catch {
         Write-Log ('finalize preference failed: ' + $_.Exception.Message)

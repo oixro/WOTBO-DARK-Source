@@ -301,13 +301,22 @@ namespace WOTBO
                         true);
                     break;
 
+                case DefenderTweak.DefenderOutcome.RestoredNeedsReboot:
+                    OfferDefenderReboot(
+                        "Windows Defender восстановлен.\n\n" +
+                        "Чтобы запустить его службы, нужна перезагрузка.\n" +
+                        "Понадобится одна перезагрузка.",
+                        true,
+                        false);
+                    break;
+
                 default:
                     ShowDefenderFailure("Откат Defender не завершён");
                     break;
             }
         }
 
-        private void OfferDefenderReboot(string text, bool forRollback)
+        private void OfferDefenderReboot(string text, bool forRollback, bool abortOnDecline = true)
         {
             DialogResult answer = MessageBox.Show(
                 text + "\n\nПерезагрузить сейчас?",
@@ -318,6 +327,15 @@ namespace WOTBO
 
             if (answer != DialogResult.Yes)
             {
+                if (!abortOnDecline)
+                {
+                    ShowNotification(
+                        "Защитник",
+                        "Перезагрузка отложена. Перезагрузите ПК вручную, чтобы запустить защиту.",
+                        ToolTipIcon.Info);
+                    return;
+                }
+
                 DefenderTweak.AbortPrepared(AppServices.TweakContext);
 
                 if (forRollback)

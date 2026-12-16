@@ -14,7 +14,7 @@ namespace WOTBO.UI
     /// «Отмена». Раньше DownloadFile вызывался в UI-потоке, и окно просто
     /// замирало до конца загрузки — без единого признака жизни.
     /// </summary>
-    public sealed class DownloadForm : Form
+    public sealed class DownloadForm : LogDialogForm
     {
         private const int TickMs = 250;
 
@@ -23,7 +23,7 @@ namespace WOTBO.UI
         private readonly Label _percent;
         private readonly Label _size;
         private readonly Label _speed;
-        private readonly ProgressBar _bar;
+        private readonly LogProgressBar _bar;
         private readonly Button _cancel;
         private readonly Timer _tick;
 
@@ -34,84 +34,57 @@ namespace WOTBO.UI
         private bool _finished;
 
         public DownloadForm(string caption, string url, string path)
+            : base(caption, 460, 172)
         {
             _url = url;
             _path = path;
 
-            Text = caption;
-            FormBorderStyle = FormBorderStyle.FixedDialog;
-            StartPosition = FormStartPosition.CenterParent;
-            MaximizeBox = false;
-            MinimizeBox = false;
-            ShowInTaskbar = false;
-            BackColor = Color.FromArgb(22, 22, 22);
-            ForeColor = Color.White;
-            Font = Dpi.CreateFont("Tahoma", 8.25f, FontStyle.Regular);
-
-
-            // Как в дизайнерских формах: AutoScaleMode.Font сам растягивает
-            // контролы под масштаб Windows (125-200 %), а шрифт растёт в
-            // пунктах. Dpi.Scale и AutoSize тут давали обрезанные окна.
-            // Никакого AutoScale: размеры считаем сами через Dpi.Scale.
-            // WinForms-автомасштаб в рантайм-формах даёт неверный коэффициент
-            // (шрифт растёт на 1.75, а границы — на 1.15), из-за чего текст
-            // обрезается.
-            AutoScaleMode = AutoScaleMode.None;
-
-            ClientSize = new Size(Dpi.Px(460), Dpi.Px(184));
-
-            var title = new Label
+            _bar = new LogProgressBar
             {
-                AutoSize = false,
-                Bounds = new Rectangle(Dpi.Px(14), Dpi.Px(12), Dpi.Px(432), Dpi.Px(20)),
-                Text = caption,
-                Font = Dpi.CreateFont("Tahoma", 9.75f, FontStyle.Bold),
-                ForeColor = Color.White,
-                AutoEllipsis = true,
-            };
-
-            _bar = new ProgressBar
-            {
-                Bounds = new Rectangle(Dpi.Px(14), Dpi.Px(40), Dpi.Px(432), Dpi.Px(16)),
+                Bounds = new Rectangle(Dpi.Px(14), Dpi.Px(50), Dpi.Px(432), Dpi.Px(16)),
                 Minimum = 0,
                 Maximum = 100,
+                Style = ProgressBarStyle.Continuous,
             };
 
             _percent = new Label
             {
                 AutoSize = false,
-                Bounds = new Rectangle(Dpi.Px(14), Dpi.Px(64), Dpi.Px(120), Dpi.Px(18)),
+                Bounds = new Rectangle(Dpi.Px(14), Dpi.Px(74), Dpi.Px(120), Dpi.Px(18)),
                 Text = "0 %",
-                ForeColor = Color.White,
+                ForeColor = LogTheme.TextColor,
+                Font = LogTheme.SmallBoldFont(),
+                BackColor = Color.Transparent,
             };
 
             _speed = new Label
             {
                 AutoSize = false,
-                Bounds = new Rectangle(Dpi.Px(320), Dpi.Px(64), Dpi.Px(126), Dpi.Px(18)),
+                Bounds = new Rectangle(Dpi.Px(320), Dpi.Px(74), Dpi.Px(126), Dpi.Px(18)),
                 Text = "0,0 Мбит/с",
-                ForeColor = Color.FromArgb(200, 200, 200),
+                ForeColor = LogTheme.MutedColor,
+                Font = LogTheme.SmallFont(),
+                BackColor = Color.Transparent,
                 TextAlign = ContentAlignment.TopRight,
             };
 
             _size = new Label
             {
                 AutoSize = false,
-                Bounds = new Rectangle(Dpi.Px(14), Dpi.Px(88), Dpi.Px(432), Dpi.Px(18)),
+                Bounds = new Rectangle(Dpi.Px(14), Dpi.Px(98), Dpi.Px(432), Dpi.Px(18)),
                 Text = "0,0 / 0,0 МБ",
-                ForeColor = Color.FromArgb(200, 200, 200),
-                TextAlign = ContentAlignment.MiddleCenter,
+                ForeColor = LogTheme.MutedColor,
+                Font = LogTheme.SmallFont(),
+                BackColor = Color.Transparent,
+                TextAlign = ContentAlignment.MiddleLeft,
             };
 
-            _cancel = new Button
-            {
-                Bounds = new Rectangle(Dpi.Px(346), Dpi.Px(124), Dpi.Px(100), Dpi.Px(28)),
-                Text = "Отмена",
-                DialogResult = DialogResult.Cancel,
-            };
+            _cancel = LogTheme.CreateActionButton("Отмена", true, true);
+            _cancel.Bounds = new Rectangle(Dpi.Px(346), Dpi.Px(130), Dpi.Px(100), Dpi.Px(28));
+            _cancel.Text = "Отмена";
+            _cancel.DialogResult = DialogResult.Cancel;
             _cancel.Click += delegate { CancelDownload(); };
 
-            Controls.Add(title);
             Controls.Add(_bar);
             Controls.Add(_percent);
             Controls.Add(_speed);

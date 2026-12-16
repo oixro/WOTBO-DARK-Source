@@ -204,6 +204,81 @@ namespace WOTBO.Services.Defender
         }
 
         /// <summary>
+        /// Выполнить восстановление под SYSTEM через временную службу в
+        /// обычном режиме: только SYSTEM может писать защищённые ключи служб
+        /// и Defender без перехода в безопасный режим.
+        /// </summary>
+        public static DefenderRunResult RunRestoreAsSystem(IAppLogger log, int timeoutMs)
+        {
+            if (!EnsurePayload(log))
+            {
+                return null;
+            }
+
+            if (!DefenderServiceControl.InstallRestoreHelper(log))
+            {
+                log.Warn(LogCategory, "не удалось установить SYSTEM-службу восстановления");
+                return null;
+            }
+
+            try
+            {
+                DateTime startedAt = DateTime.UtcNow;
+                if (!DefenderServiceControl.StartService(log))
+                {
+                    log.Warn(LogCategory, "SYSTEM-служба восстановления не запустилась");
+                    return null;
+                }
+
+                Stopwatch watch = Stopwatch.StartNew();
+                while (watch.ElapsedMilliseconds < timeoutMs)
+                {
+                    if (File.Exists(DefenderPaths.StateFile)
+                        && File.GetLastWriteTimeUtc(DefenderPaths.StateFile) >= startedAt)
+                    {
+                        DefenderRunResult state = ReadState();
+                        if (state != null
+                            && string.Equals(state.Phase, PhaseRestore, StringComparison.OrdinalIgnoreCase))
+                        {
+                            string stage = state.Stage ?? string.Empty;
+                            if (string.Equals(stage, "restored", StringComparison.OrdinalIgnoreCase)
+                                || string.Equals(stage, "failed", StringComparison.OrdinalIgnoreCase)
+                                || string.Equals(stage, "blocked", StringComparison.OrdinalIgnoreCase)
+                                || string.Equals(stage, "aborted", StringComparison.OrdinalIgnoreCase))
+                            {
+                                // Let the helper finish Remove-ArmedHelpers and
+                                // stop itself before the caller continues.
+                                Stopwatch exitWatch = Stopwatch.StartNew();
+                                while (exitWatch.ElapsedMilliseconds < 15000
+                                    && DefenderServiceControl.ServiceExists())
+                                {
+                                    System.Threading.Thread.Sleep(200);
+                                }
+
+                                return state;
+                            }
+                        }
+                    }
+
+                    System.Threading.Thread.Sleep(250);
+                }
+
+                log.Warn(LogCategory, "восстановление через SYSTEM-службу не завершилось за отведённое время");
+                return null;
+            }
+            finally
+            {
+                try
+                {
+                    DefenderServiceControl.Remove(log);
+                }
+                catch
+                {
+                }
+            }
+        }
+
+        /// <summary>
         /// Если основной журнал в ProgramData потерян, восстановить его из
         /// зеркала в профиле пользователя — иначе откат невозможен.
         /// </summary>

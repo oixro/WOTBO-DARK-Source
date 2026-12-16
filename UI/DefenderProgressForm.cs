@@ -11,65 +11,46 @@ namespace WOTBO.UI
     /// (переименование платформы, задачи, экспорт реестра).
     /// Показывает последнюю строку лога движка.
     /// </summary>
-    public sealed class DefenderProgressForm : Form
+    public sealed class DefenderProgressForm : LogDialogForm
     {
         private readonly Label _status;
         private readonly Label _hint;
-        private readonly ProgressBar _bar;
+        private readonly LogProgressBar _bar;
         private readonly Timer _timer;
         private bool _running;
 
         public DefenderProgressForm(string caption)
+            : base(caption, 430, 150)
         {
-            Text = caption;
-            FormBorderStyle = FormBorderStyle.FixedDialog;
-            StartPosition = FormStartPosition.CenterParent;
-            MaximizeBox = false;
-            MinimizeBox = false;
-            ShowInTaskbar = false;
-            ClientSize = new Size(Dpi.Px(430), Dpi.Px(126));
-            BackColor = Color.FromArgb(22, 22, 22);
-            ForeColor = Color.White;
-            Font = Dpi.CreateFont("Tahoma", 8.25f, FontStyle.Regular);
-            // Размеры считаем сами: WinForms-автомасштаб в рантайм-формах
-            // даёт неверный коэффициент, и текст наезжает друг на друга.
-            AutoScaleMode = AutoScaleMode.None;
-
-
-            var title = new Label
-            {
-                AutoSize = false,
-                Bounds = new Rectangle(Dpi.Px(14), Dpi.Px(12), Dpi.Px(402), Dpi.Px(20)),
-                Text = "Windows Defender",
-                Font = Dpi.CreateFont("Tahoma", 9.75f, FontStyle.Bold),
-                ForeColor = Color.White,
-            };
+            CloseButtonEnabled = false;
 
             _status = new Label
             {
                 AutoSize = false,
-                Bounds = new Rectangle(Dpi.Px(14), Dpi.Px(38), Dpi.Px(402), Dpi.Px(18)),
+                Bounds = new Rectangle(Dpi.Px(14), Dpi.Px(50), Dpi.Px(402), Dpi.Px(20)),
                 Text = "Подготовка…",
-                ForeColor = Color.FromArgb(200, 200, 200),
+                ForeColor = LogTheme.TextColor,
+                Font = LogTheme.BodyFont(),
+                BackColor = Color.Transparent,
                 AutoEllipsis = true,
             };
 
-            _bar = new ProgressBar
+            _bar = new LogProgressBar
             {
-                Bounds = new Rectangle(Dpi.Px(14), Dpi.Px(62), Dpi.Px(402), Dpi.Px(14)),
+                Bounds = new Rectangle(Dpi.Px(14), Dpi.Px(78), Dpi.Px(402), Dpi.Px(14)),
                 Style = ProgressBarStyle.Marquee,
-                MarqueeAnimationSpeed = 28,
             };
 
             _hint = new Label
             {
                 AutoSize = false,
-                Bounds = new Rectangle(Dpi.Px(14), Dpi.Px(86), Dpi.Px(402), Dpi.Px(26)),
+                Bounds = new Rectangle(Dpi.Px(14), Dpi.Px(102), Dpi.Px(402), Dpi.Px(22)),
                 Text = "Не выключайте компьютер и не закрывайте окно.",
-                ForeColor = Color.FromArgb(150, 150, 150),
+                ForeColor = LogTheme.MutedColor,
+                Font = LogTheme.SmallFont(),
+                BackColor = Color.Transparent,
             };
 
-            Controls.Add(title);
             Controls.Add(_status);
             Controls.Add(_bar);
             Controls.Add(_hint);
@@ -89,6 +70,7 @@ namespace WOTBO.UI
             Shown += delegate
             {
                 _running = true;
+                CloseButtonEnabled = false;
                 _timer.Start();
 
                 Task.Run(delegate
@@ -149,6 +131,7 @@ namespace WOTBO.UI
                 {
                     _running = false;
                     _timer.Stop();
+                    CloseButtonEnabled = true;
                     Close();
                 }));
             }

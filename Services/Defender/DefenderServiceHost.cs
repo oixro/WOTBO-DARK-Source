@@ -9,6 +9,8 @@ using WOTBO.App;
 using WOTBO.App.Logging;
 using WOTBO.Services.Processes;
 
+using System.ServiceProcess;
+
 namespace WOTBO.Services.Defender
 {
     /// <summary>
@@ -58,7 +60,10 @@ namespace WOTBO.Services.Defender
 
                 log.Info("DefenderService", "служба запущена");
 
-                if (!DefenderStatus.IsSafeModeBoot())
+                string phase = DefenderServiceControl.ReadPhase();
+                bool safeMode = DefenderStatus.IsSafeModeBoot();
+                if (!safeMode
+                    && !string.Equals(phase, DefenderEngine.PhaseRestore, StringComparison.OrdinalIgnoreCase))
                 {
                     log.Warn("DefenderService", "обычная загрузка — служба удаляется без действий");
                     DefenderServiceControl.Remove(log);
@@ -66,12 +71,11 @@ namespace WOTBO.Services.Defender
                     return;
                 }
 
-                string phase = DefenderServiceControl.ReadPhase();
-                log.Info("DefenderService", "фаза: " + phase);
+                log.Info("DefenderService", "фаза: " + phase + " safeMode=" + safeMode);
 
                 var processes = new ProcessService(log);
                 DefenderRunResult result = DefenderEngine.Run(
-                    processes, log, phase, true, 30 * 60 * 1000);
+                    processes, log, phase, safeMode, 30 * 60 * 1000);
 
                 log.Info(
                     "DefenderService",
@@ -115,6 +119,20 @@ namespace WOTBO.Services.Defender
 
         public static bool Install(IAppLogger log, string phase)
         {
+            return InstallCore(log, phase, true, "auto");
+        }
+
+        /// <summary>
+        /// Временная служба SYSTEM для восстановления в обычном режиме:
+        /// не добавляется в SafeBoot и не стартует сама при загрузке.
+        /// </summary>
+        public static bool InstallRestoreHelper(IAppLogger log)
+        {
+            return InstallCore(log, DefenderEngine.PhaseRestore, false, "demand");
+        }
+
+        private static bool InstallCore(IAppLogger log, string phase, bool safeBootEntries, string startMode)
+        {
             try
             {
                 Directory.CreateDirectory(DefenderPaths.Root);
@@ -128,7 +146,21 @@ namespace WOTBO.Services.Defender
                     source = Application_ExecutablePath();
                 }
 
-                if (!string.Equals(source, DefenderPaths.ServiceExe, StringComparison.OrdinalIgnoreCase))
+                if (ServiceExists())
+                {
+                    Run(log, "sc.exe", "stop " + DefenderServiceHost.ServiceId, false);
+                    Run(log, "sc.exe", "delete " + DefenderServiceHost.ServiceId, false);
+                    for (int i = 0; i < 25 && ServiceExists(); i++)
+                    {
+                        System.Threading.Thread.Sleep(200);
+                    }
+                }
+
+                if (string.Equals(source, DefenderPaths.ServiceExe, StringComparison.OrdinalIgnoreCase))
+                {
+                    // Same path: keep the current file.
+                }
+                else
                 {
                     File.Copy(source, DefenderPaths.ServiceExe, true);
                 }
@@ -136,27 +168,26 @@ namespace WOTBO.Services.Defender
                 File.WriteAllText(DefenderPaths.ServicePhaseFile, phase + Environment.NewLine, Encoding.ASCII);
                 File.WriteAllText(DefenderPaths.AppPathFile, source, Encoding.Default);
 
-                Run(
-                    log,
-                    "sc.exe",
-                    "delete " + DefenderServiceHost.ServiceId);
                 if (!Run(
                     log,
                     "sc.exe",
                     "create " + DefenderServiceHost.ServiceId
                     + " binPath= \"\\\"" + DefenderPaths.ServiceExe + "\\\" "
                     + DefenderServiceHost.ServiceArgument + "\""
-                    + " type= own start= auto obj= LocalSystem"
+                    + " type= own start= " + startMode + " obj= LocalSystem"
                     + " DisplayName= \"WOTBO Defender helper\""))
                 {
                     log.Error(LogCategory, "sc create службы безопасного режима завершился ошибкой", null);
                     return false;
                 }
 
-                AddSafeBootEntry("Minimal");
-                AddSafeBootEntry("Network");
+                if (safeBootEntries)
+                {
+                    AddSafeBootEntry("Minimal");
+                    AddSafeBootEntry("Network");
+                }
 
-                log.Info(LogCategory, "служба безопасного режима установлена, фаза " + phase);
+                log.Info(LogCategory, "SYSTEM-служба установлена, фаза " + phase);
                 return true;
             }
             catch (Exception exception)
@@ -166,9 +197,34 @@ namespace WOTBO.Services.Defender
             }
         }
 
+        public static bool StartService(IAppLogger log)
+        {
+            return Run(log, "sc.exe", "start " + DefenderServiceHost.ServiceId);
+        }
+
+        public static bool ServiceExists()
+        {
+            try
+            {
+                using (var controller = new ServiceController(DefenderServiceHost.ServiceId))
+                {
+                    ServiceControllerStatus status = controller.Status;
+                    return true;
+                }
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
         public static void Remove(IAppLogger log)
         {
-            Run(log, "sc.exe", "delete " + DefenderServiceHost.ServiceId);
+            if (ServiceExists())
+            {
+                Run(log, "sc.exe", "stop " + DefenderServiceHost.ServiceId, false);
+                Run(log, "sc.exe", "delete " + DefenderServiceHost.ServiceId, false);
+            }
 
             RemoveSafeBootEntry("Minimal");
             RemoveSafeBootEntry("Network");
@@ -257,7 +313,7 @@ namespace WOTBO.Services.Defender
             return Process.GetCurrentProcess().MainModule.FileName;
         }
 
-        private static bool Run(IAppLogger log, string fileName, string arguments)
+        private static bool Run(IAppLogger log, string fileName, string arguments, bool logFailure = true)
         {
             try
             {
@@ -304,7 +360,7 @@ namespace WOTBO.Services.Defender
                     }
 
                     int code = process.ExitCode;
-                    if (code != 0 && log != null)
+                    if (code != 0 && logFailure && log != null)
                     {
                         log.Warn(LogCategory, "команда завершилась с кодом " + code + ": " + fileName + " " + arguments);
                     }
@@ -314,7 +370,7 @@ namespace WOTBO.Services.Defender
             }
             catch (Exception exception)
             {
-                if (log != null)
+                if (logFailure && log != null)
                 {
                     log.Warn(LogCategory, "команда не выполнена: " + fileName + " :: " + exception.Message);
                 }

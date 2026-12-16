@@ -34,6 +34,7 @@ namespace WOTBO.Services.Tweaks
             AppliedNeedsReboot,
             SafeModeApply,
             SafeModeRestore,
+            RestoredNeedsReboot,
             Restored,
             Failed,
         }
@@ -55,7 +56,11 @@ namespace WOTBO.Services.Tweaks
 
         public override bool DeferStateRestoreAfterRollback
         {
-            get { return LastOutcome == DefenderOutcome.SafeModeRestore; }
+            get
+            {
+                return LastOutcome == DefenderOutcome.SafeModeRestore
+                    || LastOutcome == DefenderOutcome.RestoredNeedsReboot;
+            }
         }
 
         /// <summary>
@@ -215,12 +220,22 @@ namespace WOTBO.Services.Tweaks
                 Fail(context, "не удалось распаковать движок Defender");
             }
 
-            DefenderRunResult restoreRun = DefenderEngine.Run(
-                context.Processes,
+            DefenderRunResult restoreRun = DefenderEngine.RunRestoreAsSystem(
                 context.Log,
-                DefenderEngine.PhaseRestore,
-                false,
                 ApplyTimeoutMs);
+
+            if (restoreRun == null)
+            {
+                context.Log.Warn(
+                    LogCategory,
+                    "SYSTEM-служба восстановления недоступна — пробуем обычный запуск");
+                restoreRun = DefenderEngine.Run(
+                    context.Processes,
+                    context.Log,
+                    DefenderEngine.PhaseRestore,
+                    false,
+                    ApplyTimeoutMs);
+            }
 
             if (restoreRun == null || !restoreRun.Ok)
             {
@@ -238,6 +253,18 @@ namespace WOTBO.Services.Tweaks
                 LastOutcome = DefenderOutcome.Restored;
                 LastDetails = verification.Details;
                 context.Log.Info(LogCategory, "Defender восстановлен: " + verification.Details);
+                return;
+            }
+
+            if (restoreRun != null && restoreRun.Ok)
+            {
+                // Файлы, реестр, задачи и брандмауэр уже возвращены SYSTEM-службой.
+                // Защищённые службы Defender запустятся после перезагрузки;
+                // finalize и окно результата уже запланированы движком.
+                LastOutcome = DefenderOutcome.RestoredNeedsReboot;
+                LastDetails = "файлы, реестр, задачи и брандмауэр восстановлены; "
+                    + "для запуска служб защитника нужна перезагрузка";
+                context.Log.Info(LogCategory, "откат подготовлен: " + LastDetails);
                 return;
             }
 

@@ -16,10 +16,10 @@ namespace WOTBO.UI
     /// окно само обновляется, пока Defender не поднимется (Real-time protection
     /// включается финализацией через минуту после загрузки).
     /// </summary>
-    public sealed class DefenderResultForm : Form
+    public sealed class DefenderResultForm : LogDialogForm
     {
         private const int RowHeight = 22;
-        private const int MaxRefreshTicks = 36;
+        private const int MaxRefreshTicks = 60;
 
         private readonly bool _restored;
         private readonly Label _title;
@@ -29,39 +29,35 @@ namespace WOTBO.UI
         private int _ticks;
 
         public DefenderResultForm(string mode)
+            : base(
+                string.Equals(mode, "restore", StringComparison.OrdinalIgnoreCase)
+                    ? "Восстановление Windows Defender"
+                    : "Отключение Windows Defender",
+                480,
+                384)
         {
             _restored = string.Equals(mode, "restore", StringComparison.OrdinalIgnoreCase);
-
-            Text = _restored ? "Восстановление Windows Defender" : "Отключение Windows Defender";
-            FormBorderStyle = FormBorderStyle.FixedDialog;
             StartPosition = FormStartPosition.CenterScreen;
-            MaximizeBox = false;
-            MinimizeBox = false;
             ShowInTaskbar = true;
-            ClientSize = new Size(Dpi.Px(480), Dpi.Px(348));
-            BackColor = Color.FromArgb(22, 22, 22);
-            ForeColor = Color.White;
-            Font = Dpi.CreateFont("Tahoma", 8.25f, FontStyle.Regular);
-            // Размеры считаем сами: WinForms-автомасштаб в рантайм-формах
-            // даёт неверный коэффициент.
-            AutoScaleMode = AutoScaleMode.None;
-
 
             _title = new Label
             {
                 AutoSize = false,
-                Bounds = new Rectangle(Dpi.Px(16), Dpi.Px(14), Dpi.Px(448), Dpi.Px(26)),
+                Bounds = new Rectangle(Dpi.Px(16), Dpi.Px(50), Dpi.Px(448), Dpi.Px(26)),
                 Text = "Проверка состояния…",
-                Font = Dpi.CreateFont("Tahoma", 11.25f, FontStyle.Bold),
-                ForeColor = Color.White,
+                Font = LogTheme.HeadingFont(),
+                ForeColor = LogTheme.TextColor,
+                BackColor = Color.Transparent,
             };
 
             _summary = new Label
             {
                 AutoSize = false,
-                Bounds = new Rectangle(Dpi.Px(16), Dpi.Px(42), Dpi.Px(448), Dpi.Px(18)),
+                Bounds = new Rectangle(Dpi.Px(16), Dpi.Px(78), Dpi.Px(448), Dpi.Px(18)),
                 Text = "Проверка по фактическому состоянию системы:",
-                ForeColor = Color.FromArgb(165, 165, 165),
+                ForeColor = LogTheme.MutedColor,
+                Font = LogTheme.SmallFont(),
+                BackColor = Color.Transparent,
             };
 
             Controls.Add(_title);
@@ -69,7 +65,7 @@ namespace WOTBO.UI
 
             List<CheckRow> rows = BuildRows();
             int rowHeight = Dpi.Px(RowHeight);
-            int top = Dpi.Px(68);
+            int top = Dpi.Px(104);
             foreach (CheckRow row in rows)
             {
                 var mark = new Label
@@ -77,6 +73,7 @@ namespace WOTBO.UI
                     AutoSize = false,
                     Bounds = new Rectangle(Dpi.Px(16), top, Dpi.Px(18), rowHeight),
                     Font = Dpi.CreateFont("Tahoma", 9.75f, FontStyle.Bold),
+                    BackColor = Color.Transparent,
                 };
 
                 var text = new Label
@@ -84,6 +81,9 @@ namespace WOTBO.UI
                     AutoSize = false,
                     Bounds = new Rectangle(Dpi.Px(38), top, Dpi.Px(426), rowHeight),
                     Text = row.Text,
+                    Font = LogTheme.BodyFont(),
+                    ForeColor = LogTheme.TextColor,
+                    BackColor = Color.Transparent,
                     AutoEllipsis = true,
                 };
 
@@ -93,15 +93,8 @@ namespace WOTBO.UI
                 top += rowHeight;
             }
 
-            var close = new Button
-            {
-                Text = "Закрыть",
-                Bounds = new Rectangle(Dpi.Px(364), Dpi.Px(304), Dpi.Px(100), Dpi.Px(28)),
-                FlatStyle = FlatStyle.Flat,
-                BackColor = Color.FromArgb(48, 58, 70),
-                ForeColor = Color.White,
-            };
-            close.FlatAppearance.BorderColor = Color.FromArgb(80, 92, 108);
+            var close = LogTheme.CreateActionButton("Закрыть", true, true);
+            close.Bounds = new Rectangle(Dpi.Px(364), Dpi.Px(340), Dpi.Px(100), Dpi.Px(28));
             close.Click += (sender, args) => Close();
             Controls.Add(close);
             CancelButton = close;
@@ -164,21 +157,21 @@ namespace WOTBO.UI
                 {
                     passed++;
                     view.Mark.Text = "✓";
-                    view.Mark.ForeColor = Color.FromArgb(96, 200, 120);
-                    view.Text.ForeColor = Color.White;
+                    view.Mark.ForeColor = LogTheme.SuccessColor;
+                    view.Text.ForeColor = LogTheme.TextColor;
                 }
                 else if (row.Critical)
                 {
                     criticalFailed++;
                     view.Mark.Text = "✕";
-                    view.Mark.ForeColor = Color.FromArgb(220, 96, 96);
-                    view.Text.ForeColor = Color.FromArgb(230, 170, 170);
+                    view.Mark.ForeColor = LogTheme.ErrorColor;
+                    view.Text.ForeColor = LogTheme.ErrorTextColor;
                 }
                 else
                 {
                     view.Mark.Text = "•";
-                    view.Mark.ForeColor = Color.FromArgb(150, 150, 150);
-                    view.Text.ForeColor = Color.FromArgb(190, 190, 190);
+                    view.Mark.ForeColor = LogTheme.MutedColor;
+                    view.Text.ForeColor = LogTheme.MutedColor;
                 }
             }
 
@@ -192,14 +185,14 @@ namespace WOTBO.UI
                 _title.Text = _restored
                     ? "Windows Defender восстановлен"
                     : "Windows Defender отключён";
-                _title.ForeColor = Color.FromArgb(120, 210, 140);
+                _title.ForeColor = LogTheme.SuccessColor;
             }
             else
             {
                 _title.Text = _restored
                     ? "Восстановление не завершено"
                     : "Отключение не завершено";
-                _title.ForeColor = Color.FromArgb(230, 120, 120);
+                _title.ForeColor = LogTheme.ErrorColor;
             }
         }
 
