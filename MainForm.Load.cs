@@ -347,21 +347,31 @@ namespace WOTBO
 
                     try
                     {
-                        File.Delete(errorFile);
-                    }
-                    catch
-                    {
-                    }
-
-                    try
-                    {
-                        if (Directory.Exists(directory) && Directory.GetFileSystemEntries(directory).Length == 0)
+                        if (Directory.Exists(directory))
                         {
-                            Directory.Delete(directory, false);
+                            Directory.Delete(directory, true);
                         }
                     }
                     catch
                     {
+                        try
+                        {
+                            File.Delete(errorFile);
+                        }
+                        catch
+                        {
+                        }
+
+                        try
+                        {
+                            if (Directory.Exists(directory) && Directory.GetFileSystemEntries(directory).Length == 0)
+                            {
+                                Directory.Delete(directory, false);
+                            }
+                        }
+                        catch
+                        {
+                        }
                     }
 
                     errors.Add(string.IsNullOrEmpty(text)
@@ -572,7 +582,15 @@ namespace WOTBO
             if (IsShuttingDown) return;
             Binder("main.usb").Detect();
             if (IsShuttingDown) return;
-            AppServices.LegacyCleanup.Cleanup();
+            try
+            {
+                AppServices.LegacyCleanup.Cleanup();
+            }
+            catch (Exception exception)
+            {
+                Log.Error("Cleanup", "legacy cleanup: " + exception.Message, exception);
+                RecordDetectFailure("legacy-cleanup", exception.Message);
+            }
             Binder("main.mitigations").Detect();
             if (IsShuttingDown) return;
             // WMI PS_MMAgent и netsh bufferbloat — отдельным проходом после fade.
@@ -1030,14 +1048,30 @@ namespace WOTBO
                             break;
                         }
 
+                        if (IsMutationInProgress)
+                        {
+                            Log.Warn("Update", "установка отложена: идёт применение или откат твика");
+                            MessageBox.Show(
+                                "Дождитесь завершения применения или отката твика и повторите обновление.",
+                                "Обновление WOTBO",
+                                MessageBoxButtons.OK,
+                                MessageBoxIcon.Information);
+                            break;
+                        }
+
+                        bool installScheduled = false;
+                        Enabled = false;
                         try
                         {
                             await AppServices.UpdateCoordinator.InstallAsync(update, exename, exepath, contexpath);
+                            installScheduled = true;
                         }
                         catch (Exception ex)
                         {
+                            Enabled = true;
                             Log.Error("Update", "не удалось установить обновление", ex);
                             MessageBox.Show(
+                                this,
                                 "Не удалось скачать обновление.\nПроверьте подключение к интернету и попробуйте позже.\n\n"
                                 + "Скачать вручную: " + UpdateCoordinator.ManualDownloadUrl
                                 + "\n\n" + ex.Message,
@@ -1045,6 +1079,13 @@ namespace WOTBO
                                 MessageBoxButtons.OK,
                                 MessageBoxIcon.Warning);
                         }
+
+                        if (installScheduled)
+                        {
+                            Log.Info("Update", "установка запущена, закрываем WOTBO для замены exe");
+                            Close();
+                        }
+
                         break;
 
                     case UpdateStatus.Dev:

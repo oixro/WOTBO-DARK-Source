@@ -34,6 +34,11 @@ namespace WOTBO.Services.Tweaks
         public override void Rollback(TweakContext context)
         {
             context.Registry.DeleteKey(RegistryHive.CurrentUser, RegistryPaths.ContextMenuClsid);
+            // Перезапуск Explorer выполняет afterRollback уже после TweakScope.Restore.
+        }
+
+        public static void RestartExplorer(TweakContext context)
+        {
             context.Processes.StartCaptured(@"taskkill /f /im explorer.exe & timeout /t 1 && explorer.exe");
         }
     }

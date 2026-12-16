@@ -32,6 +32,7 @@ namespace WOTBO.App.Logging
         private TweakBackupSession _session;
         private bool _disposed;
         private bool _aborted;
+        private bool _abortRollback;
 
         /// <summary>
         /// Откат твика отложен до перезагрузки: не трогаем постоянный бэкап
@@ -115,6 +116,16 @@ namespace WOTBO.App.Logging
             Log.Warn(_category, "выполнение прервано, частичные изменения будут отменены");
         }
 
+        /// <summary>
+        /// Обработчик Rollback бросил исключение: не запускаем Restore/Remove
+        /// в Dispose, иначе бэкап будет удалён, хотя откат не завершён.
+        /// </summary>
+        public void AbortRollback()
+        {
+            _abortRollback = true;
+            Log.Warn(_category, "откат прерван ошибкой, состояние и бэкап сохраняются");
+        }
+
         public void Dispose()
         {
             if (_disposed)
@@ -173,6 +184,12 @@ namespace WOTBO.App.Logging
                             failure = ex;
                         }
                     }
+                }
+                else if (_abortRollback)
+                {
+                    Log.Warn(
+                        _category,
+                        "откат не завершён; состояние и бэкап сохранены для повтора");
                 }
                 else if (DeferStateRestore)
                 {

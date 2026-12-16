@@ -206,23 +206,22 @@ namespace WOTBO.Services.Tweaks
             EnsureSu(context);
             StopExplorer();
 
-            try
-            {
-                RestoreOriginal(context, TargetPath());
+            RestoreOriginal(context, TargetPath());
 
-                // Если старый бэкап остался в System32 (версия до исправления
-                // пути), возвращаем и его.
-                RestoreOriginal(context, DllPath);
+            // Если старый бэкап остался в System32 (версия до исправления
+            // пути), возвращаем и его.
+            RestoreOriginal(context, DllPath);
 
-                ClearIconCaches(context);
-                ClearFolderReadOnly(context);
-            }
-            finally
-            {
-                StartExplorer(context);
-            }
+            ClearIconCaches(context);
+            ClearFolderReadOnly(context);
 
             // Ярлыки, иконки папок и значение реестра вернёт бэкап TweakScope.
+            // Explorer запускает afterRollback уже после восстановления бэкапа.
+        }
+
+        public static void StartExplorerForRollback(TweakContext context)
+        {
+            StartExplorer(context);
         }
 
         #region подготовка архива

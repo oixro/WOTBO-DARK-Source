@@ -13,6 +13,7 @@
     <Compile Include="../../App/Logging/IAppLogger.cs" Link="App/Logging/IAppLogger.cs" />
     <Compile Include="../../App/Logging/AppLogger.cs" Link="App/Logging/AppLogger.cs" />
     <Compile Include="../../Services/Network/BetaUpdateService.cs" Link="Services/Network/BetaUpdateService.cs" />
+    <Compile Include="../../Services/Network/UpdateInstallScript.cs" Link="Services/Network/UpdateInstallScript.cs" />
     <Compile Include="../../Services/Network/INetworkService.cs" Link="Services/Network/INetworkService.cs" />
     <Compile Include="../../Services/Registry/RegistryValueConvert.cs" Link="Services/Registry/RegistryValueConvert.cs" />
     <Compile Include="../../Services/Logging/LogEntry.cs" Link="Services/Logging/LogEntry.cs" />

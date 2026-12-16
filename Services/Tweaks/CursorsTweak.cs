@@ -6,6 +6,7 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Win32;
+using WOTBO.Services.Registry;
 
 namespace WOTBO.Services.Tweaks
 {
@@ -188,7 +189,8 @@ namespace WOTBO.Services.Tweaks
                 @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
                 "AppsUseLightTheme");
 
-            return value != null && Convert.ToInt32(value) == 1;
+            int number;
+            return RegistryValueConvert.TryToInt32(value, out number) && number == 1;
         }
 
         private static string GetTargetDirectory(string variant)

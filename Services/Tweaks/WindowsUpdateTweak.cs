@@ -81,19 +81,8 @@ namespace WOTBO.Services.Tweaks
 
         private static int ToInt(object value)
         {
-            if (value == null)
-            {
-                return -1;
-            }
-
-            try
-            {
-                return Convert.ToInt32(value);
-            }
-            catch
-            {
-                return -1;
-            }
+            int number;
+            return RegistryValueConvert.TryToInt32(value, out number) ? number : -1;
         }
     }
 }

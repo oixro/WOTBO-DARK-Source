@@ -1,5 +1,6 @@
 using System;
 using Microsoft.Win32;
+using WOTBO.Services.Registry;
 
 namespace WOTBO.Services.Tweaks
 {
@@ -22,7 +23,8 @@ namespace WOTBO.Services.Tweaks
         public override TweakState Detect(TweakContext context)
         {
             object current = Read(RegistryHive.CurrentUser, Path, Value, context);
-            return current != null && Convert.ToInt32(current) == 100
+            int number;
+            return RegistryValueConvert.TryToInt32(current, out number) && number == 100
                 ? TweakState.Applied
                 : TweakState.NotApplied;
         }

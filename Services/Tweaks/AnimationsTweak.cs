@@ -21,7 +21,10 @@ namespace WOTBO.Services.Tweaks
                 return context.Store.IsApplied(Id) ? TweakState.Applied : TweakState.NotApplied;
             }
 
-            return (int)value == 0 ? TweakState.Applied : TweakState.NotApplied;
+            int number;
+            return RegistryValueConvert.TryToInt32(value, out number) && number == 0
+                ? TweakState.Applied
+                : TweakState.NotApplied;
         }
 
         public override void Apply(TweakContext context)

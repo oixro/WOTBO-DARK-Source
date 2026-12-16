@@ -49,11 +49,43 @@ namespace WOTBO.Services.Tweaks
 
         public override void Rollback(TweakContext context)
         {
-            context.Processes.StartCaptured(
-                "regsvr32 /s /u \"" + Dll + "\" & taskkill /f /im explorer.exe & explorer.exe & timeout /t 1 & explorer.exe");
-            Thread.Sleep(1000);
+            if (File.Exists(Dll))
+            {
+                try
+                {
+                    context.Processes
+                        .RunAsync("regsvr32.exe", "/s /u \"" + Dll + "\"", 15000, null)
+                        .GetAwaiter()
+                        .GetResult();
+                }
+                catch
+                {
+                }
+            }
+
             if (File.Exists(Dll)) File.Delete(Dll);
             if (File.Exists(Config)) File.Delete(Config);
+            // Перезапуск Explorer выполняет afterRollback уже после TweakScope.Restore.
+        }
+
+        public static void RestoreExplorerAfterRollback(TweakContext context)
+        {
+            if (File.Exists(Dll))
+            {
+                try
+                {
+                    context.Processes
+                        .RunAsync("regsvr32.exe", "/s \"" + Dll + "\"", 15000, null)
+                        .GetAwaiter()
+                        .GetResult();
+                }
+                catch
+                {
+                }
+            }
+
+            context.Processes.StartCaptured(
+                "taskkill /f /im explorer.exe & timeout /t 1 && explorer.exe");
         }
     }
 }

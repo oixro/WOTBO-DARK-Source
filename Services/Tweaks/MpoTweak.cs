@@ -20,7 +20,8 @@ namespace WOTBO.Services.Tweaks
         public override TweakState Detect(TweakContext context)
         {
             object current = Read(RegistryHive.LocalMachine, RegistryPaths.Dwm, RegistryPaths.OverlayTestMode, context);
-            return current != null && Convert.ToInt32(current) == 5
+            int number;
+            return RegistryValueConvert.TryToInt32(current, out number) && number == 5
                 ? TweakState.Applied
                 : TweakState.NotApplied;
         }

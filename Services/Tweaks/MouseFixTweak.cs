@@ -65,11 +65,13 @@ namespace WOTBO.Services.Tweaks
                 MousePath,
                 "RawMouseThrottleDuration");
 
+            int rawThrottle;
             return Convert.ToString(sensitivity) == "10"
                 && Convert.ToString(speed) == "0"
                 && BytesEqual(xCurve as byte[], FixXCurve)
                 && BytesEqual(yCurve as byte[], FixYCurve)
-                && Convert.ToInt32(rawMouseThrottle ?? -1) == RawMouseThrottleDuration
+                && RegistryValueConvert.TryToInt32(rawMouseThrottle, out rawThrottle)
+                && rawThrottle == RawMouseThrottleDuration
                 ? TweakState.Applied
                 : TweakState.NotApplied;
         }

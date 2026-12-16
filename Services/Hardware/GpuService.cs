@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using Microsoft.Win32;
+using WOTBO.App;
 using WOTBO.App.Logging;
 using WOTBO.Services.Hardware;
 using WOTBO.Services.Processes;
@@ -41,12 +42,18 @@ namespace WOTBO.Services.Hardware
         /// <summary>Сколько ждём ответа самого NvCameraEnable.exe.</summary>
         private const int ToolTimeoutMs = 5000;
 
-        private static readonly string[] DirectPaths =
+        private static readonly string[] DirectPaths = BuildDirectPaths();
+
+        private static string[] BuildDirectPaths()
         {
-            @"C:\Program Files\NVIDIA Corporation\NVIDIA Ansel\NvCameraEnable.exe",
-            @"C:\Program Files\NVIDIA Corporation\Ansel\NvCameraEnable.exe",
-            @"C:\Program Files\NVIDIA Corporation\NvCamera\NvCameraEnable.exe",
-        };
+            string programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+            return new[]
+            {
+                Path.Combine(programFiles, @"NVIDIA Corporation\NVIDIA Ansel\NvCameraEnable.exe"),
+                Path.Combine(programFiles, @"NVIDIA Corporation\Ansel\NvCameraEnable.exe"),
+                Path.Combine(programFiles, @"NVIDIA Corporation\NvCamera\NvCameraEnable.exe"),
+            };
+        }
 
         private readonly IWmiSystemInfoService _wmi;
         private readonly IRegistryService _registry;

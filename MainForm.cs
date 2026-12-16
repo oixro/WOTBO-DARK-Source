@@ -66,6 +66,8 @@ namespace WOTBO
         private double _closeFadeFrom;
         private bool _closeConfirmed;
         private bool _detectionInProgress;
+        private bool _detectionPhaseCompleted;
+        private bool _directPlayCheckRunning;
         private int _pendingDetects;
         private readonly List<string> _failedDetectTweaks = new List<string>();
         private readonly object _failedDetectLock = new object();
@@ -113,6 +115,7 @@ namespace WOTBO
             }
 
             _detectionInProgress = true;
+            _detectionPhaseCompleted = false;
             _pendingDetects = 0;
             if (button_new != null && !button_new.IsDisposed)
             {
@@ -213,10 +216,16 @@ namespace WOTBO
             }
 
             _detectionInProgress = false;
+            _detectionPhaseCompleted = true;
             if (button_new != null && !button_new.IsDisposed)
             {
                 button_new.Enabled = true;
                 button_new.Text = "Применить";
+            }
+
+            if (panel2 != null && panel2.Visible)
+            {
+                _ = RefreshDirectPlayStateAsync();
             }
 
             string summary = null;

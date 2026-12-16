@@ -32,7 +32,7 @@ namespace WOTBO.Services.Cleanup
         private static readonly string[] Protected =
             new[]
         {
-            @"C:\",
+            Path.GetPathRoot(CleanupLocations.Windows) ?? @"C:\",
             CleanupLocations.Windows,
             Path.Combine(CleanupLocations.Windows, "System32"),
             Path.Combine(CleanupLocations.Windows, "SysWOW64"),

@@ -96,7 +96,7 @@ namespace WOTBO.Services.Tweaks
                 context.Registry.WriteValue(RegistryHive.CurrentUser, RegistryPaths.Desktop, "MouseHoverTime", "400", RegistryValueKind.String);
             }
 
-            RestartExplorer(context);
+            // Перезапуск Explorer выполняет afterRollback уже после TweakScope.Restore.
         }
 
         private static void RunRegedit(TweakContext context, string path)
@@ -104,7 +104,7 @@ namespace WOTBO.Services.Tweaks
             RegistryRegFile.Import(context.Processes, context.Log, "Tweak:ui.explorerdetails", path);
         }
 
-        private static void RestartExplorer(TweakContext context)
+        public static void RestartExplorer(TweakContext context)
         {
             try
             {

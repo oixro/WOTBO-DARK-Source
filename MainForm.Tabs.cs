@@ -773,6 +773,30 @@ namespace WOTBO
                 return;
             }
 
+            CleanupItem leftovers = selected.FirstOrDefault(item => item.Id == "leftovers");
+            if (leftovers != null && leftovers.Paths != null && leftovers.Paths.Count > 0)
+            {
+                var examples = leftovers.Paths.Take(25).ToList();
+                string list = string.Join("\n", examples.ToArray());
+                if (leftovers.Paths.Count > examples.Count)
+                {
+                    list += "\n… и ещё " + (leftovers.Paths.Count - examples.Count);
+                }
+
+                DialogResult confirmLeftovers = MessageBox.Show(
+                    "Будут удалены целые папки из AppData, которые WOTBO счёл остатками программ:\n\n"
+                    + list
+                    + "\n\nПроверьте список: внутри могут быть данные пользователя или portable-программ.\nУдалить эти папки?",
+                    "WOTBO — остатки программ",
+                    MessageBoxButtons.YesNo,
+                    MessageBoxIcon.Warning,
+                    MessageBoxDefaultButton.Button2);
+                if (confirmLeftovers != DialogResult.Yes)
+                {
+                    return;
+                }
+            }
+
             string warning = selected.Any(item => item.Action == CleanupAction.Dism)
                 ? "\n\nDISM ResetBase необратим: после него нельзя удалить установленные обновления. Может занять 10–30 минут."
                 : string.Empty;

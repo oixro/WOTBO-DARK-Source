@@ -21,7 +21,8 @@ namespace WOTBO.Services.Tweaks
                 return TweakState.NotApplied;
             }
 
-            return System.Convert.ToInt32(boost) == 0
+            int number;
+            return RegistryValueConvert.TryToInt32(boost, out number) && number == 0
                 ? TweakState.Applied
                 : TweakState.NotApplied;
         }
@@ -168,6 +169,14 @@ namespace WOTBO.Services.Tweaks
 
         public override void Rollback(TweakContext context)
         {
+            // При наличии бэкапа точное восстановление делает TweakScope.Restore:
+            // удаление всей ветки могло бы стереть чужие политики Edge.
+            if (context.Store.HasBackup(Id))
+            {
+                return;
+            }
+
+            // Старая установка без бэкапа: возвращаем ветку политик к виду по умолчанию.
             context.Registry.DeleteKey(RegistryHive.LocalMachine, RegistryPaths.Edge);
         }
     }

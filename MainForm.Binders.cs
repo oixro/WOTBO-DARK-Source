@@ -112,7 +112,7 @@ namespace WOTBO
                 if (form.Error != null)
                 {
                     Log.Error("Defender", "операция Defender завершилась ошибкой", form.Error);
-                    return false;
+                    System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(form.Error).Throw();
                 }
             }
 
@@ -581,18 +581,23 @@ namespace WOTBO
             Bind("gpu.flipmodel", checkBox_flipmodel, back_gpu_10, "flip-model для оконных игр включён");
 
             Bind("ui.buttons", checkBoxUI_Buttons_1, back_ui_1, "buttons был применён");
-            Bind("ui.explorerdetails", checkBoxUI_Buttons_2, back_ui_2, "litle_explorer_things был применён");
+            Bind("ui.explorerdetails", checkBoxUI_Buttons_2, back_ui_2, "litle_explorer_things был применён",
+                afterRollback: () => ExplorerDetailsTweak.RestartExplorer(AppServices.TweakContext));
             Bind("ui.jpegquality", checkBoxUI_Buttons_4, back_ui_4, "JPEGImportQuality был применён");
-            Bind("ui.bluefolders", checkBox_bluefolders, back_ui_5, "синие папки были применены");
-            Bind("ui.contextmenu", checkBox_contex, back_ui_6, "contex11 был применён");
+            Bind("ui.bluefolders", checkBox_bluefolders, back_ui_5, "синие папки были применены",
+                afterRollback: () => BlueFoldersTweak.StartExplorerForRollback(AppServices.TweakContext));
+            Bind("ui.contextmenu", checkBox_contex, back_ui_6, "contex11 был применён",
+                afterRollback: () => ContextMenuTweak.RestartExplorer(AppServices.TweakContext));
             Bind("ui.cleancontext", checkBox_cleancontext, back_ui_13, "контекстное меню очищено");
             Bind("ui.shortcutsuffix", checkBox_shortcut, back_ui_14, "приписка у ярлыков убрана");
-            Bind("ui.win11header", checkBox_shapka, back_ui_7, "shapka11 был применён");
+            Bind("ui.win11header", checkBox_shapka, back_ui_7, "shapka11 был применён",
+                afterRollback: () => Win11HeaderTweak.RestartExplorer(AppServices.TweakContext));
             Bind("ui.wotbocontext", checkBox_wotboincontex, back_ui_8, "wotbo in contex был применён");
             Bind("ui.explorerrestart", checkBox_explorer, back_ui_9, "restart explorer был применён");
             Bind("ui.ffmpeg", checkBox_ffmpeg, back_ui_10, "FFmpeg был применён",
                 beforeApply: () => ShowNotification("FFMPEG", "Ожидайте скачивания FFMPEG. Программа не зависла!", ToolTipIcon.Info));
-            Bind("ui.mica", checkBox_mica, back_ui_11, "ExplorerBlurMica был применён");
+            Bind("ui.mica", checkBox_mica, back_ui_11, "ExplorerBlurMica был применён",
+                afterRollback: () => MicaTweak.RestoreExplorerAfterRollback(AppServices.TweakContext));
             Bind("ui.cursors", checkBox_cursors, back_ui_12, "курсоры были установлены",
                 afterRollback: () => CursorsTweak.RefreshSystemCursors());
 

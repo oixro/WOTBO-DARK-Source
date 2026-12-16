@@ -506,11 +506,19 @@ namespace WOTBO.UI
                     {
                         using (TweakScope scope = TweakScope.Rollback(_id))
                         {
-                            Tweak().Rollback(AppServices.TweakContext);
-                            scope.DeferStateRestore = Tweak().DeferStateRestoreAfterRollback;
-                            if (_inRollback != null)
+                            try
                             {
-                                _inRollback();
+                                Tweak().Rollback(AppServices.TweakContext);
+                                scope.DeferStateRestore = Tweak().DeferStateRestoreAfterRollback;
+                                if (_inRollback != null)
+                                {
+                                    _inRollback();
+                                }
+                            }
+                            catch
+                            {
+                                scope.AbortRollback();
+                                throw;
                             }
                         }
                     });
@@ -520,14 +528,18 @@ namespace WOTBO.UI
                     Log.Error("Tweak:" + _id, "откат не удался", exception);
                     if (!IsDisposed())
                     {
+                        bool hasBackup = AppServices.Tweaks.HasBackup(_id);
                         MessageBox.Show(
                             "Не удалось полностью выполнить откат.\n\n" + exception.Message +
-                            "\n\nБэкап сохранён — исправьте причину и повторите откат.",
+                            "\n\n" + (hasBackup
+                                ? "Бэкап сохранён — исправьте причину и повторите откат."
+                                : "Состояние сохранено — исправьте причину и повторите откат."),
                             "WOTBO",
                             MessageBoxButtons.OK,
                             MessageBoxIcon.Warning);
                     }
 
+                    InvokeAfterRollbackSafely();
                     return;
                 }
 
@@ -535,10 +547,7 @@ namespace WOTBO.UI
                 _checkBox.Enabled = true;
                 if (_rollback != null) _rollback.Visible = false;
 
-                if (_afterRollback != null)
-                {
-                    _afterRollback();
-                }
+                InvokeAfterRollbackSafely();
             }
             finally
             {
@@ -546,6 +555,23 @@ namespace WOTBO.UI
                 {
                     _onOperationEnded();
                 }
+            }
+        }
+
+        private void InvokeAfterRollbackSafely()
+        {
+            if (_afterRollback == null)
+            {
+                return;
+            }
+
+            try
+            {
+                _afterRollback();
+            }
+            catch (Exception exception)
+            {
+                Log.Error("Tweak:" + _id, "действие после отката не удалось", exception);
             }
         }
 

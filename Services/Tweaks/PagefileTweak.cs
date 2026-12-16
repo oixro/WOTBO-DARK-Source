@@ -1,15 +1,20 @@
 using System;
+using System.IO;
 using Microsoft.Win32;
+using WOTBO.App;
 using WOTBO.Services.Registry;
 
 namespace WOTBO.Services.Tweaks
 {
-    /// <summary>Файл подкачки: C:\pagefile.sys 16 32768.</summary>
+    /// <summary>Файл подкачки: &lt;системный диск&gt;:\pagefile.sys 16 32768.</summary>
     public sealed class PagefileTweak : TweakBase
     {
         private const string Value = "PagingFiles";
-        private const string AppliedValue = "C:\\pagefile.sys 16 32768";
-        private const string DefaultValue = "C:\\pagefile.sys 0 0";
+        private static readonly string PagefilePath = Path.Combine(
+            Path.GetPathRoot(AppPaths.Windows) ?? (AppPaths.SystemDrive.TrimEnd('\\') + "\\"),
+            "pagefile.sys");
+        private static readonly string AppliedValue = PagefilePath + " 16 32768";
+        private static readonly string DefaultValue = PagefilePath + " 0 0";
 
         public override string Id
         {
@@ -34,7 +39,7 @@ namespace WOTBO.Services.Tweaks
             {
                 string[] parts = line.Split(' ');
                 if (parts.Length >= 3
-                    && parts[0].Equals(@"C:\pagefile.sys", StringComparison.OrdinalIgnoreCase)
+                    && parts[0].Equals(PagefilePath, StringComparison.OrdinalIgnoreCase)
                     && parts[1] == "16"
                     && parts[2] == "32768")
                 {

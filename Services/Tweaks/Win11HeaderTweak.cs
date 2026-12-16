@@ -75,10 +75,11 @@ namespace WOTBO.Services.Tweaks
                     RegistryValueKind.String);
             }
 
-            RestartExplorer(context);
+            // Перезапуск Explorer выполняет afterRollback уже после TweakScope.Restore,
+            // иначе оболочка стартует со старым значением InProcServer32.
         }
 
-        private static void RestartExplorer(TweakContext context)
+        public static void RestartExplorer(TweakContext context)
         {
             try
             {

@@ -141,8 +141,10 @@ namespace WOTBO.Services.Tweaks
             object hvci = context.Registry.GetValue(
                 RegistryHive.LocalMachine, Hvci, HvciValue);
 
-            return vbs != null && Convert.ToInt32(vbs) == 0
-                   && hvci != null && Convert.ToInt32(hvci) == 0;
+            int vbsNumber;
+            int hvciNumber;
+            return RegistryValueConvert.TryToInt32(vbs, out vbsNumber) && vbsNumber == 0
+                && RegistryValueConvert.TryToInt32(hvci, out hvciNumber) && hvciNumber == 0;
         }
 
         /// <summary>Читает hypervisorlaunchtype из BCD текущей загрузки.</summary>

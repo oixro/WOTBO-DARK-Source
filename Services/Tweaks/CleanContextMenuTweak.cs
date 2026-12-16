@@ -119,7 +119,7 @@ namespace WOTBO.Services.Tweaks
                 RegistryHive.LocalMachine,
                 SendTo,
                 string.Empty,
-                "{e2bf9676-5f8f-435c-97eb-11607a5bedf7}",
+                "{7BA4C740-9E81-11CF-99D3-00AA004AE837}",
                 RegistryValueKind.String);
             context.Registry.DeleteKey(RegistryHive.LocalMachine, ShortcutVerb);
 

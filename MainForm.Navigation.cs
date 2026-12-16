@@ -262,16 +262,77 @@ namespace WOTBO
 
         private void ShowGpuPanel()
         {
-            bool directplay = AppServices.TweakCatalog.Get("gpu.directplay").Detect(AppServices.TweakContext) == TweakState.Applied;
-            AppServices.Tweaks.Reconcile("gpu.directplay", directplay);
-            if (directplay)
+            ChangePanel(panel2);
+            if (_detectionPhaseCompleted)
             {
-                checkBox_directplay.Enabled = false;
-                back_gpu_1.Visible = true;
+                _ = RefreshDirectPlayStateAsync();
+            }
+        }
+
+        /// <summary>
+        /// Проверка DirectPlay вне стартового Detect: в фоне, с обновлением
+        /// стрелки только после завершения гейта Detect.
+        /// </summary>
+        private async Task RefreshDirectPlayStateAsync()
+        {
+            if (!_detectionPhaseCompleted || _directPlayCheckRunning || IsShuttingDown)
+            {
+                return;
             }
 
-            Log.Info("Tweak:gpu.directplay", $"DirectPlay установлен: {directplay}");
-            ChangePanel(panel2);
+            _directPlayCheckRunning = true;
+            try
+            {
+                TweakState? result = await Task.Run(delegate
+                {
+                    return DetectTweakSafe("gpu.directplay");
+                });
+                if (IsShuttingDown)
+                {
+                    return;
+                }
+
+                if (!result.HasValue)
+                {
+                    if (!IsDisposed)
+                    {
+                        back_gpu_1.Visible = false;
+                        ShowNotification(
+                            "Проверка твиков",
+                            "Не удалось проверить DirectPlay: подробности в журнале.",
+                            ToolTipIcon.Warning);
+                    }
+
+                    return;
+                }
+
+                bool directplay = result.Value == TweakState.Applied;
+                AppServices.Tweaks.Reconcile("gpu.directplay", directplay);
+                if (IsDisposed)
+                {
+                    return;
+                }
+
+                checkBox_directplay.Enabled = !directplay;
+                back_gpu_1.Visible = directplay;
+                Log.Info("Tweak:gpu.directplay", $"DirectPlay установлен: {directplay}");
+            }
+            catch (Exception exception)
+            {
+                Log.Error("Tweak:gpu.directplay", "detect/reconcile: " + exception.Message, exception);
+                if (!IsShuttingDown && !IsDisposed)
+                {
+                    back_gpu_1.Visible = false;
+                    ShowNotification(
+                        "Проверка твиков",
+                        "Не удалось проверить DirectPlay: " + exception.Message,
+                        ToolTipIcon.Warning);
+                }
+            }
+            finally
+            {
+                _directPlayCheckRunning = false;
+            }
         }
         #endregion
     }

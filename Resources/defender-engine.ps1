@@ -566,6 +566,16 @@ function Restore-WinDefendSafeBoot {
     }
 }
 
+function Test-DefenderArmed {
+    $undo = Join-Path $env:SystemDrive 'WOTBO-UNDO-SAFE-MODE.bat'
+    if (Test-Path -LiteralPath $undo) { return $true }
+    $phase = Join-Path $script:Root 'service-phase.txt'
+    if (Test-Path -LiteralPath $phase) { return $true }
+    & schtasks.exe /query /tn $script:StageTask 2>$null | Out-Null
+    if ($LASTEXITCODE -eq 0) { return $true }
+    return $false
+}
+
 function Remove-ArmedHelpers {
     Restore-WinDefendSafeBoot
 
@@ -754,9 +764,14 @@ function Invoke-Apply {
 }
 
 function Restore-DefenderAcl($Entry) {
-    if (-not (Test-Path -LiteralPath $Entry.path)) { return }
+    if (-not (Test-Path -LiteralPath $Entry.path)) { return $true }
+    $ok = $true
     if ($Entry.ownerSid) {
         & icacls.exe $Entry.path /setowner ('*' + $Entry.ownerSid) /t /c /q 2>&1 | Out-Null
+        if ($LASTEXITCODE -ne 0) {
+            $ok = $false
+            Write-Log ('acl owner restore failed: ' + $Entry.path + ' code=' + [string]$LASTEXITCODE)
+        }
     }
     if ($Entry.sddl) {
         try {
@@ -765,9 +780,11 @@ function Restore-DefenderAcl($Entry) {
             Set-Acl -LiteralPath $Entry.path -AclObject $sd -ErrorAction Stop
             Write-Log ('acl restored: ' + $Entry.path)
         } catch {
+            $ok = $false
             Write-Log ('acl restore failed: ' + $Entry.path + ' :: ' + $_.Exception.Message)
         }
     }
+    return $ok
 }
 
 function Restore-DefenderDirectories($Journal) {
@@ -775,7 +792,7 @@ function Restore-DefenderDirectories($Journal) {
     foreach ($entry in @($Journal.files)) {
         # Restore owner/ACL even if the directory was not renamed.
         if (-not $entry.renamed) {
-            Restore-DefenderAcl $entry
+            if (-not (Restore-DefenderAcl $entry)) { $ok = $false }
             continue
         }
         if (-not (Test-Path -LiteralPath $entry.bak)) {
@@ -799,7 +816,7 @@ function Restore-DefenderDirectories($Journal) {
 
             Rename-Item -LiteralPath $entry.bak -NewName (Split-Path -Leaf $entry.path) -ErrorAction Stop
             Write-Log ('restored path: ' + $entry.path)
-            Restore-DefenderAcl $entry
+            if (-not (Restore-DefenderAcl $entry)) { $ok = $false }
         } catch {
             $ok = $false
             Write-Log ('restore path failed: ' + $entry.path + ' :: ' + $_.Exception.Message)
@@ -960,8 +977,21 @@ function Invoke-Restore {
 
     Write-Log ('restore stage=' + $journal.stage + ' safeMode=' + [string]$SafeMode)
 
+    $wasArmed = $false
+    if (-not $SafeMode) {
+        $wasArmed = Test-DefenderArmed
+    }
+
     if ($journal.stage -eq 'restored' -and -not $SafeMode) {
         Write-Log 'already restored'
+        if ($wasArmed) {
+            if (-not (Remove-SafeBoot)) {
+                Write-State 'failed' 'error' 'could not clear safeboot flag after restore'
+                return
+            }
+            Remove-StageTasks
+            Remove-ArmedHelpers
+        }
         return
     }
 
@@ -1035,6 +1065,13 @@ function Invoke-Restore {
         Start-Sleep -Seconds 2
         Exec 'shutdown.exe' @('/r', '/t', '0', '/f', '/c', 'WOTBO: Defender restored, rebooting') | Out-Null
     } else {
+        if ($wasArmed) {
+            if (-not (Remove-SafeBoot)) {
+                Write-State 'failed' 'error' 'could not clear safeboot flag after restore'
+                return
+            }
+            Remove-StageTasks
+        }
         Remove-ArmedHelpers
     }
 }

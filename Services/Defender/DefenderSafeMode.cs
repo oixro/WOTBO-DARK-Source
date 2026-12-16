@@ -75,6 +75,11 @@ namespace WOTBO.Services.Defender
                 return false;
             }
 
+            // Помечаем операцию взведённой до записи BCD: дочерний движок
+            // в безопасном режиме не должен удалить аварийный bat и вернуть
+            // WinDefend в автозапуск до завершения restore.
+            WriteArmedState(phase);
+
             // Старый хук Userinit от прежних версий запускал видимый
             // дубликат движка в безопасном режиме — убираем его.
             RestoreUserinitHook(log);
@@ -584,7 +589,21 @@ namespace WOTBO.Services.Defender
             }
         }
 
+        private static void WriteArmedState(string phase)
+        {
+            WriteState(
+                "prepared",
+                "ok",
+                "safe mode prepared for " + (phase ?? "apply"),
+                string.IsNullOrEmpty(phase) ? "apply" : phase);
+        }
+
         private static void WriteState(string stage, string result, string message)
+        {
+            WriteState(stage, result, message, "abort");
+        }
+
+        private static void WriteState(string stage, string result, string message, string phase)
         {
             try
             {
@@ -592,9 +611,9 @@ namespace WOTBO.Services.Defender
                 {
                     "stage=" + stage,
                     "result=" + result,
-                    "message=" + message,
+                    "message=" + (message ?? string.Empty).Replace("\r", " ").Replace("\n", " "),
                     "mode=safemode",
-                    "phase=abort",
+                    "phase=" + (string.IsNullOrEmpty(phase) ? "abort" : phase),
                     "updated=" + DateTime.Now.ToString("o", CultureInfo.InvariantCulture),
                 };
                 File.WriteAllLines(DefenderPaths.StateFile, lines, Encoding.ASCII);

@@ -61,9 +61,11 @@ namespace WOTBO.Services.Tweaks
                 throw new TweakApplyException("В архиве FFmpeg не найден ffmpeg.exe.");
             }
 
+            // BackupFile запоминает и отсутствие файла, чтобы откат удалил
+            // созданный ffmpeg.exe при ошибке импорта ассоциаций.
+            context.BackupFile(TargetExe);
             if (File.Exists(TargetExe))
             {
-                context.BackupFile(TargetExe);
                 context.Processes.StartCaptured("taskkill /f /im ffmpeg.exe");
                 File.Delete(TargetExe);
             }
@@ -72,15 +74,7 @@ namespace WOTBO.Services.Tweaks
 
             // BackupRegFile сам сохраняет и ветку, и каждое значение из .reg.
             context.BackupRegFile(reg);
-            var result = context.Processes
-                .RunAsync("regedit.exe", "/s \"" + reg + "\"", 60000, null)
-                .GetAwaiter()
-                .GetResult();
-            if (result.ExitCode != 0)
-            {
-                throw new TweakApplyException(
-                    "Не удалось импортировать ffmpeg.reg (код " + result.ExitCode + "): " + result.Text);
-            }
+            RegistryRegFile.Import(context.Processes, context.Log, "Tweak:ui.ffmpeg", reg);
         }
 
         public override void Rollback(TweakContext context)

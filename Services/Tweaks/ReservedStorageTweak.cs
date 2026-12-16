@@ -1,6 +1,8 @@
 using System;
 using System.Globalization;
+using System.IO;
 using System.Text;
+using WOTBO.App;
 using WOTBO.Services.Processes;
 
 namespace WOTBO.Services.Tweaks
@@ -89,7 +91,7 @@ namespace WOTBO.Services.Tweaks
 
             return "DISM не смог " + action + " зарезервированное хранилище (код 0x"
                 + ((uint)result.ExitCode).ToString("X8") + ").\n\n"
-                + "Подробности: C:\\Windows\\Logs\\DISM\\dism.log";
+                + "Подробности: " + Path.Combine(AppPaths.Windows, "Logs", "DISM", "dism.log");
         }
 
         private static Encoding CreateConsoleEncoding()

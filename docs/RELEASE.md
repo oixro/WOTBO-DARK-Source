@@ -32,7 +32,10 @@
    ```bash
    curl -s https://raw.githubusercontent.com/oixro/WOTBO/main/ver.json
    curl -sI https://raw.githubusercontent.com/oixro/WOTBO/main/WOTBO.exe
+   curl -s https://raw.githubusercontent.com/oixro/WOTBO/main/WOTBO.exe.sha256
    ```
+   Хеш из `WOTBO.exe.sha256` должен совпадать с sha256 опубликованного
+   `WOTBO.exe`: начиная с 2.34.2 автообновление не запускается без него.
 7. Проверить обновление «с улицы»: на VM поставить предыдущую версию,
    запустить, дождаться предложения обновиться, согласиться, убедиться,
    что после перезапуска версия новая и обновление больше не предлагается.
@@ -58,14 +61,21 @@
   используй `--notes`);
 - в git нет незакоммиченных изменений (если не передан `--allow-dirty`).
 
+Для `--no-build` отдельно убедись, что `BuildCommit` артефакта совпадает с
+текущим `HEAD`, а workflow `build` для этого коммита зелёный; иначе можно
+опубликовать старый exe с той же `AssemblyVersion`.
+
 Порядок публикации:
 
 1. `WOTBO.exe`
-2. `ver.json`
-3. `lastchange.json`
+2. `WOTBO.exe.sha256`
+3. `ver.json`
+4. `lastchange.json`
 
 Менять порядок нельзя: если сначала обновить `ver.json`, пользователи
 скачают старый exe, версия останется прежней, и обновление зациклится.
+`WOTBO.exe.sha256` должен быть доступен раньше `ver.json`, иначе клиенты
+2.34.2+ откажутся устанавливать обновление.
 
 ## Beta-канал
 

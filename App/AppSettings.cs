@@ -38,7 +38,30 @@ namespace WOTBO.App
         {
             get
             {
-                return ReadBool(WOTBO.Services.Registry.RegistryPaths.AnimationsEnabled, true);
+                object value = AppServices.Registry.GetValue(
+                    RegistryHive.CurrentUser,
+                    RootPath,
+                    WOTBO.Services.Registry.RegistryPaths.AnimationsEnabled);
+                if (value != null)
+                {
+                    int number;
+                    return RegistryValueConvert.TryToInt32(value, out number) ? number == 1 : true;
+                }
+
+                // Старые версии хранили отключение анимаций в твике ui.animations
+                // (флаг animations / мигрированный бэкап Backups\ui.animations).
+                try
+                {
+                    if (AppServices.Tweaks.IsApplied("ui.animations"))
+                    {
+                        return false;
+                    }
+                }
+                catch
+                {
+                }
+
+                return true;
             }
             set
             {

@@ -61,6 +61,11 @@ internal static class Program
         Run("log viewer args fallback when path missing", LogViewerArgsFallback);
         Run("registry value convert accepts integers and numeric strings", RegistryValueConvertAcceptsNumbers);
         Run("registry value convert rejects invalid values", RegistryValueConvertRejectsInvalid);
+        Run("update script writes utf8 bom", UpdateScriptWritesUtf8Bom);
+        Run("update script uses target process name", UpdateScriptUsesTargetProcessName);
+        Run("update script restores backup only when ready", UpdateScriptRestoresBackupOnlyWhenReady);
+        Run("update script updates context copy", UpdateScriptUpdatesContextCopy);
+        Run("update temp directory accepts trailing separator", UpdateTempDirectoryAcceptsTrailingSeparator);
 
         Console.WriteLine();
         Console.WriteLine("Passed: " + _passed + ", failed: " + _failed);
@@ -943,6 +948,98 @@ internal static class Program
         AssertTrue(!RegistryValueConvert.TryToInt32(uint.MaxValue, out value), "uint overflow");
         AssertTrue(!RegistryValueConvert.TryToInt32(long.MaxValue, out value), "long overflow");
         AssertTrue(!RegistryValueConvert.TryToInt32("   ", out value), "blank");
+    }
+
+    private static UpdateInstallScriptOptions SampleUpdateScriptOptions(string name)
+    {
+        string root = Path.Combine(Path.GetTempPath(), "wotbo-update-test");
+        string target = Path.Combine(root, name);
+        return new UpdateInstallScriptOptions
+        {
+            TargetPath = target,
+            NewPath = Path.Combine(root, "new.exe"),
+            ExpectedHash = new string('a', 64),
+            ErrorPath = Path.Combine(root, "error.txt"),
+            UpdateDir = root,
+            ChangePath = Path.Combine(root, "change.txt"),
+            HasChangeLog = true,
+            ContextPath = string.Empty,
+            ParentPid = 1234,
+        };
+    }
+
+    private static void UpdateScriptWritesUtf8Bom()
+    {
+        string script = UpdateInstallScript.Build(SampleUpdateScriptOptions("WOTBO.exe")) + "\n# проверка";
+        byte[] bytes = UpdateInstallScript.EncodeScript(script);
+        AssertTrue(bytes.Length > 3, "script bytes present");
+        AssertEqual((byte)0xEF, bytes[0], "bom byte 0");
+        AssertEqual((byte)0xBB, bytes[1], "bom byte 1");
+        AssertEqual((byte)0xBF, bytes[2], "bom byte 2");
+        string text = new UTF8Encoding(false).GetString(bytes, 3, bytes.Length - 3);
+        AssertTrue(text.Contains("# проверка"), "utf8 script survives bom encode");
+    }
+
+    private static void UpdateScriptUsesTargetProcessName()
+    {
+        string script = UpdateInstallScript.Build(SampleUpdateScriptOptions("renamed-tool.exe"));
+        AssertTrue(
+            script.Contains("Get-Process -Name 'renamed-tool'"),
+            "process name matches target executable");
+        AssertTrue(
+            !script.Contains("Get-Process -Name 'WOTBO'"),
+            "process name is not hardcoded");
+    }
+
+    private static void UpdateScriptRestoresBackupOnlyWhenReady()
+    {
+        string script = UpdateInstallScript.Build(SampleUpdateScriptOptions("WOTBO.exe"));
+        AssertTrue(script.Contains("$backupReady = $true"), "backup readiness tracked");
+        AssertTrue(
+            script.Contains("if ($backupReady -and (Test-Path -LiteralPath $backup))"),
+            "catch restores only fresh backup");
+        AssertTrue(
+            script.Contains("Remove-Item -LiteralPath $backup -Force"),
+            "stale backup removed before creating a fresh one");
+        AssertTrue(
+            !script.Contains("if (Test-Path -LiteralPath $backup) { Copy-Item -LiteralPath $backup -Destination $target"),
+            "unconditional stale backup restore is gone");
+    }
+
+    private static void UpdateScriptUpdatesContextCopy()
+    {
+        var options = SampleUpdateScriptOptions("WOTBO.exe");
+        options.ContextPath = Path.Combine(Path.GetTempPath(), "wotbo-context-test", "wotbo.exe");
+        string script = UpdateInstallScript.Build(options);
+        AssertTrue(script.Contains("$contextEnabled = $true"), "context copy enabled");
+        AssertTrue(
+            script.Contains("Copy-Item -LiteralPath $new -Destination $context"),
+            "context copy receives new executable");
+        AssertTrue(
+            script.Contains("$contextBackupReady = $true"),
+            "context backup readiness tracked");
+
+        var same = SampleUpdateScriptOptions("WOTBO.exe");
+        same.ContextPath = same.TargetPath;
+        string sameScript = UpdateInstallScript.Build(same);
+        AssertTrue(sameScript.Contains("$contextEnabled = $false"), "same target skips context copy");
+    }
+
+    private static void UpdateTempDirectoryAcceptsTrailingSeparator()
+    {
+        string tempRoot = Path.Combine(Path.GetTempPath(), "wotbo-update-test-root");
+        string updateDir = Path.Combine(tempRoot, "wotbo-update-abc123");
+        AssertTrue(
+            UpdateInstallScript.IsUpdateTempDirectory(updateDir, tempRoot + Path.DirectorySeparatorChar),
+            "trailing separator in temp root");
+        AssertTrue(
+            UpdateInstallScript.IsUpdateTempDirectory(updateDir, tempRoot),
+            "temp root without trailing separator");
+        AssertTrue(
+            !UpdateInstallScript.IsUpdateTempDirectory(
+                Path.Combine(tempRoot, "wotbo-beta-abc123"),
+                tempRoot + Path.DirectorySeparatorChar),
+            "other temp prefixes rejected");
     }
 
     private sealed class FakeNetwork : INetworkService

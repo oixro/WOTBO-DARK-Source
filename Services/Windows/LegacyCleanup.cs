@@ -181,7 +181,30 @@ namespace WOTBO.Services.Windows
                 return;
             }
 
-            string[] adapters = NvidiaRegistry.AdapterPaths(context);
+            var adapterList = new List<string>(NvidiaRegistry.AdapterPaths(context));
+            try
+            {
+                string legacyAdapter = NvidiaRegistry.DisplayClass + "\\0000";
+                bool already = false;
+                foreach (string adapter in adapterList)
+                {
+                    if (string.Equals(adapter, legacyAdapter, StringComparison.OrdinalIgnoreCase))
+                    {
+                        already = true;
+                        break;
+                    }
+                }
+
+                if (!already && context.Registry.KeyExists(RegistryHive.LocalMachine, legacyAdapter))
+                {
+                    adapterList.Add(legacyAdapter);
+                }
+            }
+            catch
+            {
+            }
+
+            string[] adapters = adapterList.ToArray();
             bool hasValues = false;
             foreach (string adapter in adapters)
             {

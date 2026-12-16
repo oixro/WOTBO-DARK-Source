@@ -19,12 +19,13 @@ namespace WOTBO.Services.Tweaks
                 RegistryPaths.PriorityControl,
                 "Win32PrioritySeparation");
 
-            if (value == null)
+            int number;
+            if (!RegistryValueConvert.TryToInt32(value, out number))
             {
                 return TweakState.NotApplied;
             }
 
-            return (int)value == 0x00000002 ? TweakState.NotApplied : TweakState.Applied;
+            return number == 0x00000002 ? TweakState.NotApplied : TweakState.Applied;
         }
 
         public override void Apply(TweakContext context)

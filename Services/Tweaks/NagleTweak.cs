@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Microsoft.Win32;
+using WOTBO.Services.Registry;
 
 namespace WOTBO.Services.Tweaks
 {
@@ -122,19 +123,8 @@ namespace WOTBO.Services.Tweaks
 
         private static int ToInt(object value)
         {
-            if (value == null)
-            {
-                return 0;
-            }
-
-            try
-            {
-                return Convert.ToInt32(value);
-            }
-            catch
-            {
-                return 0;
-            }
+            int number;
+            return RegistryValueConvert.TryToInt32(value, out number) ? number : 0;
         }
     }
 }

@@ -431,6 +431,18 @@ namespace WOTBO
                     return;
                 }
 
+                if (!AppSettings.BetaChannel)
+                {
+                    Log.Info("Update", "beta-проверка отменена: выбран стабильный канал");
+                    return;
+                }
+
+                if (IsMutationInProgress)
+                {
+                    Log.Info("Update", "beta-проверка отложена: идёт применение или откат твика");
+                    return;
+                }
+
                 string currentLabel = ShortCommit(localCommit, "без метки");
                 string latestLabel = ShortCommit(check.LatestCommit, "?");
                 string subtitle =
@@ -452,6 +464,12 @@ namespace WOTBO
                 if (!accepted)
                 {
                     Log.Info("Update", "обновление beta отложено пользователем");
+                    return;
+                }
+
+                if (!AppSettings.BetaChannel)
+                {
+                    Log.Info("Update", "обновление beta отменено: выбран стабильный канал");
                     return;
                 }
 
@@ -480,6 +498,17 @@ namespace WOTBO
                 return;
             }
 
+            if (IsMutationInProgress)
+            {
+                Log.Warn("Update", "beta-обновление отложено: идёт применение или откат твика");
+                MessageBox.Show(
+                    "Дождитесь завершения применения или отката твика и повторите обновление.",
+                    title,
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+                return;
+            }
+
             betaUpdateBusy = true;
             if (settingsBetaButton != null && !settingsBetaButton.IsDisposed)
             {
@@ -502,6 +531,7 @@ namespace WOTBO
             string zipPath = Path.Combine(directory, "WOTBO-x64.zip");
             string exePath = Path.Combine(directory, "WOTBO.exe");
             bool installLaunched = false;
+            bool closeAfterInstall = false;
 
             try
             {
@@ -576,6 +606,7 @@ namespace WOTBO
                     exepath,
                     contexpath);
                 installLaunched = true;
+                closeAfterInstall = true;
             }
             catch (Exception exception)
             {
@@ -611,6 +642,12 @@ namespace WOTBO
                 TryDeleteFile(zipPath);
                 TryDeleteFile(exePath);
                 TryDeleteDirectory(directory);
+
+                if (closeAfterInstall && !IsDisposed)
+                {
+                    Log.Info("Update", "установка beta запущена, закрываем WOTBO для замены exe");
+                    Close();
+                }
             }
         }
 

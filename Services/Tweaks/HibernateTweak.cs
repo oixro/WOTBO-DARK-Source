@@ -1,11 +1,14 @@
 using System.IO;
+using WOTBO.App;
 
 namespace WOTBO.Services.Tweaks
 {
     /// <summary>Отключение гибернации. Признак применения — отсутствие hiberfil.sys.</summary>
     public sealed class HibernateTweak : TweakBase
     {
-        private const string HiberFile = @"C:\hiberfil.sys";
+        private static readonly string HiberFile = Path.Combine(
+            Path.GetPathRoot(AppPaths.Windows) ?? (AppPaths.SystemDrive.TrimEnd('\\') + "\\"),
+            "hiberfil.sys");
 
         public override string Id
         {

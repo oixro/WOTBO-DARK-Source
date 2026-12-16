@@ -103,53 +103,51 @@ namespace WOTBO.Services.Network
             string tempRoot = Path.GetFullPath(Path.GetTempPath());
             string preparedDirectory = Path.GetDirectoryName(preparedPath) ?? tempRoot;
             string fullPreparedDirectory = Path.GetFullPath(preparedDirectory);
-            string directoryName = Path.GetFileName(fullPreparedDirectory);
-            string parentName = Path.GetDirectoryName(fullPreparedDirectory);
-
-            bool inUpdateDirectory =
-                string.Equals(parentName, tempRoot, StringComparison.OrdinalIgnoreCase)
-                && !string.IsNullOrEmpty(directoryName)
-                && directoryName.StartsWith("wotbo-update-", StringComparison.OrdinalIgnoreCase);
+            bool inUpdateDirectory = UpdateInstallScript.IsUpdateTempDirectory(fullPreparedDirectory, tempRoot);
 
             string updateDir = inUpdateDirectory
                 ? fullPreparedDirectory
                 : Path.Combine(tempRoot, "wotbo-update-" + Guid.NewGuid().ToString("N"));
             string stagedPath = preparedPath;
-
-            if (!inUpdateDirectory)
-            {
-                Directory.CreateDirectory(updateDir);
-                stagedPath = Path.Combine(updateDir, "new.exe");
-                File.Copy(preparedPath, stagedPath, true);
-            }
-
-            string targetPath = Path.GetFullPath(exepath);
-            string expectedHash = ComputeSha256(stagedPath).ToLowerInvariant();
-            string scriptPath = Path.Combine(updateDir, "update.ps1");
-            string errorPath = Path.Combine(updateDir, "error.txt");
-            string changePath = Path.Combine(updateDir, "change.txt");
-            bool hasChangeLog = changeLog != null;
-
-            if (hasChangeLog)
-            {
-                File.WriteAllText(changePath, changeLog, new UTF8Encoding(false));
-            }
-
-            int parentPid = Process.GetCurrentProcess().Id;
-            string script = BuildInstallScript(
-                targetPath,
-                stagedPath,
-                expectedHash,
-                errorPath,
-                updateDir,
-                hasChangeLog ? changePath : string.Empty,
-                hasChangeLog,
-                parentPid);
-
-            File.WriteAllText(scriptPath, script, new UTF8Encoding(false));
+            bool createdStaging = !inUpdateDirectory;
 
             try
             {
+                if (createdStaging)
+                {
+                    Directory.CreateDirectory(updateDir);
+                    stagedPath = Path.Combine(updateDir, "new.exe");
+                    File.Copy(preparedPath, stagedPath, true);
+                }
+
+                string targetPath = Path.GetFullPath(exepath);
+                string expectedHash = ComputeSha256(stagedPath).ToLowerInvariant();
+                string scriptPath = Path.Combine(updateDir, "update.ps1");
+                string errorPath = Path.Combine(updateDir, "error.txt");
+                string changePath = Path.Combine(updateDir, "change.txt");
+                bool hasChangeLog = changeLog != null;
+
+                if (hasChangeLog)
+                {
+                    File.WriteAllText(changePath, changeLog, new UTF8Encoding(false));
+                }
+
+                int parentPid = Process.GetCurrentProcess().Id;
+                string script = UpdateInstallScript.Build(new UpdateInstallScriptOptions
+                {
+                    TargetPath = targetPath,
+                    NewPath = stagedPath,
+                    ExpectedHash = expectedHash,
+                    ErrorPath = errorPath,
+                    UpdateDir = updateDir,
+                    ChangePath = changePath,
+                    HasChangeLog = hasChangeLog,
+                    ContextPath = contexpath,
+                    ParentPid = parentPid,
+                });
+
+                UpdateInstallScript.WriteScript(scriptPath, script);
+
                 Process.Start(new ProcessStartInfo
                 {
                     FileName = "powershell.exe",
@@ -165,60 +163,12 @@ namespace WOTBO.Services.Network
             {
                 _log.Error(Category, "не удалось запустить обновление", exception);
                 TryDeleteDirectory(updateDir);
-                throw new InvalidOperationException("Не удалось запустить установку обновления.", exception);
+                throw new InvalidOperationException(
+                    "Не удалось запустить установку обновления.",
+                    exception);
             }
 
             return Task.CompletedTask;
-        }
-
-        private static string BuildInstallScript(
-            string targetPath,
-            string newPath,
-            string expectedHash,
-            string errorPath,
-            string updateDir,
-            string changePath,
-            bool hasChangeLog,
-            int parentPid)
-        {
-            var text = new StringBuilder();
-            text.AppendLine("$ErrorActionPreference = 'Stop'");
-            text.AppendLine("$target = " + PsQuote(targetPath));
-            text.AppendLine("$new = " + PsQuote(newPath));
-            text.AppendLine("$backup = \"$target.bak\"");
-            text.AppendLine("$hash = " + PsQuote(expectedHash));
-            text.AppendLine("$log = " + PsQuote(errorPath));
-            text.AppendLine("$scriptDir = " + PsQuote(updateDir));
-            text.AppendLine("$changeFile = " + PsQuote(changePath));
-            text.AppendLine("$hasChange = " + (hasChangeLog ? "$true" : "$false"));
-            text.AppendLine("$parentPid = " + parentPid.ToString(System.Globalization.CultureInfo.InvariantCulture));
-            text.AppendLine("try {");
-            text.AppendLine("  $p = Get-Process -Id $parentPid -ErrorAction SilentlyContinue");
-            text.AppendLine("  if ($p) { $p.WaitForExit(15000) | Out-Null }");
-            text.AppendLine("  Get-Process -Name 'WOTBO' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue");
-            text.AppendLine("  Start-Sleep -Milliseconds 500");
-            text.AppendLine("  if (Test-Path -LiteralPath $target) { Copy-Item -LiteralPath $target -Destination $backup -Force }");
-            text.AppendLine("  for ($i = 0; $i -lt 20; $i++) {");
-            text.AppendLine("    try { Copy-Item -LiteralPath $new -Destination $target -Force; break }");
-            text.AppendLine("    catch { Start-Sleep -Milliseconds 500 }");
-            text.AppendLine("  }");
-            text.AppendLine("  if (-not (Test-Path -LiteralPath $target)) { throw 'target not found after copy' }");
-            text.AppendLine("  $actual = (Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash.ToLowerInvariant()");
-            text.AppendLine("  if ($actual -ne $hash.ToLowerInvariant()) { throw \"hash mismatch: $actual\" }");
-            text.AppendLine("  if ($hasChange -and (Test-Path -LiteralPath $changeFile)) { Copy-Item -LiteralPath $changeFile -Destination (Join-Path (Split-Path -Parent $target) 'lastchange.json') -Force }");
-            text.AppendLine("  Start-Process -FilePath $target -WorkingDirectory (Split-Path -Parent $target)");
-            text.AppendLine("  Start-Process -FilePath 'cmd.exe' -ArgumentList ('/c ping -n 2 127.0.0.1 >nul & rmdir /s /q \"' + $scriptDir + '\"') -WorkingDirectory (Split-Path -Parent $scriptDir) -WindowStyle Hidden");
-            text.AppendLine("} catch {");
-            text.AppendLine("  try { if (Test-Path -LiteralPath $backup) { Copy-Item -LiteralPath $backup -Destination $target -Force } } catch {}");
-            text.AppendLine("  try { $_ | Out-String | Set-Content -LiteralPath $log -Encoding UTF8 } catch {}");
-            text.AppendLine("  if (Test-Path -LiteralPath $target) { Start-Process -FilePath $target -WorkingDirectory (Split-Path -Parent $target) }");
-            text.AppendLine("}");
-            return text.ToString();
-        }
-
-        private static string PsQuote(string value)
-        {
-            return "'" + (value ?? string.Empty).Replace("'", "''") + "'";
         }
 
         private string DownloadExpectedHash()

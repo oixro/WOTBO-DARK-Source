@@ -37,17 +37,42 @@ namespace WOTBO
 
         void back_gpu_4_Click(object sender, EventArgs e)
         {
-            using (TweakScope.Rollback("gpu.ansel"))
+            BeginMutation();
+            try
             {
-                AnselTweak ansel = (AnselTweak)AppServices.TweakCatalog.Get("gpu.ansel");
-                if (ansel.Detect(AppServices.TweakContext) == TweakState.Unavailable)
+                using (TweakScope scope = TweakScope.Rollback("gpu.ansel"))
                 {
-                    MessageBox.Show("Файл NvCameraEnable.exe не найден");
+                    try
+                    {
+                        AnselTweak ansel = (AnselTweak)AppServices.TweakCatalog.Get("gpu.ansel");
+                        if (ansel.Detect(AppServices.TweakContext) == TweakState.Unavailable)
+                        {
+                            MessageBox.Show("Файл NvCameraEnable.exe не найден");
+                        }
+                        ansel.Rollback(AppServices.TweakContext);
+                        checkBox_ansel.Checked = false;
+                        checkBox_ansel.Enabled = true;
+                        back_gpu_4.Visible = false;
+                    }
+                    catch
+                    {
+                        scope.AbortRollback();
+                        throw;
+                    }
                 }
-                ansel.Rollback(AppServices.TweakContext);
-                checkBox_ansel.Checked = false;
-                checkBox_ansel.Enabled = true;
-                back_gpu_4.Visible = false;
+            }
+            catch (Exception exception)
+            {
+                Log.Error("Tweak:gpu.ansel", "откат не удался", exception);
+                MessageBox.Show(
+                    "Не удалось выполнить откат NVIDIA Ansel.\n\n" + exception.Message,
+                    "WOTBO",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+            }
+            finally
+            {
+                EndMutation();
             }
         }//ansel
         #endregion

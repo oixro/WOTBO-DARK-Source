@@ -365,20 +365,22 @@ namespace WOTBO.Services.Network
                         }
                         catch
                         {
-                            TryDelete(temp);
-                            File.WriteAllText(
-                                temp,
-                                (etag ?? string.Empty) + "\n" + body,
-                                new UTF8Encoding(false));
                             try
                             {
-                                File.Delete(path);
+                                File.Copy(temp, path, true);
                             }
                             catch
                             {
-                            }
+                                try
+                                {
+                                    File.Delete(path);
+                                }
+                                catch
+                                {
+                                }
 
-                            File.Move(temp, path);
+                                File.Move(temp, path);
+                            }
                         }
                     }
                     else

@@ -34,9 +34,32 @@ namespace WOTBO.Services.Windows
 
         public void Cleanup()
         {
-            RemoveBackgroundMonitoring();
-            DefenderSafeMode.CleanupStaleUndoBat(_log);
-            ResetBcdedit();
+            try
+            {
+                RemoveBackgroundMonitoring();
+            }
+            catch (Exception exception)
+            {
+                _log.Error(Category, "уборка BackgroundMonitoringServices не удалась", exception);
+            }
+
+            try
+            {
+                DefenderSafeMode.CleanupStaleUndoBat(_log);
+            }
+            catch (Exception exception)
+            {
+                _log.Error(Category, "уборка аварийного bat Defender не удалась", exception);
+            }
+
+            try
+            {
+                ResetBcdedit();
+            }
+            catch (Exception exception)
+            {
+                _log.Error(Category, "откат main.bcdedit не удался", exception);
+            }
         }
 
         private void RemoveBackgroundMonitoring()
@@ -47,10 +70,29 @@ namespace WOTBO.Services.Windows
             if (processes.Length > 0)
             {
                 _log.Info(Category, $"BackgroundMonitoringServices был найден - {processes.Length}");
-                _processes.StartCaptured("taskkill /f /im BackgroundMonitoringServices.exe");
+                TryStartCaptured("taskkill /f /im BackgroundMonitoringServices.exe");
             }
 
-            File.Delete(BackgroundMonitoring);
+            try
+            {
+                File.Delete(BackgroundMonitoring);
+            }
+            catch (Exception exception)
+            {
+                _log.Error(Category, "не удалось удалить BackgroundMonitoringServices.exe", exception);
+            }
+        }
+
+        private void TryStartCaptured(string command)
+        {
+            try
+            {
+                _processes.StartCaptured(command);
+            }
+            catch (Exception exception)
+            {
+                _log.Error(Category, "команда не запущена: " + command, exception);
+            }
         }
 
         private void ResetBcdedit()
@@ -58,28 +100,28 @@ namespace WOTBO.Services.Windows
             if (!_store.IsApplied("main.bcdedit")) return;
 
             _log.Warn("Tweak:main.bcdedit", "bcdedit был применён, откатываем");
-            _processes.StartCaptured("bcdedit /deletevalue tscsyncpolicy");
-            _processes.StartCaptured("bcdedit /deletevalue bootux");
-            _processes.StartCaptured("bcdedit /set bootmenupolicy standard");
-            _processes.StartCaptured("bcdedit /set hypervisorlaunchtype Auto");
-            _processes.StartCaptured("bcdedit /deletevalue tpmbootentropy");
-            _processes.StartCaptured("bcdedit /deletevalue quietboot");
-            _processes.StartCaptured("bcdedit /set nx optin");
-            _processes.StartCaptured("bcdedit /set allowedinmemorysettings 0x17000077");
-            _processes.StartCaptured("bcdedit /set isolatedcontext Yes");
-            _processes.StartCaptured("bcdedit /deletevalue vsmlaunchtype");
-            _processes.StartCaptured("bcdedit /deletevalue vm");
-            _processes.StartCaptured("reg delete \"HKLM\\Software\\Policies\\Microsoft\\FVE\" /v \"DisableExternalDMAUnderLock\" /f");
-            _processes.StartCaptured("reg delete \"HKLM\\Software\\Policies\\Microsoft\\Windows\\DeviceGuard\" /v \"EnableVirtualizationBasedSecurity\" /f");
-            _processes.StartCaptured("reg delete \"HKLM\\Software\\Policies\\Microsoft\\Windows\\DeviceGuard\" /v \"HVCIMATRequired\" /f");
-            _processes.StartCaptured("bcdedit /deletevalue firstmegabytepolicy");
-            _processes.StartCaptured("bcdedit /deletevalue avoidlowmemory");
-            _processes.StartCaptured("bcdedit /deletevalue nolowmem");
-            _processes.StartCaptured("bcdedit /deletevalue configaccesspolicy");
-            _processes.StartCaptured("bcdedit /deletevalue x2apicpolicy");
-            _processes.StartCaptured("bcdedit /deletevalue usephysicaldestination");
-            _processes.StartCaptured("bcdedit /deletevalue usefirmwarepcisettings");
-            _processes.StartCaptured("bcdedit /deletevalue uselegacyapicmode");
+            TryStartCaptured("bcdedit /deletevalue tscsyncpolicy");
+            TryStartCaptured("bcdedit /deletevalue bootux");
+            TryStartCaptured("bcdedit /set bootmenupolicy standard");
+            TryStartCaptured("bcdedit /set hypervisorlaunchtype Auto");
+            TryStartCaptured("bcdedit /deletevalue tpmbootentropy");
+            TryStartCaptured("bcdedit /deletevalue quietboot");
+            TryStartCaptured("bcdedit /set nx optin");
+            TryStartCaptured("bcdedit /set allowedinmemorysettings 0x17000077");
+            TryStartCaptured("bcdedit /set isolatedcontext Yes");
+            TryStartCaptured("bcdedit /deletevalue vsmlaunchtype");
+            TryStartCaptured("bcdedit /deletevalue vm");
+            TryStartCaptured("reg delete \"HKLM\\Software\\Policies\\Microsoft\\FVE\" /v \"DisableExternalDMAUnderLock\" /f");
+            TryStartCaptured("reg delete \"HKLM\\Software\\Policies\\Microsoft\\Windows\\DeviceGuard\" /v \"EnableVirtualizationBasedSecurity\" /f");
+            TryStartCaptured("reg delete \"HKLM\\Software\\Policies\\Microsoft\\Windows\\DeviceGuard\" /v \"HVCIMATRequired\" /f");
+            TryStartCaptured("bcdedit /deletevalue firstmegabytepolicy");
+            TryStartCaptured("bcdedit /deletevalue avoidlowmemory");
+            TryStartCaptured("bcdedit /deletevalue nolowmem");
+            TryStartCaptured("bcdedit /deletevalue configaccesspolicy");
+            TryStartCaptured("bcdedit /deletevalue x2apicpolicy");
+            TryStartCaptured("bcdedit /deletevalue usephysicaldestination");
+            TryStartCaptured("bcdedit /deletevalue usefirmwarepcisettings");
+            TryStartCaptured("bcdedit /deletevalue uselegacyapicmode");
             _store.Remove("main.bcdedit");
         }
     }

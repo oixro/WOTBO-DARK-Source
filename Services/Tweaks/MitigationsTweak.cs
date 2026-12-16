@@ -25,7 +25,8 @@ namespace WOTBO.Services.Tweaks
                 "FeatureSettings",
                 context);
 
-            return current != null && Convert.ToInt32(current) == 1
+            int number;
+            return RegistryValueConvert.TryToInt32(current, out number) && number == 1
                 ? TweakState.Applied
                 : TweakState.NotApplied;
         }

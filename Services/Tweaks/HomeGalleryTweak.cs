@@ -27,11 +27,22 @@ namespace WOTBO.Services.Tweaks
                 RegistryPaths.GalleryClsid,
                 "System.IsPinnedToNameSpaceTree");
 
-            return Convert.ToInt32(hub ?? 0) == 1
-                && Convert.ToInt32(home ?? -1) == 0
-                && Convert.ToInt32(gallery ?? -1) == 0
+            return MatchesNumber(hub, 0, 1)
+                && MatchesNumber(home, -1, 0)
+                && MatchesNumber(gallery, -1, 0)
                 ? TweakState.Applied
                 : TweakState.NotApplied;
+        }
+
+        private static bool MatchesNumber(object value, int defaultValue, int expected)
+        {
+            if (value == null)
+            {
+                return defaultValue == expected;
+            }
+
+            int actual;
+            return RegistryValueConvert.TryToInt32(value, out actual) && actual == expected;
         }
 
         public override void Apply(TweakContext context)
