@@ -17,9 +17,12 @@ namespace WOTBO.UI
     public sealed class ScrollThumb : Control
     {
         private const int FrameMs = 16;
-        private const float IdleAlpha = 0.32f;
-        private const float ActiveAlpha = 0.62f;
+        private const float IdleAlpha = 0.8f;
+        private const float ActiveAlpha = 1f;
         private const int HoldMs = 520;
+
+        private static readonly Color ThumbColor = Color.FromArgb(68, 84, 100);
+        private static readonly Color ThumbHoverColor = Color.FromArgb(94, 116, 137);
 
         private readonly Timer _timer;
         private readonly Stopwatch _clock = new Stopwatch();
@@ -173,9 +176,10 @@ namespace WOTBO.UI
             int alpha = (int)Math.Round(255 * Math.Min(1f, _alpha));
             var bounds = new Rectangle(0, 0, Width - 1, Height - 1);
             float radius = Math.Min(Width, Height) / 2f;
+            Color color = _hover ? ThumbHoverColor : ThumbColor;
 
             using (GraphicsPath path = Rounded(bounds, radius))
-            using (var brush = new SolidBrush(Color.FromArgb(alpha, 255, 255, 255)))
+            using (var brush = new SolidBrush(Color.FromArgb(alpha, color)))
             {
                 graphics.FillPath(brush, path);
             }

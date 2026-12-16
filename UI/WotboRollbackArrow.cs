@@ -23,11 +23,14 @@ namespace WOTBO.UI
         private const float PressDownMs = 90f;
         private const float PressUpMs = 160f;
         private const float AppearMs = 210f;
+        private const float RollbackHideMs = 250f;
 
         private readonly AnimatedValue _hoverAnim = new AnimatedValue(0f);
         private readonly AnimatedValue _pressAnim = new AnimatedValue(0f);
         private readonly AnimatedValue _appearAnim = new AnimatedValue(1f);
+        private readonly AnimatedValue _rollAnim = new AnimatedValue(1f);
         private readonly Timer _animTimer;
+        private bool _hidingForRollback;
 
         public WotboRollbackArrow()
         {
@@ -62,6 +65,14 @@ namespace WOTBO.UI
             if (_hoverAnim.Tick()) more = true;
             if (_pressAnim.Tick()) more = true;
             if (_appearAnim.Tick()) more = true;
+            if (_rollAnim.Tick()) more = true;
+
+            if (_hidingForRollback && !_rollAnim.IsAnimating)
+            {
+                _hidingForRollback = false;
+                Visible = false;
+                return;
+            }
 
             Invalidate();
             if (!more)
@@ -74,7 +85,8 @@ namespace WOTBO.UI
         {
             bool any = _hoverAnim.IsAnimating
                 || _pressAnim.IsAnimating
-                || _appearAnim.IsAnimating;
+                || _appearAnim.IsAnimating
+                || _rollAnim.IsAnimating;
             if (any && IsHandleCreated && Visible && !_animTimer.Enabled)
             {
                 _animTimer.Start();
@@ -109,6 +121,43 @@ namespace WOTBO.UI
             return 3f + (0f - 3f) * ((t - 0.7f) / 0.3f);
         }
 
+        /// <summary>
+        /// Видимый откат: стрелка остаётся на 250 мс, разворачивается и
+        /// плавно исчезает, после чего скрывается. При выключенных
+        /// анимациях просто прячется сразу.
+        /// </summary>
+        public void HideAfterRollback()
+        {
+            if (!Visible)
+            {
+                return;
+            }
+
+            if (!UiMotion.Enabled || !IsHandleCreated)
+            {
+                Visible = false;
+                return;
+            }
+
+            _hidingForRollback = true;
+            _hoverAnim.Snap(0f);
+            _pressAnim.Snap(0f);
+            _rollAnim.Snap(0f);
+            _rollAnim.Set(1f, RollbackHideMs, UiMotion.Linear);
+            StartTimerIfAnimating();
+            Invalidate();
+        }
+
+        protected override void OnClick(EventArgs e)
+        {
+            if (_hidingForRollback)
+            {
+                return;
+            }
+
+            base.OnClick(e);
+        }
+
         protected override void OnPaint(PaintEventArgs e)
         {
             base.OnPaintBackground(e);
@@ -126,14 +175,23 @@ namespace WOTBO.UI
             float appearOpacity = AppearOpacity(appearT);
             float appearScale = AppearScale(appearT);
             float appearRotation = AppearRotation(appearT);
-            float hover = enabled ? UiMotion.Clamp01(_hoverAnim.Value) : 0f;
-            float press = enabled ? _pressAnim.Value : 0f;
+            bool hiding = _hidingForRollback;
+            float rollT = hiding ? UiMotion.Clamp01(_rollAnim.Value) : 1f;
+            float rollEase = UiMotion.EaseOut(rollT);
+            float rollOpacity = hiding
+                ? (rollT < 0.55f ? 1f : 1f - (rollT - 0.55f) / 0.45f)
+                : 1f;
+            float rollScale = hiding
+                ? (rollT < 0.6f ? 1f : 1f - 0.35f * UiMotion.EaseOut((rollT - 0.6f) / 0.4f))
+                : 1f;
+            float hover = hiding ? 1f : (enabled ? UiMotion.Clamp01(_hoverAnim.Value) : 0f);
+            float press = hiding || !enabled ? 0f : _pressAnim.Value;
 
             float centerX = Width / 2f;
             float centerY = Height / 2f;
 
-            float backgroundScale = appearScale * (0.7f + 0.3f * hover);
-            float backgroundAlpha = 36f * hover * appearOpacity;
+            float backgroundScale = appearScale * rollScale * (0.7f + 0.3f * hover);
+            float backgroundAlpha = 36f * hover * appearOpacity * rollOpacity;
             if (backgroundAlpha > 0.5f)
             {
                 float radius = size * 0.5f * backgroundScale;
@@ -153,10 +211,10 @@ namespace WOTBO.UI
             }
 
             Color baseColor = enabled ? UiMotion.Mix(IconColor, Accent, hover) : DisabledIcon;
-            int iconAlpha = (int)Math.Round((enabled ? 255f : 115f) * appearOpacity);
+            int iconAlpha = (int)Math.Round((enabled || hiding ? 255f : 115f) * appearOpacity * rollOpacity);
             Color color = Color.FromArgb(iconAlpha, baseColor.R, baseColor.G, baseColor.B);
-            float iconScale = appearScale * (1f - 0.14f * press);
-            float angle = appearRotation - 18f * hover - 20f * press;
+            float iconScale = appearScale * rollScale * (1f - 0.14f * press);
+            float angle = appearRotation - 18f * hover - 20f * press - 180f * (hiding ? rollEase : 0f);
 
             float offsetX = (Width - size) / 2f;
             float offsetY = (Height - size) / 2f;
@@ -252,7 +310,7 @@ namespace WOTBO.UI
         protected override void OnMouseEnter(EventArgs e)
         {
             base.OnMouseEnter(e);
-            if (Enabled)
+            if (Enabled && !_hidingForRollback)
             {
                 _hoverAnim.Set(1f, HoverMs, UiMotion.EaseOut);
                 StartTimerIfAnimating();
@@ -263,6 +321,11 @@ namespace WOTBO.UI
         protected override void OnMouseLeave(EventArgs e)
         {
             base.OnMouseLeave(e);
+            if (_hidingForRollback)
+            {
+                return;
+            }
+
             _hoverAnim.Set(0f, HoverMs, UiMotion.EaseOut);
             if (_pressAnim.Value != 0f || _pressAnim.IsAnimating)
             {
@@ -276,7 +339,7 @@ namespace WOTBO.UI
         protected override void OnMouseDown(MouseEventArgs e)
         {
             base.OnMouseDown(e);
-            if (e.Button == MouseButtons.Left && Enabled && IsHandleCreated)
+            if (e.Button == MouseButtons.Left && Enabled && IsHandleCreated && !_hidingForRollback)
             {
                 _pressAnim.Set(1f, PressDownMs, UiMotion.EaseOut);
                 StartTimerIfAnimating();
@@ -287,7 +350,7 @@ namespace WOTBO.UI
         protected override void OnMouseUp(MouseEventArgs e)
         {
             base.OnMouseUp(e);
-            if (e.Button == MouseButtons.Left && Visible)
+            if (e.Button == MouseButtons.Left && Visible && !_hidingForRollback)
             {
                 _pressAnim.Set(0f, PressUpMs, UiMotion.EaseOut);
                 StartTimerIfAnimating();
@@ -298,7 +361,7 @@ namespace WOTBO.UI
         protected override void OnMouseCaptureChanged(EventArgs e)
         {
             base.OnMouseCaptureChanged(e);
-            if (!Capture && (_pressAnim.Value != 0f || _pressAnim.IsAnimating))
+            if (!_hidingForRollback && !Capture && (_pressAnim.Value != 0f || _pressAnim.IsAnimating))
             {
                 _pressAnim.Set(0f, PressUpMs, UiMotion.EaseOut);
                 StartTimerIfAnimating();

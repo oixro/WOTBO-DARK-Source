@@ -187,7 +187,7 @@ namespace WOTBO
             {
                 AutoSize = true,
                 BackColor = Color.Transparent,
-                ForeColor = Color.White,
+                ForeColor = LogTheme.TextColor,
                 Location = new Point(left, top),
                 Name = "checkBox_" + definition.Id.Replace('.', '_'),
                 TabIndex = 0,

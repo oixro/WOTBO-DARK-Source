@@ -79,7 +79,7 @@ namespace WOTBO
                 Name = "label_welcome",
                 Dock = DockStyle.Fill,
                 TextAlign = ContentAlignment.MiddleCenter,
-                ForeColor = Color.Silver,
+                ForeColor = LogTheme.TextColor,
                 BackColor = Color.Transparent,
                 Font = new Font(Font.FontFamily, Dpi.FontPoints(9.25f), FontStyle.Regular),
                 Padding = new Padding(Dpi.Scale(this, 14), 0, Dpi.Scale(this, 14), 0),
@@ -140,7 +140,7 @@ namespace WOTBO
         private Label _activeNavLabel;
 
         private static readonly Color NavActiveColor = Color.White;
-        private static readonly Color NavInactiveColor = Color.Silver;
+        private static readonly Color NavInactiveColor = LogTheme.TextColor;
 
         /// <summary>
         /// Подсветка текущего раздела: активный пункт белый, под ним

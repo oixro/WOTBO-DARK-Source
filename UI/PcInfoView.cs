@@ -8,7 +8,7 @@ namespace WOTBO.UI
 {
     /// <summary>
     /// Вывод отчёта о ПК на вкладку «Инфо о ПК»: блоки с заголовками,
-    /// строки серебряным и ссылка «Скопировать в буфер» в конце.
+    /// строки светлым текстом и ссылка «Скопировать в буфер» в конце.
     /// </summary>
     public sealed class PcInfoView
     {
@@ -20,8 +20,8 @@ namespace WOTBO.UI
         private const int SidePadding = 12;
 
         private static readonly Color HeaderColor = Color.White;
-        private static readonly Color BodyColor = Color.FromArgb(192, 192, 192);
-        private static readonly Color LinkColor = Color.FromArgb(200, 215, 230);
+        private static readonly Color BodyColor = LogTheme.TextColor;
+        private static readonly Color LinkColor = LogTheme.InfoColor;
 
         private readonly Panel _host;
         private readonly Action<string> _copy;

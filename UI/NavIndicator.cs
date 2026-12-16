@@ -213,7 +213,7 @@ namespace WOTBO.UI
                 path.AddArc(bounds.X, bounds.Bottom - radius * 2, radius * 2, radius * 2, 90, 90);
                 path.CloseFigure();
 
-                using (var brush = new SolidBrush(Color.FromArgb(235, 255, 255, 255)))
+                using (var brush = new SolidBrush(LogTheme.InfoColor))
                 {
                     graphics.FillPath(brush, path);
                 }

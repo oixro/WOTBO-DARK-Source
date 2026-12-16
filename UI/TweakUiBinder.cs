@@ -545,7 +545,18 @@ namespace WOTBO.UI
 
                 _checkBox.Checked = false;
                 _checkBox.Enabled = true;
-                if (_rollback != null) _rollback.Visible = false;
+                if (_rollback != null)
+                {
+                    WotboRollbackArrow arrow = _rollback as WotboRollbackArrow;
+                    if (arrow != null)
+                    {
+                        arrow.HideAfterRollback();
+                    }
+                    else
+                    {
+                        _rollback.Visible = false;
+                    }
+                }
 
                 InvokeAfterRollbackSafely();
             }

@@ -105,9 +105,9 @@ namespace WOTBO
             {
                 Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right,
                 AutoSize = false,
-                BackColor = Color.FromArgb(35, 44, 55),
+                BackColor = LogTheme.WindowBackColor,
                 Font = new Font(Font.FontFamily, Dpi.FontPoints(9.5f), FontStyle.Bold),
-                ForeColor = Color.White,
+                ForeColor = LogTheme.TextColor,
                 Location = appsContent.Location,
                 Name = "appsLoading",
                 Size = appsContent.Size,
@@ -193,7 +193,7 @@ namespace WOTBO
                 Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right,
                 AutoEllipsis = true,
                 BackColor = Color.Transparent,
-                ForeColor = Color.Silver,
+                ForeColor = LogTheme.MutedColor,
                 // Без кнопок подпись статуса прижимаем к низу панели,
                 // иначе между ней и краем остаётся пустая полоса.
                 Location = new Point(
@@ -226,27 +226,24 @@ namespace WOTBO
                     actionText,
                     Dpi.Px(89),
                     panel.ClientSize.Height - Dpi.Px(34),
-                    77);
+                    77,
+                    true);
                 panel.Controls.Add(action);
             }
         }
 
-        private Button CreateFlatButton(Panel panel, string text, int left, int top, int width)
+        private Button CreateFlatButton(Panel panel, string text, int left, int top, int width, bool primary = false)
         {
-            return new Button
+            var button = new Button
             {
                 Anchor = AnchorStyles.Bottom | AnchorStyles.Left,
-                BackColor = Color.FromArgb(44, 57, 67),
-                Cursor = SystemCursors.Hand,
-                FlatStyle = FlatStyle.Flat,
-                ForeColor = Color.White,
                 Location = new Point(left, top),
                 Size = new Size(Dpi.Px(width), Dpi.Px(23)),
                 TabStop = false,
                 Text = text,
-                UseVisualStyleBackColor = false,
-                FlatAppearance = { BorderSize = 0, MouseOverBackColor = Color.FromArgb(39, 52, 59), MouseDownBackColor = Color.FromArgb(33, 46, 52) },
             };
+            LogTheme.StyleActionButton(button, primary);
+            return button;
         }
 
         private static readonly object CleanupHeaderTag = new object();
@@ -277,7 +274,7 @@ namespace WOTBO
                 AutoSize = false,
                 BackColor = Color.Transparent,
                 Font = new Font(content.Font, FontStyle.Bold),
-                ForeColor = Color.Silver,
+                ForeColor = LogTheme.MutedColor,
                 Height = Dpi.Px(16),
                 Left = 0,
                 Tag = CleanupHeaderTag,
@@ -321,7 +318,7 @@ namespace WOTBO
                 Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
                 BackColor = Color.Transparent,
                 Font = content.Font,
-                ForeColor = Color.White,
+                ForeColor = LogTheme.TextColor,
                 Height = Dpi.Px(17),
                 Left = 0,
                 Tag = tag,
@@ -394,7 +391,7 @@ namespace WOTBO
                 AutoSize = false,
                 BackColor = Color.Transparent,
                 Font = content.Font,
-                ForeColor = Color.White,
+                ForeColor = LogTheme.TextColor,
                 Height = rowHeight,
                 Left = textLeft,
                 Text = package.DisplayName,

@@ -532,7 +532,7 @@ namespace WOTBO
                 Text = "Оптимизация оконного режима DirectX\n(Windowed Flip-Model)",
                 AutoSize = false,
                 Size = new Size(Dpi.Px(252), Dpi.Px(32)),
-                ForeColor = Color.White,
+                ForeColor = LogTheme.TextColor,
                 BackColor = Color.Transparent,
                 Location = new Point(Dpi.Px(20), Dpi.Px(225)),
                 Font = panel2.Font,

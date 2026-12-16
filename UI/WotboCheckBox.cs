@@ -240,7 +240,7 @@ namespace WOTBO.UI
                         graphics,
                         focus,
                         color,
-                        Color.FromArgb(35, 44, 55));
+                        LogTheme.WindowBackColor);
                 }
             }
         }

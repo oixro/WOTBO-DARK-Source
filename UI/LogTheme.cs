@@ -6,9 +6,9 @@ using System.Windows.Forms;
 namespace WOTBO.UI
 {
     /// <summary>
-    /// Палитра окна журнала WOTBO: те же цвета, шрифты и плоские кнопки
-    /// используются во вспомогательных окнах, чтобы интерфейс выглядел цельно.
-    /// Главное окно WOTBO этот стиль не затрагивает.
+    /// Единая палитра окон WOTBO: те же цвета, шрифты, плоские кнопки и
+    /// оформление шапки используются и во вспомогательных окнах, и в
+    /// основном окне, чтобы интерфейс выглядел цельно.
     /// </summary>
     internal static class LogTheme
     {
@@ -62,23 +62,53 @@ namespace WOTBO.UI
             return Dpi.CreateFont("Tahoma", 8.25f, FontStyle.Bold, GraphicsUnit.Point);
         }
 
+        /// <summary>Оформление плоской кнопки в стиле вспомогательных окон.</summary>
+        public static void StyleActionButton(Button button, bool primary)
+        {
+            if (button == null)
+            {
+                return;
+            }
+
+            button.FlatStyle = FlatStyle.Flat;
+            button.UseVisualStyleBackColor = false;
+            button.Cursor = Cursors.Hand;
+            button.ForeColor = ActionTextColor;
+            button.BackColor = primary ? ActionBackColor : SecondaryBackColor;
+            button.FlatAppearance.BorderSize = 1;
+            button.FlatAppearance.BorderColor = primary ? ActionBorderColor : SecondaryBorderColor;
+            button.FlatAppearance.MouseOverBackColor = primary ? ActionHoverColor : SecondaryHoverColor;
+            button.FlatAppearance.MouseDownBackColor = primary ? ActionPressedColor : SecondaryPressedColor;
+        }
+
+        /// <summary>Кнопка-переключатель: выбранное состояние подсвечено.</summary>
+        public static void StyleToggleButton(Button button, bool selected)
+        {
+            if (button == null)
+            {
+                return;
+            }
+
+            StyleActionButton(button, false);
+            if (selected)
+            {
+                button.BackColor = Color.FromArgb(52, 78, 104);
+                button.ForeColor = Color.White;
+                button.FlatAppearance.BorderColor = Color.FromArgb(91, 127, 160);
+                button.FlatAppearance.MouseOverBackColor = Color.FromArgb(64, 95, 126);
+                button.FlatAppearance.MouseDownBackColor = Color.FromArgb(44, 67, 89);
+            }
+        }
+
         public static Button CreateActionButton(string text, bool primary, bool compact)
         {
             var button = new Button
             {
                 Text = text,
-                FlatStyle = FlatStyle.Flat,
                 Font = compact ? SmallBoldFont() : SmallFont(),
-                ForeColor = ActionTextColor,
-                BackColor = primary ? ActionBackColor : SecondaryBackColor,
-                Cursor = Cursors.Hand,
                 TabStop = true,
-                UseVisualStyleBackColor = false,
             };
-            button.FlatAppearance.BorderSize = 1;
-            button.FlatAppearance.BorderColor = primary ? ActionBorderColor : SecondaryBorderColor;
-            button.FlatAppearance.MouseOverBackColor = primary ? ActionHoverColor : SecondaryHoverColor;
-            button.FlatAppearance.MouseDownBackColor = primary ? ActionPressedColor : SecondaryPressedColor;
+            StyleActionButton(button, primary);
             return button;
         }
 

@@ -345,6 +345,10 @@ namespace WOTBO
                 Dpi.ScaleFonts(this, uiScale);
             }
 
+            BackColor = LogTheme.WindowBackColor;
+            ForeColor = LogTheme.TextColor;
+            LabelHead.Font = LogTheme.TitleFont();
+            LabelHead.ForeColor = Color.White;
             label_ver.Text = version;
             // AutoSize растягивает подпись вправо, поэтому после смены текста
             // («2.34 beta», «2.34.1») её нужно снова прижать к правому краю.
@@ -370,9 +374,9 @@ namespace WOTBO
             WindowDragBehavior.Attach(new List<Control> { PanelHead, LabelHead, logo });
             #endregion
             #region плавное закрытие + окраска формы
-            ButtonClose.Click += (s, a) => Close();
+            ButtonClose.Activated += delegate { Close(); };
             FormPainter.HeaderHeight = Dpi.Scale(this, 36);
-            FormPainter.Apply(this, Color.FromArgb(44, 57, 67), Color.FromArgb(35, 44, 55)); //old
+            FormPainter.ApplyThemed(this);
             Size = new Size(
                 Dpi.Scale(this, MinWindowWidth),
                 Dpi.Scale(this, DefaultWindowHeight));
@@ -408,10 +412,14 @@ namespace WOTBO
             #endregion
             #region label animations
             HoverAnimator.Attach(
-                new List<Control> { label_main, label_interface, label_gpu, label_dop, label_apps, label_cleanup, label_startup, label_progs, label_pc, label_settings, label_site, label_winver, LabelHead, label_ver },
-                Color.FromArgb(192, 192, 192),
-                Color.FromArgb(255, 255, 255),
+                new List<Control> { label_main, label_interface, label_gpu, label_dop, label_apps, label_cleanup, label_startup, label_progs, label_pc, label_settings, label_site },
+                NavInactiveColor,
+                Color.White,
                 NavRestingColor);
+            HoverAnimator.Attach(
+                new List<Control> { label_winver, label_ver },
+                LogTheme.MutedColor,
+                Color.White);
             #endregion
         }
 

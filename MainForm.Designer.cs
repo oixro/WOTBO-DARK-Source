@@ -153,7 +153,7 @@ namespace WOTBO
             this.PanelHead = new System.Windows.Forms.Panel();
             this.logo = new System.Windows.Forms.PictureBox();
             this.LabelHead = new System.Windows.Forms.Label();
-            this.ButtonClose = new System.Windows.Forms.Button();
+            this.ButtonClose = new WOTBO.UI.WindowCloseButton();
             this.PanelMain = new System.Windows.Forms.Panel();
             this.label_main = new System.Windows.Forms.Label();
             this.label_site = new System.Windows.Forms.Label();
@@ -284,7 +284,7 @@ namespace WOTBO
             // 
             this.checkBox_disabledefender.AutoSize = true;
             this.checkBox_disabledefender.BackColor = System.Drawing.Color.Transparent;
-            this.checkBox_disabledefender.ForeColor = System.Drawing.Color.White;
+            this.checkBox_disabledefender.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.checkBox_disabledefender.Location = new System.Drawing.Point(20, 25);
             this.checkBox_disabledefender.Name = "checkBox_disabledefender";
             this.checkBox_disabledefender.Size = new System.Drawing.Size(179, 17);
@@ -299,7 +299,7 @@ namespace WOTBO
             // 
             this.checkBox_page.AutoSize = true;
             this.checkBox_page.BackColor = System.Drawing.Color.Transparent;
-            this.checkBox_page.ForeColor = System.Drawing.Color.White;
+            this.checkBox_page.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.checkBox_page.Location = new System.Drawing.Point(20, 185);
             this.checkBox_page.Name = "checkBox_page";
             this.checkBox_page.Size = new System.Drawing.Size(161, 17);
@@ -314,7 +314,7 @@ namespace WOTBO
             // 
             this.checkBox_mmagent.AutoSize = true;
             this.checkBox_mmagent.BackColor = System.Drawing.Color.Transparent;
-            this.checkBox_mmagent.ForeColor = System.Drawing.Color.White;
+            this.checkBox_mmagent.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.checkBox_mmagent.Location = new System.Drawing.Point(20, 165);
             this.checkBox_mmagent.Name = "checkBox_mmagent";
             this.checkBox_mmagent.Size = new System.Drawing.Size(128, 17);
@@ -329,7 +329,7 @@ namespace WOTBO
             // 
             this.checkBox_mtiititit.AutoSize = true;
             this.checkBox_mtiititit.BackColor = System.Drawing.Color.Transparent;
-            this.checkBox_mtiititit.ForeColor = System.Drawing.Color.White;
+            this.checkBox_mtiititit.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.checkBox_mtiititit.Location = new System.Drawing.Point(20, 145);
             this.checkBox_mtiititit.Name = "checkBox_mtiititit";
             this.checkBox_mtiititit.Size = new System.Drawing.Size(189, 17);
@@ -343,7 +343,7 @@ namespace WOTBO
             // 
             this.checkBox_usb.AutoSize = true;
             this.checkBox_usb.BackColor = System.Drawing.Color.Transparent;
-            this.checkBox_usb.ForeColor = System.Drawing.Color.White;
+            this.checkBox_usb.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.checkBox_usb.Location = new System.Drawing.Point(20, 125);
             this.checkBox_usb.Name = "checkBox_usb";
             this.checkBox_usb.Size = new System.Drawing.Size(218, 17);
@@ -357,7 +357,7 @@ namespace WOTBO
             // 
             this.checkBox_mpo.AutoSize = true;
             this.checkBox_mpo.BackColor = System.Drawing.Color.Transparent;
-            this.checkBox_mpo.ForeColor = System.Drawing.Color.White;
+            this.checkBox_mpo.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.checkBox_mpo.Location = new System.Drawing.Point(20, 105);
             this.checkBox_mpo.Name = "checkBox_mpo";
             this.checkBox_mpo.Size = new System.Drawing.Size(214, 17);
@@ -371,7 +371,7 @@ namespace WOTBO
             // 
             this.checkBox_mousefix.AutoSize = true;
             this.checkBox_mousefix.BackColor = System.Drawing.Color.Transparent;
-            this.checkBox_mousefix.ForeColor = System.Drawing.Color.White;
+            this.checkBox_mousefix.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.checkBox_mousefix.Location = new System.Drawing.Point(20, 85);
             this.checkBox_mousefix.Name = "checkBox_mousefix";
             this.checkBox_mousefix.Size = new System.Drawing.Size(104, 17);
@@ -385,7 +385,7 @@ namespace WOTBO
             // 
             this.checkBox_scheme.AutoSize = true;
             this.checkBox_scheme.BackColor = System.Drawing.Color.Transparent;
-            this.checkBox_scheme.ForeColor = System.Drawing.Color.White;
+            this.checkBox_scheme.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.checkBox_scheme.Location = new System.Drawing.Point(20, 65);
             this.checkBox_scheme.Name = "checkBox_scheme";
             this.checkBox_scheme.Size = new System.Drawing.Size(182, 17);
@@ -399,7 +399,7 @@ namespace WOTBO
             // 
             this.checkBox_gibernate.AutoSize = true;
             this.checkBox_gibernate.BackColor = System.Drawing.Color.Transparent;
-            this.checkBox_gibernate.ForeColor = System.Drawing.Color.White;
+            this.checkBox_gibernate.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.checkBox_gibernate.Location = new System.Drawing.Point(20, 45);
             this.checkBox_gibernate.Name = "checkBox_gibernate";
             this.checkBox_gibernate.Size = new System.Drawing.Size(182, 17);
@@ -414,7 +414,7 @@ namespace WOTBO
             // 
             this.checkBox_dism.AutoSize = true;
             this.checkBox_dism.BackColor = System.Drawing.Color.Transparent;
-            this.checkBox_dism.ForeColor = System.Drawing.Color.White;
+            this.checkBox_dism.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.checkBox_dism.Location = new System.Drawing.Point(20, 205);
             this.checkBox_dism.Name = "checkBox_dism";
             this.checkBox_dism.Size = new System.Drawing.Size(201, 17);
@@ -430,7 +430,7 @@ namespace WOTBO
             // 
             this.checkBox_reg.AutoSize = true;
             this.checkBox_reg.BackColor = System.Drawing.Color.Transparent;
-            this.checkBox_reg.ForeColor = System.Drawing.Color.White;
+            this.checkBox_reg.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.checkBox_reg.Location = new System.Drawing.Point(20, 5);
             this.checkBox_reg.Name = "checkBox_reg";
             this.checkBox_reg.Size = new System.Drawing.Size(177, 17);
@@ -444,7 +444,7 @@ namespace WOTBO
             // checkBox_ffmpeg
             // 
             this.checkBox_ffmpeg.BackColor = System.Drawing.Color.Transparent;
-            this.checkBox_ffmpeg.ForeColor = System.Drawing.Color.White;
+            this.checkBox_ffmpeg.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.checkBox_ffmpeg.Location = new System.Drawing.Point(20, 205);
             this.checkBox_ffmpeg.Name = "checkBox_ffmpeg";
             this.checkBox_ffmpeg.Size = new System.Drawing.Size(227, 17);
@@ -460,7 +460,7 @@ namespace WOTBO
             // 
             this.checkBox_shapka.AutoSize = true;
             this.checkBox_shapka.BackColor = System.Drawing.Color.Transparent;
-            this.checkBox_shapka.ForeColor = System.Drawing.Color.White;
+            this.checkBox_shapka.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.checkBox_shapka.Location = new System.Drawing.Point(20, 125);
             this.checkBox_shapka.Name = "checkBox_shapka";
             this.checkBox_shapka.Size = new System.Drawing.Size(208, 17);
@@ -475,7 +475,7 @@ namespace WOTBO
             // 
             this.checkBox_bluefolders.AutoSize = true;
             this.checkBox_bluefolders.BackColor = System.Drawing.Color.Transparent;
-            this.checkBox_bluefolders.ForeColor = System.Drawing.Color.White;
+            this.checkBox_bluefolders.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.checkBox_bluefolders.Location = new System.Drawing.Point(20, 65);
             this.checkBox_bluefolders.Name = "checkBox_bluefolders";
             this.checkBox_bluefolders.Size = new System.Drawing.Size(151, 17);
@@ -490,7 +490,7 @@ namespace WOTBO
             // 
             this.checkBoxUI_Buttons_2.AutoSize = true;
             this.checkBoxUI_Buttons_2.BackColor = System.Drawing.Color.Transparent;
-            this.checkBoxUI_Buttons_2.ForeColor = System.Drawing.Color.White;
+            this.checkBoxUI_Buttons_2.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.checkBoxUI_Buttons_2.Location = new System.Drawing.Point(20, 25);
             this.checkBoxUI_Buttons_2.Name = "checkBoxUI_Buttons_2";
             this.checkBoxUI_Buttons_2.Size = new System.Drawing.Size(184, 17);
@@ -506,7 +506,7 @@ namespace WOTBO
             // 
             this.checkBox_contex.AutoSize = true;
             this.checkBox_contex.BackColor = System.Drawing.Color.Transparent;
-            this.checkBox_contex.ForeColor = System.Drawing.Color.White;
+            this.checkBox_contex.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.checkBox_contex.Location = new System.Drawing.Point(20, 85);
             this.checkBox_contex.Name = "checkBox_contex";
             this.checkBox_contex.Size = new System.Drawing.Size(204, 17);
@@ -521,7 +521,7 @@ namespace WOTBO
             // 
             this.checkBox_zalipanie.AutoSize = true;
             this.checkBox_zalipanie.BackColor = System.Drawing.Color.Transparent;
-            this.checkBox_zalipanie.ForeColor = System.Drawing.Color.White;
+            this.checkBox_zalipanie.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.checkBox_zalipanie.Location = new System.Drawing.Point(20, 105);
             this.checkBox_zalipanie.Name = "checkBox_zalipanie";
             this.checkBox_zalipanie.Size = new System.Drawing.Size(182, 17);
@@ -536,7 +536,7 @@ namespace WOTBO
             // 
             this.checkBox_nastroyka.AutoSize = true;
             this.checkBox_nastroyka.BackColor = System.Drawing.Color.Transparent;
-            this.checkBox_nastroyka.ForeColor = System.Drawing.Color.White;
+            this.checkBox_nastroyka.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.checkBox_nastroyka.Location = new System.Drawing.Point(20, 85);
             this.checkBox_nastroyka.Name = "checkBox_nastroyka";
             this.checkBox_nastroyka.Size = new System.Drawing.Size(249, 17);
@@ -551,7 +551,7 @@ namespace WOTBO
             // 
             this.checkBox_compactos.AutoSize = true;
             this.checkBox_compactos.BackColor = System.Drawing.Color.Transparent;
-            this.checkBox_compactos.ForeColor = System.Drawing.Color.White;
+            this.checkBox_compactos.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.checkBox_compactos.Location = new System.Drawing.Point(20, 25);
             this.checkBox_compactos.Name = "checkBox_compactos";
             this.checkBox_compactos.Size = new System.Drawing.Size(102, 17);
@@ -566,7 +566,7 @@ namespace WOTBO
             // 
             this.checkBox_mobile_traffic.AutoSize = true;
             this.checkBox_mobile_traffic.BackColor = System.Drawing.Color.Transparent;
-            this.checkBox_mobile_traffic.ForeColor = System.Drawing.Color.White;
+            this.checkBox_mobile_traffic.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.checkBox_mobile_traffic.Location = new System.Drawing.Point(20, 65);
             this.checkBox_mobile_traffic.Name = "checkBox_mobile_traffic";
             this.checkBox_mobile_traffic.Size = new System.Drawing.Size(244, 17);
@@ -582,7 +582,7 @@ namespace WOTBO
             // 
             this.checkBox_picture_cache.AutoSize = true;
             this.checkBox_picture_cache.BackColor = System.Drawing.Color.Transparent;
-            this.checkBox_picture_cache.ForeColor = System.Drawing.Color.White;
+            this.checkBox_picture_cache.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.checkBox_picture_cache.Location = new System.Drawing.Point(20, 45);
             this.checkBox_picture_cache.Name = "checkBox_picture_cache";
             this.checkBox_picture_cache.Size = new System.Drawing.Size(173, 17);
@@ -599,7 +599,7 @@ namespace WOTBO
             // 
             this.label_download_21.AutoSize = true;
             this.label_download_21.Cursor = WOTBO.UI.SystemCursors.Hand;
-            this.label_download_21.ForeColor = System.Drawing.Color.White;
+            this.label_download_21.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.label_download_21.Location = new System.Drawing.Point(3, 345);
             this.label_download_21.Name = "label_download_21";
             this.label_download_21.Size = new System.Drawing.Size(143, 13);
@@ -612,7 +612,7 @@ namespace WOTBO
             // 
             this.label_download_20.AutoSize = true;
             this.label_download_20.Cursor = WOTBO.UI.SystemCursors.Hand;
-            this.label_download_20.ForeColor = System.Drawing.Color.White;
+            this.label_download_20.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.label_download_20.Location = new System.Drawing.Point(3, 325);
             this.label_download_20.Name = "label_download_20";
             this.label_download_20.Size = new System.Drawing.Size(68, 13);
@@ -625,7 +625,7 @@ namespace WOTBO
             // 
             this.label_download_18.AutoSize = true;
             this.label_download_18.Cursor = WOTBO.UI.SystemCursors.Hand;
-            this.label_download_18.ForeColor = System.Drawing.Color.White;
+            this.label_download_18.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.label_download_18.Location = new System.Drawing.Point(3, 305);
             this.label_download_18.Name = "label_download_18";
             this.label_download_18.Size = new System.Drawing.Size(65, 13);
@@ -638,7 +638,7 @@ namespace WOTBO
             // 
             this.label_download_17.AutoSize = true;
             this.label_download_17.Cursor = WOTBO.UI.SystemCursors.Hand;
-            this.label_download_17.ForeColor = System.Drawing.Color.White;
+            this.label_download_17.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.label_download_17.Location = new System.Drawing.Point(3, 285);
             this.label_download_17.Name = "label_download_17";
             this.label_download_17.Size = new System.Drawing.Size(91, 13);
@@ -651,7 +651,7 @@ namespace WOTBO
             // 
             this.label_download_15.AutoSize = true;
             this.label_download_15.Cursor = WOTBO.UI.SystemCursors.Hand;
-            this.label_download_15.ForeColor = System.Drawing.Color.White;
+            this.label_download_15.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.label_download_15.Location = new System.Drawing.Point(3, 245);
             this.label_download_15.Name = "label_download_15";
             this.label_download_15.Size = new System.Drawing.Size(80, 13);
@@ -664,7 +664,7 @@ namespace WOTBO
             // 
             this.label_download_14.AutoSize = true;
             this.label_download_14.Cursor = WOTBO.UI.SystemCursors.Hand;
-            this.label_download_14.ForeColor = System.Drawing.Color.White;
+            this.label_download_14.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.label_download_14.Location = new System.Drawing.Point(3, 225);
             this.label_download_14.Name = "label_download_14";
             this.label_download_14.Size = new System.Drawing.Size(80, 13);
@@ -677,7 +677,7 @@ namespace WOTBO
             // 
             this.label_download_13.AutoSize = true;
             this.label_download_13.Cursor = WOTBO.UI.SystemCursors.Hand;
-            this.label_download_13.ForeColor = System.Drawing.Color.White;
+            this.label_download_13.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.label_download_13.Location = new System.Drawing.Point(3, 205);
             this.label_download_13.Name = "label_download_13";
             this.label_download_13.Size = new System.Drawing.Size(111, 13);
@@ -690,7 +690,7 @@ namespace WOTBO
             // 
             this.label_download_11.AutoSize = true;
             this.label_download_11.Cursor = WOTBO.UI.SystemCursors.Hand;
-            this.label_download_11.ForeColor = System.Drawing.Color.White;
+            this.label_download_11.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.label_download_11.Location = new System.Drawing.Point(3, 185);
             this.label_download_11.Name = "label_download_11";
             this.label_download_11.Size = new System.Drawing.Size(46, 13);
@@ -703,7 +703,7 @@ namespace WOTBO
             // 
             this.label_download_8.AutoSize = true;
             this.label_download_8.Cursor = WOTBO.UI.SystemCursors.Hand;
-            this.label_download_8.ForeColor = System.Drawing.Color.White;
+            this.label_download_8.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.label_download_8.Location = new System.Drawing.Point(3, 125);
             this.label_download_8.Name = "label_download_8";
             this.label_download_8.Size = new System.Drawing.Size(54, 13);
@@ -716,7 +716,7 @@ namespace WOTBO
             // 
             this.label_download_6.AutoSize = true;
             this.label_download_6.Cursor = WOTBO.UI.SystemCursors.Hand;
-            this.label_download_6.ForeColor = System.Drawing.Color.White;
+            this.label_download_6.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.label_download_6.Location = new System.Drawing.Point(3, 85);
             this.label_download_6.Name = "label_download_6";
             this.label_download_6.Size = new System.Drawing.Size(106, 13);
@@ -729,7 +729,7 @@ namespace WOTBO
             // 
             this.label_download_5.AutoSize = true;
             this.label_download_5.Cursor = WOTBO.UI.SystemCursors.Hand;
-            this.label_download_5.ForeColor = System.Drawing.Color.White;
+            this.label_download_5.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.label_download_5.Location = new System.Drawing.Point(3, 65);
             this.label_download_5.Name = "label_download_5";
             this.label_download_5.Size = new System.Drawing.Size(54, 13);
@@ -742,7 +742,7 @@ namespace WOTBO
             // 
             this.label_download_4.AutoSize = true;
             this.label_download_4.Cursor = WOTBO.UI.SystemCursors.Hand;
-            this.label_download_4.ForeColor = System.Drawing.Color.White;
+            this.label_download_4.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.label_download_4.Location = new System.Drawing.Point(3, 45);
             this.label_download_4.Name = "label_download_4";
             this.label_download_4.Size = new System.Drawing.Size(44, 13);
@@ -755,7 +755,7 @@ namespace WOTBO
             // 
             this.label_download_3.AutoSize = true;
             this.label_download_3.Cursor = WOTBO.UI.SystemCursors.Hand;
-            this.label_download_3.ForeColor = System.Drawing.Color.White;
+            this.label_download_3.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.label_download_3.Location = new System.Drawing.Point(3, 25);
             this.label_download_3.Name = "label_download_3";
             this.label_download_3.Size = new System.Drawing.Size(95, 13);
@@ -768,7 +768,7 @@ namespace WOTBO
             // 
             this.label_download_2.AutoSize = true;
             this.label_download_2.Cursor = WOTBO.UI.SystemCursors.Hand;
-            this.label_download_2.ForeColor = System.Drawing.Color.White;
+            this.label_download_2.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.label_download_2.Location = new System.Drawing.Point(3, 5);
             this.label_download_2.Name = "label_download_2";
             this.label_download_2.Size = new System.Drawing.Size(77, 13);
@@ -782,7 +782,7 @@ namespace WOTBO
             // 
             this.label_ddu.AutoSize = true;
             this.label_ddu.Cursor = WOTBO.UI.SystemCursors.Hand;
-            this.label_ddu.ForeColor = System.Drawing.Color.White;
+            this.label_ddu.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.label_ddu.Location = new System.Drawing.Point(20, 25);
             this.label_ddu.Name = "label_ddu";
             this.label_ddu.Size = new System.Drawing.Size(74, 13);
@@ -795,7 +795,7 @@ namespace WOTBO
             // 
             this.label_nvcleaninstall.AutoSize = true;
             this.label_nvcleaninstall.Cursor = WOTBO.UI.SystemCursors.Hand;
-            this.label_nvcleaninstall.ForeColor = System.Drawing.Color.White;
+            this.label_nvcleaninstall.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.label_nvcleaninstall.Location = new System.Drawing.Point(20, 5);
             this.label_nvcleaninstall.Name = "label_nvcleaninstall";
             this.label_nvcleaninstall.Size = new System.Drawing.Size(122, 13);
@@ -808,7 +808,7 @@ namespace WOTBO
             // 
             this.checkBox_dopNVIDIA_tweaks.AutoSize = true;
             this.checkBox_dopNVIDIA_tweaks.BackColor = System.Drawing.Color.Transparent;
-            this.checkBox_dopNVIDIA_tweaks.ForeColor = System.Drawing.Color.White;
+            this.checkBox_dopNVIDIA_tweaks.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.checkBox_dopNVIDIA_tweaks.Location = new System.Drawing.Point(20, 125);
             this.checkBox_dopNVIDIA_tweaks.Name = "checkBox_dopNVIDIA_tweaks";
             this.checkBox_dopNVIDIA_tweaks.Size = new System.Drawing.Size(158, 17);
@@ -823,7 +823,7 @@ namespace WOTBO
             // 
             this.checkBox_hdcp.AutoSize = true;
             this.checkBox_hdcp.BackColor = System.Drawing.Color.Transparent;
-            this.checkBox_hdcp.ForeColor = System.Drawing.Color.White;
+            this.checkBox_hdcp.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.checkBox_hdcp.Location = new System.Drawing.Point(20, 105);
             this.checkBox_hdcp.Name = "checkBox_hdcp";
             this.checkBox_hdcp.Size = new System.Drawing.Size(115, 17);
@@ -839,7 +839,7 @@ namespace WOTBO
             // 
             this.checkBox_ansel.AutoSize = true;
             this.checkBox_ansel.BackColor = System.Drawing.Color.Transparent;
-            this.checkBox_ansel.ForeColor = System.Drawing.Color.White;
+            this.checkBox_ansel.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.checkBox_ansel.Location = new System.Drawing.Point(20, 145);
             this.checkBox_ansel.Name = "checkBox_ansel";
             this.checkBox_ansel.Size = new System.Drawing.Size(114, 17);
@@ -854,7 +854,7 @@ namespace WOTBO
             // checkBox_pro_13
             // 
             this.checkBox_pro_13.AutoSize = true;
-            this.checkBox_pro_13.ForeColor = System.Drawing.Color.White;
+            this.checkBox_pro_13.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.checkBox_pro_13.Location = new System.Drawing.Point(20, 285);
             this.checkBox_pro_13.Name = "checkBox_pro_13";
             this.checkBox_pro_13.Size = new System.Drawing.Size(205, 17);
@@ -869,7 +869,7 @@ namespace WOTBO
             // checkBox_pro_12
             // 
             this.checkBox_pro_12.AutoSize = true;
-            this.checkBox_pro_12.ForeColor = System.Drawing.Color.White;
+            this.checkBox_pro_12.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.checkBox_pro_12.Location = new System.Drawing.Point(20, 205);
             this.checkBox_pro_12.Name = "checkBox_pro_12";
             this.checkBox_pro_12.Size = new System.Drawing.Size(80, 17);
@@ -883,7 +883,7 @@ namespace WOTBO
             // checkBox_pro_11
             // 
             this.checkBox_pro_11.AutoSize = true;
-            this.checkBox_pro_11.ForeColor = System.Drawing.Color.White;
+            this.checkBox_pro_11.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.checkBox_pro_11.Location = new System.Drawing.Point(20, 225);
             this.checkBox_pro_11.Name = "checkBox_pro_11";
             this.checkBox_pro_11.Size = new System.Drawing.Size(199, 17);
@@ -898,7 +898,7 @@ namespace WOTBO
             // checkBox_CSRSS
             // 
             this.checkBox_CSRSS.AutoSize = true;
-            this.checkBox_CSRSS.ForeColor = System.Drawing.Color.White;
+            this.checkBox_CSRSS.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.checkBox_CSRSS.Location = new System.Drawing.Point(20, 145);
             this.checkBox_CSRSS.Name = "checkBox_CSRSS";
             this.checkBox_CSRSS.Size = new System.Drawing.Size(190, 17);
@@ -913,7 +913,7 @@ namespace WOTBO
             // checkBox_pro_3
             // 
             this.checkBox_pro_3.AutoSize = true;
-            this.checkBox_pro_3.ForeColor = System.Drawing.Color.White;
+            this.checkBox_pro_3.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.checkBox_pro_3.Location = new System.Drawing.Point(20, 185);
             this.checkBox_pro_3.Name = "checkBox_pro_3";
             this.checkBox_pro_3.Size = new System.Drawing.Size(218, 17);
@@ -928,7 +928,7 @@ namespace WOTBO
             // checkBox_pro_1
             // 
             this.checkBox_pro_1.AutoSize = true;
-            this.checkBox_pro_1.ForeColor = System.Drawing.Color.White;
+            this.checkBox_pro_1.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.checkBox_pro_1.Location = new System.Drawing.Point(20, 265);
             this.checkBox_pro_1.Name = "checkBox_pro_1";
             this.checkBox_pro_1.Size = new System.Drawing.Size(235, 17);
@@ -956,7 +956,7 @@ namespace WOTBO
             // 
             this.checkBox_tolerate.AutoSize = true;
             this.checkBox_tolerate.BackColor = System.Drawing.Color.Transparent;
-            this.checkBox_tolerate.ForeColor = System.Drawing.Color.White;
+            this.checkBox_tolerate.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.checkBox_tolerate.Location = new System.Drawing.Point(20, 285);
             this.checkBox_tolerate.Name = "checkBox_tolerate";
             this.checkBox_tolerate.Size = new System.Drawing.Size(221, 17);
@@ -973,7 +973,7 @@ namespace WOTBO
             // 
             this.checkBox_dwninput.AutoSize = true;
             this.checkBox_dwninput.BackColor = System.Drawing.Color.Transparent;
-            this.checkBox_dwninput.ForeColor = System.Drawing.Color.White;
+            this.checkBox_dwninput.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.checkBox_dwninput.Location = new System.Drawing.Point(20, 265);
             this.checkBox_dwninput.Name = "checkBox_dwninput";
             this.checkBox_dwninput.Size = new System.Drawing.Size(142, 17);
@@ -989,7 +989,7 @@ namespace WOTBO
             // 
             this.checkBox_audio.AutoSize = true;
             this.checkBox_audio.BackColor = System.Drawing.Color.Transparent;
-            this.checkBox_audio.ForeColor = System.Drawing.Color.White;
+            this.checkBox_audio.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.checkBox_audio.Location = new System.Drawing.Point(20, 245);
             this.checkBox_audio.Name = "checkBox_audio";
             this.checkBox_audio.Size = new System.Drawing.Size(168, 17);
@@ -1004,7 +1004,7 @@ namespace WOTBO
             // checkBox_move_temp
             // 
             this.checkBox_move_temp.AutoSize = true;
-            this.checkBox_move_temp.ForeColor = System.Drawing.Color.White;
+            this.checkBox_move_temp.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.checkBox_move_temp.Location = new System.Drawing.Point(20, 125);
             this.checkBox_move_temp.Name = "checkBox_move_temp";
             this.checkBox_move_temp.Size = new System.Drawing.Size(190, 17);
@@ -1018,7 +1018,7 @@ namespace WOTBO
             // checkBox_animation
             // 
             this.checkBox_animation.AutoSize = true;
-            this.checkBox_animation.ForeColor = System.Drawing.Color.White;
+            this.checkBox_animation.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.checkBox_animation.Location = new System.Drawing.Point(20, 265);
             this.checkBox_animation.Name = "checkBox_animation";
             this.checkBox_animation.Size = new System.Drawing.Size(263, 17);
@@ -1032,7 +1032,7 @@ namespace WOTBO
             // checkBox_edge
             // 
             this.checkBox_edge.AutoSize = true;
-            this.checkBox_edge.ForeColor = System.Drawing.Color.White;
+            this.checkBox_edge.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.checkBox_edge.Location = new System.Drawing.Point(20, 165);
             this.checkBox_edge.Name = "checkBox_edge";
             this.checkBox_edge.Size = new System.Drawing.Size(202, 17);
@@ -1271,7 +1271,7 @@ namespace WOTBO
             // checkBox_cursors
             // 
             this.checkBox_cursors.AutoSize = true;
-            this.checkBox_cursors.ForeColor = System.Drawing.Color.White;
+            this.checkBox_cursors.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.checkBox_cursors.Location = new System.Drawing.Point(20, 245);
             this.checkBox_cursors.Name = "checkBox_cursors";
             this.checkBox_cursors.Size = new System.Drawing.Size(190, 17);
@@ -1324,7 +1324,7 @@ namespace WOTBO
             // checkBox_mica
             // 
             this.checkBox_mica.AutoSize = true;
-            this.checkBox_mica.ForeColor = System.Drawing.Color.White;
+            this.checkBox_mica.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.checkBox_mica.Location = new System.Drawing.Point(20, 225);
             this.checkBox_mica.Name = "checkBox_mica";
             this.checkBox_mica.Size = new System.Drawing.Size(216, 17);
@@ -1407,7 +1407,7 @@ namespace WOTBO
             // checkBox_explorer
             // 
             this.checkBox_explorer.BackColor = System.Drawing.Color.Transparent;
-            this.checkBox_explorer.ForeColor = System.Drawing.Color.White;
+            this.checkBox_explorer.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.checkBox_explorer.Location = new System.Drawing.Point(20, 185);
             this.checkBox_explorer.Name = "checkBox_explorer";
             this.checkBox_explorer.AutoSize = true;
@@ -1421,7 +1421,7 @@ namespace WOTBO
             // checkBox_wotboincontex
             // 
             this.checkBox_wotboincontex.BackColor = System.Drawing.Color.Transparent;
-            this.checkBox_wotboincontex.ForeColor = System.Drawing.Color.White;
+            this.checkBox_wotboincontex.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.checkBox_wotboincontex.Location = new System.Drawing.Point(20, 165);
             this.checkBox_wotboincontex.Name = "checkBox_wotboincontex";
             this.checkBox_wotboincontex.AutoSize = true;
@@ -1436,7 +1436,7 @@ namespace WOTBO
             // 
             this.checkBoxUI_Buttons_4.AutoSize = true;
             this.checkBoxUI_Buttons_4.BackColor = System.Drawing.Color.Transparent;
-            this.checkBoxUI_Buttons_4.ForeColor = System.Drawing.Color.White;
+            this.checkBoxUI_Buttons_4.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.checkBoxUI_Buttons_4.Location = new System.Drawing.Point(20, 45);
             this.checkBoxUI_Buttons_4.Name = "checkBoxUI_Buttons_4";
             this.checkBoxUI_Buttons_4.Size = new System.Drawing.Size(240, 17);
@@ -1450,7 +1450,7 @@ namespace WOTBO
             // 
             this.checkBoxUI_Buttons_1.AutoSize = true;
             this.checkBoxUI_Buttons_1.BackColor = System.Drawing.Color.Transparent;
-            this.checkBoxUI_Buttons_1.ForeColor = System.Drawing.Color.White;
+            this.checkBoxUI_Buttons_1.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.checkBoxUI_Buttons_1.Location = new System.Drawing.Point(20, 5);
             this.checkBoxUI_Buttons_1.Name = "checkBoxUI_Buttons_1";
             this.checkBoxUI_Buttons_1.Size = new System.Drawing.Size(225, 17);
@@ -1504,7 +1504,7 @@ namespace WOTBO
             // 
             this.label_startup.AutoSize = true;
             this.label_startup.Cursor = WOTBO.UI.SystemCursors.Hand;
-            this.label_startup.ForeColor = System.Drawing.Color.Silver;
+            this.label_startup.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.label_startup.Location = new System.Drawing.Point(3, 123);
             this.label_startup.Name = "label_startup";
             this.label_startup.Size = new System.Drawing.Size(95, 13);
@@ -1531,7 +1531,7 @@ namespace WOTBO
             // 
             this.label_apps.AutoSize = true;
             this.label_apps.Cursor = WOTBO.UI.SystemCursors.Hand;
-            this.label_apps.ForeColor = System.Drawing.Color.Silver;
+            this.label_apps.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.label_apps.Location = new System.Drawing.Point(3, 83);
             this.label_apps.Name = "label_apps";
             this.label_apps.Size = new System.Drawing.Size(95, 13);
@@ -1542,7 +1542,7 @@ namespace WOTBO
             // 
             this.label_cleanup.AutoSize = true;
             this.label_cleanup.Cursor = WOTBO.UI.SystemCursors.Hand;
-            this.label_cleanup.ForeColor = System.Drawing.Color.Silver;
+            this.label_cleanup.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.label_cleanup.Location = new System.Drawing.Point(3, 103);
             this.label_cleanup.Name = "label_cleanup";
             this.label_cleanup.Size = new System.Drawing.Size(95, 13);
@@ -1566,7 +1566,7 @@ namespace WOTBO
             this.panel_dop.Controls.Add(this.checkBox_onedrive);
             this.panel_dop.Controls.Add(this.checkBox_picture_cache);
             this.panel_dop.Font = new System.Drawing.Font("Tahoma", 8.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.panel_dop.ForeColor = System.Drawing.Color.White;
+            this.panel_dop.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.panel_dop.Location = new System.Drawing.Point(991, 33);
             this.panel_dop.Name = "panel_dop";
             this.panel_dop.Size = new System.Drawing.Size(287, 250);
@@ -1629,7 +1629,7 @@ namespace WOTBO
             // 
             this.label_activate.AutoSize = true;
             this.label_activate.Cursor = WOTBO.UI.SystemCursors.Hand;
-            this.label_activate.ForeColor = System.Drawing.Color.White;
+            this.label_activate.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.label_activate.Location = new System.Drawing.Point(20, 485);
             this.label_activate.Name = "label_activate";
             this.label_activate.Size = new System.Drawing.Size(126, 13);
@@ -1642,7 +1642,7 @@ namespace WOTBO
             // 
             this.checkBox_onedrive.AutoSize = true;
             this.checkBox_onedrive.BackColor = System.Drawing.Color.Transparent;
-            this.checkBox_onedrive.ForeColor = System.Drawing.Color.White;
+            this.checkBox_onedrive.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.checkBox_onedrive.Location = new System.Drawing.Point(20, 5);
             this.checkBox_onedrive.Name = "checkBox_onedrive";
             this.checkBox_onedrive.Size = new System.Drawing.Size(118, 17);
@@ -1696,7 +1696,7 @@ namespace WOTBO
             // 
             this.label_download_24.AutoSize = true;
             this.label_download_24.Cursor = WOTBO.UI.SystemCursors.Hand;
-            this.label_download_24.ForeColor = System.Drawing.Color.White;
+            this.label_download_24.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.label_download_24.Location = new System.Drawing.Point(3, 365);
             this.label_download_24.Name = "label_download_24";
             this.label_download_24.Size = new System.Drawing.Size(147, 13);
@@ -1710,7 +1710,7 @@ namespace WOTBO
             // 
             this.label_download_16.AutoSize = true;
             this.label_download_16.Cursor = WOTBO.UI.SystemCursors.Hand;
-            this.label_download_16.ForeColor = System.Drawing.Color.White;
+            this.label_download_16.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.label_download_16.Location = new System.Drawing.Point(3, 265);
             this.label_download_16.Name = "label_download_16";
             this.label_download_16.Size = new System.Drawing.Size(99, 13);
@@ -1722,7 +1722,7 @@ namespace WOTBO
             // 
             this.label_download_10.AutoSize = true;
             this.label_download_10.Cursor = WOTBO.UI.SystemCursors.Hand;
-            this.label_download_10.ForeColor = System.Drawing.Color.White;
+            this.label_download_10.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.label_download_10.Location = new System.Drawing.Point(3, 165);
             this.label_download_10.Name = "label_download_10";
             this.label_download_10.Size = new System.Drawing.Size(61, 13);
@@ -1734,7 +1734,7 @@ namespace WOTBO
             // 
             this.label_download_9.AutoSize = true;
             this.label_download_9.Cursor = WOTBO.UI.SystemCursors.Hand;
-            this.label_download_9.ForeColor = System.Drawing.Color.White;
+            this.label_download_9.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.label_download_9.Location = new System.Drawing.Point(3, 145);
             this.label_download_9.Name = "label_download_9";
             this.label_download_9.Size = new System.Drawing.Size(64, 13);
@@ -1746,7 +1746,7 @@ namespace WOTBO
             // 
             this.label_download_7.AutoSize = true;
             this.label_download_7.Cursor = WOTBO.UI.SystemCursors.Hand;
-            this.label_download_7.ForeColor = System.Drawing.Color.White;
+            this.label_download_7.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.label_download_7.Location = new System.Drawing.Point(3, 105);
             this.label_download_7.Name = "label_download_7";
             this.label_download_7.Size = new System.Drawing.Size(50, 13);
@@ -1787,7 +1787,7 @@ namespace WOTBO
             // 
             this.label_inspector.AutoSize = true;
             this.label_inspector.Cursor = WOTBO.UI.SystemCursors.Hand;
-            this.label_inspector.ForeColor = System.Drawing.Color.White;
+            this.label_inspector.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.label_inspector.Location = new System.Drawing.Point(20, 45);
             this.label_inspector.Name = "label_inspector";
             this.label_inspector.Size = new System.Drawing.Size(142, 13);
@@ -1841,7 +1841,7 @@ namespace WOTBO
             // 
             this.checkBox_directplay.AutoSize = true;
             this.checkBox_directplay.BackColor = System.Drawing.Color.Transparent;
-            this.checkBox_directplay.ForeColor = System.Drawing.Color.White;
+            this.checkBox_directplay.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.checkBox_directplay.Location = new System.Drawing.Point(20, 65);
             this.checkBox_directplay.Name = "checkBox_directplay";
             this.checkBox_directplay.Size = new System.Drawing.Size(128, 17);
@@ -1909,7 +1909,7 @@ namespace WOTBO
             // LabelHead
             // 
             this.LabelHead.AutoSize = true;
-            this.LabelHead.ForeColor = System.Drawing.Color.Silver;
+            this.LabelHead.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.LabelHead.Location = new System.Drawing.Point(111, 10);
             this.LabelHead.Name = "LabelHead";
             this.LabelHead.Size = new System.Drawing.Size(173, 13);
@@ -1920,18 +1920,11 @@ namespace WOTBO
             // 
             // ButtonClose
             // 
-            this.ButtonClose.FlatAppearance.BorderSize = 0;
-            this.ButtonClose.FlatAppearance.MouseDownBackColor = System.Drawing.Color.FromArgb(((int)(((byte)(33)))), ((int)(((byte)(46)))), ((int)(((byte)(52)))));
-            this.ButtonClose.FlatAppearance.MouseOverBackColor = System.Drawing.Color.FromArgb(((int)(((byte)(39)))), ((int)(((byte)(52)))), ((int)(((byte)(59)))));
-            this.ButtonClose.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            this.ButtonClose.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(160)))), ((int)(((byte)(173)))), ((int)(((byte)(185)))));
             this.ButtonClose.Location = new System.Drawing.Point(357, 0);
             this.ButtonClose.Name = "ButtonClose";
             this.ButtonClose.Size = new System.Drawing.Size(33, 33);
             this.ButtonClose.TabIndex = 0;
             this.ButtonClose.TabStop = false;
-            this.ButtonClose.Text = "✖";
-            this.ButtonClose.UseVisualStyleBackColor = true;
             // 
             // PanelMain
             // 
@@ -1960,7 +1953,7 @@ namespace WOTBO
             // 
             this.label_main.AutoSize = true;
             this.label_main.Cursor = WOTBO.UI.SystemCursors.Hand;
-            this.label_main.ForeColor = System.Drawing.Color.Silver;
+            this.label_main.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.label_main.Location = new System.Drawing.Point(3, 3);
             this.label_main.Name = "label_main";
             this.label_main.Size = new System.Drawing.Size(69, 13);
@@ -1972,7 +1965,7 @@ namespace WOTBO
             // 
             this.label_site.AutoSize = true;
             this.label_site.Cursor = WOTBO.UI.SystemCursors.Hand;
-            this.label_site.ForeColor = System.Drawing.Color.Silver;
+            this.label_site.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.label_site.Location = new System.Drawing.Point(3, 183);
             this.label_site.Name = "label_site";
             this.label_site.Size = new System.Drawing.Size(45, 13);
@@ -1985,7 +1978,7 @@ namespace WOTBO
             // 
             this.label_gpu.AutoSize = true;
             this.label_gpu.Cursor = WOTBO.UI.SystemCursors.Hand;
-            this.label_gpu.ForeColor = System.Drawing.Color.Silver;
+            this.label_gpu.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.label_gpu.Location = new System.Drawing.Point(3, 43);
             this.label_gpu.Name = "label_gpu";
             this.label_gpu.Size = new System.Drawing.Size(40, 13);
@@ -1995,12 +1988,14 @@ namespace WOTBO
             // 
             // button_new
             // 
-            this.button_new.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(44)))), ((int)(((byte)(57)))), ((int)(((byte)(67)))));
-            this.button_new.FlatAppearance.BorderSize = 0;
-            this.button_new.FlatAppearance.MouseDownBackColor = System.Drawing.Color.FromArgb(((int)(((byte)(33)))), ((int)(((byte)(46)))), ((int)(((byte)(52)))));
-            this.button_new.FlatAppearance.MouseOverBackColor = System.Drawing.Color.FromArgb(((int)(((byte)(39)))), ((int)(((byte)(52)))), ((int)(((byte)(59)))));
+            this.button_new.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(42)))), ((int)(((byte)(59)))), ((int)(((byte)(77)))));
+            this.button_new.Cursor = WOTBO.UI.SystemCursors.Hand;
+            this.button_new.FlatAppearance.BorderColor = System.Drawing.Color.FromArgb(((int)(((byte)(62)))), ((int)(((byte)(86)))), ((int)(((byte)(110)))));
+            this.button_new.FlatAppearance.BorderSize = 1;
+            this.button_new.FlatAppearance.MouseDownBackColor = System.Drawing.Color.FromArgb(((int)(((byte)(33)))), ((int)(((byte)(47)))), ((int)(((byte)(62)))));
+            this.button_new.FlatAppearance.MouseOverBackColor = System.Drawing.Color.FromArgb(((int)(((byte)(52)))), ((int)(((byte)(73)))), ((int)(((byte)(94)))));
             this.button_new.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            this.button_new.ForeColor = System.Drawing.Color.Transparent;
+            this.button_new.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(230)))), ((int)(((byte)(238)))), ((int)(((byte)(246)))));
             this.button_new.Location = new System.Drawing.Point(15, 218);
             this.button_new.Name = "button_new";
             this.button_new.Size = new System.Drawing.Size(77, 23);
@@ -2015,7 +2010,7 @@ namespace WOTBO
             // 
             this.label_dop.AutoSize = true;
             this.label_dop.Cursor = WOTBO.UI.SystemCursors.Hand;
-            this.label_dop.ForeColor = System.Drawing.Color.Silver;
+            this.label_dop.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.label_dop.Location = new System.Drawing.Point(3, 63);
             this.label_dop.Name = "label_dop";
             this.label_dop.Size = new System.Drawing.Size(100, 13);
@@ -2027,7 +2022,7 @@ namespace WOTBO
             // 
             this.label_winver.Anchor = (System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left);
             this.label_winver.AutoSize = true;
-            this.label_winver.ForeColor = System.Drawing.Color.Silver;
+            this.label_winver.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(125)))), ((int)(((byte)(139)))), ((int)(((byte)(152)))));
             this.label_winver.Location = new System.Drawing.Point(3, 251);
             this.label_winver.Name = "label_winver";
             this.label_winver.Size = new System.Drawing.Size(50, 13);
@@ -2040,7 +2035,7 @@ namespace WOTBO
             // 
             this.label_progs.AutoSize = true;
             this.label_progs.Cursor = WOTBO.UI.SystemCursors.Hand;
-            this.label_progs.ForeColor = System.Drawing.Color.Silver;
+            this.label_progs.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.label_progs.Location = new System.Drawing.Point(3, 143);
             this.label_progs.Name = "label_progs";
             this.label_progs.Size = new System.Drawing.Size(95, 13);
@@ -2052,7 +2047,7 @@ namespace WOTBO
             // 
             this.label_ver.Anchor = (System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right);
             this.label_ver.AutoSize = true;
-            this.label_ver.ForeColor = System.Drawing.Color.Silver;
+            this.label_ver.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(125)))), ((int)(((byte)(139)))), ((int)(((byte)(152)))));
             this.label_ver.Location = new System.Drawing.Point(320, 253);
             this.label_ver.Name = "label_ver";
             this.label_ver.Size = new System.Drawing.Size(67, 13);
@@ -2065,7 +2060,7 @@ namespace WOTBO
             // 
             this.label_interface.AutoSize = true;
             this.label_interface.Cursor = WOTBO.UI.SystemCursors.Hand;
-            this.label_interface.ForeColor = System.Drawing.Color.Silver;
+            this.label_interface.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.label_interface.Location = new System.Drawing.Point(3, 23);
             this.label_interface.Name = "label_interface";
             this.label_interface.Size = new System.Drawing.Size(76, 13);
@@ -2077,7 +2072,7 @@ namespace WOTBO
             // 
             this.label_pc.AutoSize = true;
             this.label_pc.Cursor = WOTBO.UI.SystemCursors.Hand;
-            this.label_pc.ForeColor = System.Drawing.Color.Silver;
+            this.label_pc.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.label_pc.Location = new System.Drawing.Point(3, 163);
             this.label_pc.Name = "label_pc";
             this.label_pc.Size = new System.Drawing.Size(56, 13);
@@ -2089,7 +2084,7 @@ namespace WOTBO
             //
             this.label_settings.AutoSize = true;
             this.label_settings.Cursor = WOTBO.UI.SystemCursors.Hand;
-            this.label_settings.ForeColor = System.Drawing.Color.Silver;
+            this.label_settings.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.label_settings.Location = new System.Drawing.Point(3, 203);
             this.label_settings.Name = "label_settings";
             this.label_settings.Size = new System.Drawing.Size(60, 13);
@@ -2153,7 +2148,7 @@ namespace WOTBO
             // 
             this.label_msimode.AutoSize = true;
             this.label_msimode.Cursor = WOTBO.UI.SystemCursors.Hand;
-            this.label_msimode.ForeColor = System.Drawing.Color.White;
+            this.label_msimode.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.label_msimode.Location = new System.Drawing.Point(20, 425);
             this.label_msimode.Name = "label_msimode";
             this.label_msimode.Size = new System.Drawing.Size(54, 13);
@@ -2199,14 +2194,14 @@ namespace WOTBO
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(96F, 96F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Dpi;
-            this.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(35)))), ((int)(((byte)(44)))), ((int)(((byte)(55)))));
+            this.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(24)))), ((int)(((byte)(30)))), ((int)(((byte)(36)))));
             this.ClientSize = new System.Drawing.Size(390, 305);
             // 
             // checkBox_startupdelay
             // 
             this.checkBox_startupdelay.AutoSize = true;
             this.checkBox_startupdelay.BackColor = System.Drawing.Color.Transparent;
-            this.checkBox_startupdelay.ForeColor = System.Drawing.Color.White;
+            this.checkBox_startupdelay.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.checkBox_startupdelay.Location = new System.Drawing.Point(20, 305);
             this.checkBox_startupdelay.Name = "checkBox_startupdelay";
             this.checkBox_startupdelay.Size = new System.Drawing.Size(220, 17);
@@ -2221,7 +2216,7 @@ namespace WOTBO
             // 
             this.checkBox_mmcss.AutoSize = true;
             this.checkBox_mmcss.BackColor = System.Drawing.Color.Transparent;
-            this.checkBox_mmcss.ForeColor = System.Drawing.Color.White;
+            this.checkBox_mmcss.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.checkBox_mmcss.Location = new System.Drawing.Point(20, 325);
             this.checkBox_mmcss.Name = "checkBox_mmcss";
             this.checkBox_mmcss.Size = new System.Drawing.Size(220, 17);
@@ -2236,7 +2231,7 @@ namespace WOTBO
             // 
             this.checkBox_kbqueue.AutoSize = true;
             this.checkBox_kbqueue.BackColor = System.Drawing.Color.Transparent;
-            this.checkBox_kbqueue.ForeColor = System.Drawing.Color.White;
+            this.checkBox_kbqueue.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.checkBox_kbqueue.Location = new System.Drawing.Point(20, 345);
             this.checkBox_kbqueue.Name = "checkBox_kbqueue";
             this.checkBox_kbqueue.Size = new System.Drawing.Size(220, 17);
@@ -2251,7 +2246,7 @@ namespace WOTBO
             // 
             this.checkBox_cleancontext.AutoSize = true;
             this.checkBox_cleancontext.BackColor = System.Drawing.Color.Transparent;
-            this.checkBox_cleancontext.ForeColor = System.Drawing.Color.White;
+            this.checkBox_cleancontext.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.checkBox_cleancontext.Location = new System.Drawing.Point(20, 105);
             this.checkBox_cleancontext.Name = "checkBox_cleancontext";
             this.checkBox_cleancontext.Size = new System.Drawing.Size(220, 17);
@@ -2266,7 +2261,7 @@ namespace WOTBO
             // 
             this.checkBox_shortcut.AutoSize = true;
             this.checkBox_shortcut.BackColor = System.Drawing.Color.Transparent;
-            this.checkBox_shortcut.ForeColor = System.Drawing.Color.White;
+            this.checkBox_shortcut.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.checkBox_shortcut.Location = new System.Drawing.Point(20, 145);
             this.checkBox_shortcut.Name = "checkBox_shortcut";
             this.checkBox_shortcut.Size = new System.Drawing.Size(220, 17);
@@ -2280,7 +2275,7 @@ namespace WOTBO
             // 
             this.checkBox_drivers.AutoSize = true;
             this.checkBox_drivers.BackColor = System.Drawing.Color.Transparent;
-            this.checkBox_drivers.ForeColor = System.Drawing.Color.White;
+            this.checkBox_drivers.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.checkBox_drivers.Location = new System.Drawing.Point(20, 245);
             this.checkBox_drivers.Name = "checkBox_drivers";
             this.checkBox_drivers.Size = new System.Drawing.Size(220, 17);
@@ -2295,7 +2290,7 @@ namespace WOTBO
             // 
             this.checkBox_background.AutoSize = true;
             this.checkBox_background.BackColor = System.Drawing.Color.Transparent;
-            this.checkBox_background.ForeColor = System.Drawing.Color.White;
+            this.checkBox_background.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.checkBox_background.Location = new System.Drawing.Point(20, 265);
             this.checkBox_background.Name = "checkBox_background";
             this.checkBox_background.Size = new System.Drawing.Size(220, 17);
@@ -2310,7 +2305,7 @@ namespace WOTBO
             // 
             this.checkBox_searchweb.AutoSize = true;
             this.checkBox_searchweb.BackColor = System.Drawing.Color.Transparent;
-            this.checkBox_searchweb.ForeColor = System.Drawing.Color.White;
+            this.checkBox_searchweb.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.checkBox_searchweb.Location = new System.Drawing.Point(20, 285);
             this.checkBox_searchweb.Name = "checkBox_searchweb";
             this.checkBox_searchweb.Size = new System.Drawing.Size(220, 17);
@@ -2325,7 +2320,7 @@ namespace WOTBO
             // 
             this.checkBox_maintenance.AutoSize = true;
             this.checkBox_maintenance.BackColor = System.Drawing.Color.Transparent;
-            this.checkBox_maintenance.ForeColor = System.Drawing.Color.White;
+            this.checkBox_maintenance.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.checkBox_maintenance.Location = new System.Drawing.Point(20, 305);
             this.checkBox_maintenance.Name = "checkBox_maintenance";
             this.checkBox_maintenance.Size = new System.Drawing.Size(220, 17);
@@ -2340,7 +2335,7 @@ namespace WOTBO
             // 
             this.checkBox_sysrestore.AutoSize = true;
             this.checkBox_sysrestore.BackColor = System.Drawing.Color.Transparent;
-            this.checkBox_sysrestore.ForeColor = System.Drawing.Color.White;
+            this.checkBox_sysrestore.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.checkBox_sysrestore.Location = new System.Drawing.Point(20, 325);
             this.checkBox_sysrestore.Name = "checkBox_sysrestore";
             this.checkBox_sysrestore.Size = new System.Drawing.Size(220, 17);
@@ -2355,7 +2350,7 @@ namespace WOTBO
             // 
             this.checkBox_nagle.AutoSize = true;
             this.checkBox_nagle.BackColor = System.Drawing.Color.Transparent;
-            this.checkBox_nagle.ForeColor = System.Drawing.Color.White;
+            this.checkBox_nagle.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.checkBox_nagle.Location = new System.Drawing.Point(20, 345);
             this.checkBox_nagle.Name = "checkBox_nagle";
             this.checkBox_nagle.Size = new System.Drawing.Size(220, 17);
@@ -2370,7 +2365,7 @@ namespace WOTBO
             // 
             this.checkBox_appcompat.AutoSize = true;
             this.checkBox_appcompat.BackColor = System.Drawing.Color.Transparent;
-            this.checkBox_appcompat.ForeColor = System.Drawing.Color.White;
+            this.checkBox_appcompat.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.checkBox_appcompat.Location = new System.Drawing.Point(20, 365);
             this.checkBox_appcompat.Name = "checkBox_appcompat";
             this.checkBox_appcompat.Size = new System.Drawing.Size(220, 17);
@@ -2385,7 +2380,7 @@ namespace WOTBO
             // 
             this.checkBox_kernellatency.AutoSize = true;
             this.checkBox_kernellatency.BackColor = System.Drawing.Color.Transparent;
-            this.checkBox_kernellatency.ForeColor = System.Drawing.Color.White;
+            this.checkBox_kernellatency.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.checkBox_kernellatency.Location = new System.Drawing.Point(20, 385);
             this.checkBox_kernellatency.Name = "checkBox_kernellatency";
             this.checkBox_kernellatency.Size = new System.Drawing.Size(220, 17);
@@ -2400,7 +2395,7 @@ namespace WOTBO
             // 
             this.checkBox_gamebar.AutoSize = true;
             this.checkBox_gamebar.BackColor = System.Drawing.Color.Transparent;
-            this.checkBox_gamebar.ForeColor = System.Drawing.Color.White;
+            this.checkBox_gamebar.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.checkBox_gamebar.Location = new System.Drawing.Point(20, 85);
             this.checkBox_gamebar.Name = "checkBox_gamebar";
             this.checkBox_gamebar.Size = new System.Drawing.Size(220, 17);
@@ -2555,7 +2550,7 @@ namespace WOTBO
             // 
             this.checkBox_nvecc.AutoSize = true;
             this.checkBox_nvecc.BackColor = System.Drawing.Color.Transparent;
-            this.checkBox_nvecc.ForeColor = System.Drawing.Color.White;
+            this.checkBox_nvecc.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.checkBox_nvecc.Location = new System.Drawing.Point(20, 165);
             this.checkBox_nvecc.Name = "checkBox_nvecc";
             this.checkBox_nvecc.Size = new System.Drawing.Size(220, 17);
@@ -2580,7 +2575,7 @@ namespace WOTBO
             // 
             this.checkBox_nvhard.AutoSize = true;
             this.checkBox_nvhard.BackColor = System.Drawing.Color.Transparent;
-            this.checkBox_nvhard.ForeColor = System.Drawing.Color.White;
+            this.checkBox_nvhard.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.checkBox_nvhard.Location = new System.Drawing.Point(20, 185);
             this.checkBox_nvhard.Name = "checkBox_nvhard";
             this.checkBox_nvhard.Size = new System.Drawing.Size(220, 17);
@@ -2605,7 +2600,7 @@ namespace WOTBO
             // 
             this.checkBox_nvtelemetry.AutoSize = true;
             this.checkBox_nvtelemetry.BackColor = System.Drawing.Color.Transparent;
-            this.checkBox_nvtelemetry.ForeColor = System.Drawing.Color.White;
+            this.checkBox_nvtelemetry.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.checkBox_nvtelemetry.Location = new System.Drawing.Point(20, 205);
             this.checkBox_nvtelemetry.Name = "checkBox_nvtelemetry";
             this.checkBox_nvtelemetry.Size = new System.Drawing.Size(220, 17);
@@ -2630,7 +2625,7 @@ namespace WOTBO
             // 
             this.checkBox_ipilatency.AutoSize = true;
             this.checkBox_ipilatency.BackColor = System.Drawing.Color.Transparent;
-            this.checkBox_ipilatency.ForeColor = System.Drawing.Color.White;
+            this.checkBox_ipilatency.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.checkBox_ipilatency.Location = new System.Drawing.Point(20, 365);
             this.checkBox_ipilatency.Name = "checkBox_ipilatency";
             this.checkBox_ipilatency.Size = new System.Drawing.Size(220, 17);
@@ -2655,7 +2650,7 @@ namespace WOTBO
             // 
             this.checkBox_sleepstudy.AutoSize = true;
             this.checkBox_sleepstudy.BackColor = System.Drawing.Color.Transparent;
-            this.checkBox_sleepstudy.ForeColor = System.Drawing.Color.White;
+            this.checkBox_sleepstudy.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.checkBox_sleepstudy.Location = new System.Drawing.Point(20, 405);
             this.checkBox_sleepstudy.Name = "checkBox_sleepstudy";
             this.checkBox_sleepstudy.Size = new System.Drawing.Size(220, 17);
@@ -2680,7 +2675,7 @@ namespace WOTBO
             // 
             this.checkBox_vbs.AutoSize = true;
             this.checkBox_vbs.BackColor = System.Drawing.Color.Transparent;
-            this.checkBox_vbs.ForeColor = System.Drawing.Color.White;
+            this.checkBox_vbs.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.checkBox_vbs.Location = new System.Drawing.Point(20, 385);
             this.checkBox_vbs.Name = "checkBox_vbs";
             this.checkBox_vbs.Size = new System.Drawing.Size(220, 17);
@@ -2705,7 +2700,7 @@ namespace WOTBO
             // 
             this.checkBox_searchindex.AutoSize = true;
             this.checkBox_searchindex.BackColor = System.Drawing.Color.Transparent;
-            this.checkBox_searchindex.ForeColor = System.Drawing.Color.White;
+            this.checkBox_searchindex.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.checkBox_searchindex.Location = new System.Drawing.Point(20, 405);
             this.checkBox_searchindex.Name = "checkBox_searchindex";
             this.checkBox_searchindex.Size = new System.Drawing.Size(220, 17);
@@ -2730,7 +2725,7 @@ namespace WOTBO
             // 
             this.checkBox_telemetry.AutoSize = true;
             this.checkBox_telemetry.BackColor = System.Drawing.Color.Transparent;
-            this.checkBox_telemetry.ForeColor = System.Drawing.Color.White;
+            this.checkBox_telemetry.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.checkBox_telemetry.Location = new System.Drawing.Point(20, 425);
             this.checkBox_telemetry.Name = "checkBox_telemetry";
             this.checkBox_telemetry.Size = new System.Drawing.Size(220, 17);
@@ -2755,7 +2750,7 @@ namespace WOTBO
             // 
             this.checkBox_widgets.AutoSize = true;
             this.checkBox_widgets.BackColor = System.Drawing.Color.Transparent;
-            this.checkBox_widgets.ForeColor = System.Drawing.Color.White;
+            this.checkBox_widgets.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
             this.checkBox_widgets.Location = new System.Drawing.Point(20, 445);
             this.checkBox_widgets.Name = "checkBox_widgets";
             this.checkBox_widgets.Size = new System.Drawing.Size(220, 17);
@@ -2863,7 +2858,7 @@ namespace WOTBO
 
         private System.Windows.Forms.Panel PanelMain;
         private System.Windows.Forms.Panel PanelHead;
-        private System.Windows.Forms.Button ButtonClose;
+        private WOTBO.UI.WindowCloseButton ButtonClose;
         private System.Windows.Forms.Label LabelHead;
         private System.Windows.Forms.Label label_interface;
         private System.Windows.Forms.Label label_winver;

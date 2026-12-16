@@ -51,5 +51,55 @@ namespace WOTBO.UI
             form.Paint += OnPaint;
             form.Invalidate();
         }
+
+        /// <summary>
+        /// Оформление основного окна в стиле вспомогательных окон WOTBO:
+        /// градиентная шапка с нижней линией и тёмный фон содержимого.
+        /// </summary>
+        public static void ApplyThemed(Form form)
+        {
+            if (form == null) throw new ArgumentNullException(nameof(form));
+            form.Paint -= PaintThemed;
+            form.Paint += PaintThemed;
+            form.Invalidate();
+        }
+
+        private static void PaintThemed(object sender, PaintEventArgs e)
+        {
+            Form form = sender as Form;
+            if (form == null || form.ClientRectangle == Rectangle.Empty)
+            {
+                return;
+            }
+
+            Rectangle bounds = form.ClientRectangle;
+            int header = HeaderHeight > 0
+                ? Math.Min(bounds.Height, (int)Math.Round(HeaderHeight))
+                : Math.Min(bounds.Height, (int)Math.Round(bounds.Height * 0.106f));
+
+            using (var body = new SolidBrush(LogTheme.WindowBackColor))
+            {
+                e.Graphics.FillRectangle(body, bounds);
+            }
+
+            if (header <= 0)
+            {
+                return;
+            }
+
+            using (var headerBrush = new LinearGradientBrush(
+                new Rectangle(0, 0, Math.Max(1, bounds.Width), header),
+                LogTheme.HeaderTopColor,
+                LogTheme.HeaderBottomColor,
+                LinearGradientMode.Vertical))
+            {
+                e.Graphics.FillRectangle(headerBrush, 0, 0, bounds.Width, header);
+            }
+
+            using (var line = new Pen(LogTheme.HeaderBorderColor))
+            {
+                e.Graphics.DrawLine(line, 0, header - 1, bounds.Width, header - 1);
+            }
+        }
     }
 }

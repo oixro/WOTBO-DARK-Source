@@ -39,7 +39,7 @@ namespace WOTBO
                 Name = "checkBox_tooltips",
                 Text = "Показывать описание твика при наведении",
                 AutoSize = true,
-                ForeColor = Color.White,
+                ForeColor = LogTheme.TextColor,
                 BackColor = Color.Transparent,
                 Location = new Point(Dpi.Px(20), Dpi.Px(50)),
                 Font = panel_ui_1.Font,
@@ -73,7 +73,7 @@ namespace WOTBO
                 Name = "checkBox_tweak_tooltips",
                 Text = "Показывать подсказки о применённых твиках",
                 AutoSize = true,
-                ForeColor = Color.White,
+                ForeColor = LogTheme.TextColor,
                 BackColor = Color.Transparent,
                 Location = new Point(Dpi.Px(20), Dpi.Px(70)),
                 Font = panel_ui_1.Font,
@@ -910,7 +910,7 @@ namespace WOTBO
                 // Ничего не скрываем и не двигаем: на чужой карте строки
                 // остаются на местах, просто выключены.
                 label_inspector.Enabled = false;
-                label_inspector.ForeColor = Color.FromArgb(120, 130, 140);
+                label_inspector.ForeColor = LogTheme.MutedColor;
                 label_inspector.Cursor = Cursors.Default;
                 checkBox_ansel.Enabled = false;
                 checkBox_dopNVIDIA_tweaks.Enabled = false;

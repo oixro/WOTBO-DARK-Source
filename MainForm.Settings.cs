@@ -99,7 +99,7 @@ namespace WOTBO
                 AutoSize = true,
                 BackColor = Color.Transparent,
                 Checked = AppSettings.RememberLastTab,
-                ForeColor = Color.White,
+                ForeColor = LogTheme.TextColor,
                 Font = panel_ui_1.Font,
                 Location = new Point(Dpi.Px(20), Dpi.Px(90)),
                 Name = "settings_remember_tab",
@@ -120,6 +120,7 @@ namespace WOTBO
             panel_settings.Controls.Add(CreateSettingsHeader("Журнал", 120));
 
             settingsLogsButton = CreateSettingsButton("Открыть журнал", 140, 170);
+            LogTheme.StyleActionButton(settingsLogsButton, true);
             settingsLogsButton.Name = "settings_logs";
             toolTip1.SetToolTip(settingsLogsButton, "Открыть журнал WOTBO (F12)");
             settingsLogsButton.Click += delegate
@@ -134,7 +135,7 @@ namespace WOTBO
             {
                 AutoSize = true,
                 BackColor = Color.Transparent,
-                ForeColor = Color.White,
+                ForeColor = LogTheme.TextColor,
                 Font = panel_ui_1.Font,
                 Location = new Point(Dpi.Px(20), Dpi.Px(170)),
                 Name = "settings_log_size_label",
@@ -189,6 +190,7 @@ namespace WOTBO
             panel_settings.Controls.Add(settingsChannelBetaButton);
 
             settingsBetaButton = CreateSettingsButton("Обновиться до beta версии", 266, 190);
+            LogTheme.StyleActionButton(settingsBetaButton, true);
             settingsBetaButton.Name = "settings_beta";
             toolTip1.SetToolTip(
                 settingsBetaButton,
@@ -202,7 +204,7 @@ namespace WOTBO
             {
                 AutoSize = true,
                 BackColor = Color.Transparent,
-                ForeColor = Color.White,
+                ForeColor = LogTheme.TextColor,
                 Font = panel_ui_1.Font,
                 Location = new Point(Dpi.Px(20), Dpi.Px(320)),
                 Name = "settings_scale_label",
@@ -214,7 +216,7 @@ namespace WOTBO
             {
                 AutoSize = true,
                 BackColor = Color.Transparent,
-                ForeColor = Color.FromArgb(170, 184, 198),
+                ForeColor = LogTheme.MutedColor,
                 Font = panel_ui_1.Font,
                 Location = new Point(Dpi.Px(20), Dpi.Px(336)),
                 Name = "settings_scale_info",
@@ -259,7 +261,7 @@ namespace WOTBO
             {
                 AutoSize = true,
                 BackColor = Color.Transparent,
-                ForeColor = Color.FromArgb(150, 170, 188),
+                ForeColor = LogTheme.MutedColor,
                 Font = new Font(panel_ui_1.Font, FontStyle.Bold),
                 Location = new Point(Dpi.Px(20), Dpi.Px(top)),
                 Text = text,
@@ -304,13 +306,7 @@ namespace WOTBO
 
         private static void StyleSettingsToggle(Button button, bool selected)
         {
-            button.BackColor = selected ? Color.FromArgb(52, 78, 104) : Color.FromArgb(44, 57, 67);
-            button.ForeColor = selected ? Color.White : Color.FromArgb(205, 214, 223);
-            button.FlatAppearance.BorderSize = selected ? 1 : 0;
-            button.FlatAppearance.BorderColor = Color.FromArgb(91, 127, 160);
-            button.FlatAppearance.MouseOverBackColor = selected
-                ? Color.FromArgb(64, 95, 126)
-                : Color.FromArgb(39, 52, 59);
+            LogTheme.StyleToggleButton(button, selected);
             button.Invalidate();
         }
 
@@ -318,20 +314,13 @@ namespace WOTBO
         {
             var button = new Button
             {
-                BackColor = Color.FromArgb(44, 57, 67),
-                Cursor = SystemCursors.Hand,
-                FlatStyle = FlatStyle.Flat,
                 Font = panel_ui_1.Font,
-                ForeColor = Color.White,
                 Location = new Point(Dpi.Px(20), Dpi.Px(top)),
                 Size = new Size(Dpi.Px(width), Dpi.Px(25)),
                 TabStop = false,
                 Text = text,
-                UseVisualStyleBackColor = false,
             };
-            button.FlatAppearance.BorderSize = 0;
-            button.FlatAppearance.MouseOverBackColor = Color.FromArgb(39, 52, 59);
-            button.FlatAppearance.MouseDownBackColor = Color.FromArgb(33, 46, 52);
+            LogTheme.StyleActionButton(button, false);
             return button;
         }
 
@@ -695,7 +684,7 @@ namespace WOTBO
             if (checkBox != null)
             {
                 checkBox.BackColor = Color.Transparent;
-                checkBox.ForeColor = Color.White;
+                checkBox.ForeColor = LogTheme.TextColor;
             }
 
             panel_settings.Controls.Add(control);
