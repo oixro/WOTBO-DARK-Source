@@ -207,7 +207,7 @@ namespace WOTBO.Services.Network
             text.AppendLine("  if ($actual -ne $hash.ToLowerInvariant()) { throw \"hash mismatch: $actual\" }");
             text.AppendLine("  if ($hasChange -and (Test-Path -LiteralPath $changeFile)) { Copy-Item -LiteralPath $changeFile -Destination (Join-Path (Split-Path -Parent $target) 'lastchange.json') -Force }");
             text.AppendLine("  Start-Process -FilePath $target -WorkingDirectory (Split-Path -Parent $target)");
-            text.AppendLine("  Remove-Item -LiteralPath $scriptDir -Recurse -Force -ErrorAction SilentlyContinue");
+            text.AppendLine("  Start-Process -FilePath 'cmd.exe' -ArgumentList ('/c ping -n 2 127.0.0.1 >nul & rmdir /s /q \"' + $scriptDir + '\"') -WorkingDirectory (Split-Path -Parent $scriptDir) -WindowStyle Hidden");
             text.AppendLine("} catch {");
             text.AppendLine("  try { if (Test-Path -LiteralPath $backup) { Copy-Item -LiteralPath $backup -Destination $target -Force } } catch {}");
             text.AppendLine("  try { $_ | Out-String | Set-Content -LiteralPath $log -Encoding UTF8 } catch {}");
