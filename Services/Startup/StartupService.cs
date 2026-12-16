@@ -37,8 +37,6 @@ namespace WOTBO.Services.Startup
 
         public RegistryHive Hive { get; set; }
 
-        public RegistryView View { get; set; }
-
         public string ApprovedKey { get; set; }
 
         public string ValueName { get; set; }
@@ -88,9 +86,9 @@ namespace WOTBO.Services.Startup
                 var entries = new List<StartupEntry>();
 
                 ReadRunKey(entries, RegistryHive.CurrentUser, RegistryView.Default, RunPath, StartupLocation.HkcuRun, "Run");
-                ReadRunKey(entries, RegistryHive.LocalMachine, RegistryView.Default, RunPath, StartupLocation.HklmRun, "Run");
+                ReadRunKey(entries, RegistryHive.LocalMachine, RegistryView.Registry64, RunPath, StartupLocation.HklmRun, "Run");
                 ReadRunKey(entries, RegistryHive.CurrentUser, RegistryView.Default, RunOncePath, StartupLocation.HkcuRunOnce, "RunOnce");
-                ReadRunKey(entries, RegistryHive.LocalMachine, RegistryView.Default, RunOncePath, StartupLocation.HklmRunOnce, "RunOnce");
+                ReadRunKey(entries, RegistryHive.LocalMachine, RegistryView.Registry64, RunOncePath, StartupLocation.HklmRunOnce, "RunOnce");
                 ReadRunKey(entries, RegistryHive.LocalMachine, RegistryView.Registry32, RunPath, StartupLocation.HklmRun32, "Run32");
                 ReadRunKey(entries, RegistryHive.LocalMachine, RegistryView.Registry32, RunOncePath, StartupLocation.HklmRunOnce32, "RunOnce32");
 
@@ -148,7 +146,7 @@ namespace WOTBO.Services.Startup
             try
             {
                 string path = ApprovedPath + "\\" + entry.ApprovedKey;
-                using (RegistryKey root = RegistryKey.OpenBaseKey(entry.Hive, RegistryView.Default))
+                using (RegistryKey root = RegistryKey.OpenBaseKey(entry.Hive, ApprovedView(entry.Hive)))
                 using (RegistryKey key = root.CreateSubKey(path))
                 {
                     if (key == null)
@@ -397,7 +395,6 @@ namespace WOTBO.Services.Startup
                             Location = HiveName(hive) + "\\" + path,
                             Kind = kind,
                             Hive = hive,
-                            View = RegistryView.Default,
                             ApprovedKey = approvedKey,
                             ValueName = name,
                             Enabled = ReadEnabled(hive, approvedKey, name),
@@ -438,7 +435,6 @@ namespace WOTBO.Services.Startup
                             : "Папка автозагрузки",
                         Kind = kind,
                         Hive = hive,
-                        View = RegistryView.Default,
                         ApprovedKey = "StartupFolder",
                         ValueName = name,
                         Enabled = ReadEnabled(hive, "StartupFolder", name),
@@ -455,7 +451,7 @@ namespace WOTBO.Services.Startup
         {
             try
             {
-                using (RegistryKey root = RegistryKey.OpenBaseKey(hive, RegistryView.Default))
+                using (RegistryKey root = RegistryKey.OpenBaseKey(hive, ApprovedView(hive)))
                 using (RegistryKey key = root.OpenSubKey(ApprovedPath + "\\" + approvedKey))
                 {
                     byte[] data = key == null ? null : key.GetValue(valueName) as byte[];
@@ -471,6 +467,18 @@ namespace WOTBO.Services.Startup
             {
                 return true;
             }
+        }
+
+        /// <summary>
+        /// StartupApproved для HKLM всегда читается/пишется в 64-битном
+        /// представлении (как это делает Диспетчер задач), даже для записи
+        /// Run32: маркер не дублируется в WOW6432Node.
+        /// </summary>
+        private static RegistryView ApprovedView(RegistryHive hive)
+        {
+            return hive == RegistryHive.LocalMachine
+                ? RegistryView.Registry64
+                : RegistryView.Default;
         }
 
         private static string HiveName(RegistryHive hive)
