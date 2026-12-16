@@ -262,7 +262,7 @@ namespace WOTBO
                 LoadSystemInfoAsync();
                 long pcInfoMs = watch.ElapsedMilliseconds;
 
-                // Единый гейт стартового Detect: «Применить», F11 и стрелки
+                // Единый гейт стартового Detect: «Применить» и стрелки
                 // отката недоступны, пока все проверки не завершатся.
                 BeginDetectPhase();
                 TrackDetect("detect-all", DetectAllTweaks());
