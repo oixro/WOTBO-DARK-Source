@@ -96,9 +96,8 @@ namespace WOTBO
         private PictureBox back_gpu_10;
 
         private const int MinWindowWidth = 390;
-        // 305 px не хватало: пункт «Настройки» в левом меню касался
-        // кнопки «Применить» (её верх на 52 px выше низа панели).
-        private const int DefaultWindowHeight = 340;
+        // Стандартная высота окна в единицах 96 DPI.
+        private const int DefaultWindowHeight = 550;
 
         public static class SysFolder
         {
