@@ -64,6 +64,7 @@ namespace WOTBO
         private System.Windows.Forms.Timer _closeFadeTimer;
         private readonly Stopwatch _closeFadeClock = new Stopwatch();
         private double _closeFadeFrom;
+        private bool _closeConfirmed;
         private bool _detectionInProgress;
         private int _pendingDetects;
         private readonly List<string> _failedDetectTweaks = new List<string>();
@@ -360,7 +361,7 @@ namespace WOTBO
             WindowDragBehavior.Attach(new List<Control> { PanelHead, LabelHead, logo });
             #endregion
             #region плавное закрытие + окраска формы
-            ButtonClose.Click += (s, a) => BeginCloseFade();
+            ButtonClose.Click += (s, a) => Close();
             FormPainter.HeaderHeight = Dpi.Scale(this, 36);
             FormPainter.Apply(this, Color.FromArgb(44, 57, 67), Color.FromArgb(35, 44, 55)); //old
             Size = new Size(
@@ -861,6 +862,28 @@ namespace WOTBO
         {
             if (!_closeReady && e.CloseReason != CloseReason.WindowsShutDown)
             {
+                if (e.CloseReason == CloseReason.UserClosing
+                    && IsMutationInProgress
+                    && !_closeConfirmed)
+                {
+                    DialogResult answer = MessageBox.Show(
+                        this,
+                        "Идёт процесс применения. Точно закрыть?",
+                        "WOTBO",
+                        MessageBoxButtons.YesNo,
+                        MessageBoxIcon.Warning,
+                        MessageBoxDefaultButton.Button2);
+                    if (answer != DialogResult.Yes)
+                    {
+                        e.Cancel = true;
+                        return;
+                    }
+
+                    // Подтверждение уже получено: следующий FormClosing после
+                    // fade не должен спрашивать повторно.
+                    _closeConfirmed = true;
+                }
+
                 e.Cancel = true;
                 BeginCloseFade();
                 return;
