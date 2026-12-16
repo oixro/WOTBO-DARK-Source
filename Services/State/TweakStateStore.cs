@@ -115,7 +115,8 @@ namespace WOTBO.Services.State
         {
             string path = BackupKeyPath(tweakId);
             object applied = _registry.GetValue(RegistryHive.CurrentUser, path, "applied");
-            if (applied != null && Convert.ToInt32(applied, CultureInfo.InvariantCulture) == 1)
+            int appliedNumber;
+            if (RegistryValueConvert.TryToInt32(applied, out appliedNumber) && appliedNumber == 1)
             {
                 return true;
             }
@@ -124,7 +125,11 @@ namespace WOTBO.Services.State
             if (LegacyFlags.TryGetValue(tweakId, out legacy))
             {
                 RegistryValueSnapshot old = _registry.ReadValue(RegistryHive.CurrentUser, RootPath, legacy.Name);
-                if (old.Exists && (legacy.ExistsOnly || Convert.ToInt32(old.Data, CultureInfo.InvariantCulture) == 1))
+                int legacyNumber;
+                bool legacyApplied = old.Exists
+                    && (legacy.ExistsOnly
+                        || (RegistryValueConvert.TryToInt32(old.Data, out legacyNumber) && legacyNumber == 1));
+                if (legacyApplied)
                 {
                     _log.Info(LogCategory, $"миграция старого флага {legacy.Name} -> {tweakId}");
                     MarkApplied(tweakId, null);
@@ -145,20 +150,19 @@ namespace WOTBO.Services.State
                 // Сохраняем существующий бэкап: MarkApplied(null) его не затирает.
                 MarkApplied(tweakId, null);
             }
-            else if (!applied && IsApplied(tweakId))
+            else if (!applied && (IsApplied(tweakId) || HasBackup(tweakId)))
             {
-                // Не удаляем бэкап: твик мог быть сброшен вручную или неверно
-                // определён. Снимаем только флаг applied, данные остаются.
+                // Фактическое состояние — NotApplied. Старый бэкап мог быть
+                // снят вручную или устарел: удаляем его, чтобы следующее
+                // применение сохранило актуальное «до».
                 try
                 {
-                    _registry.WriteValue(RegistryHive.CurrentUser, BackupKeyPath(tweakId), "applied", 0);
-                    DeleteLegacyFlag(tweakId);
-                    NotifyChanged(tweakId);
-                    _log.Warn(LogCategory, $"состояние {tweakId} снято: Detect = NotApplied, бэкап сохранён");
+                    Remove(tweakId);
+                    _log.Warn(LogCategory, $"состояние и бэкап {tweakId} удалены: Detect = NotApplied");
                 }
                 catch (Exception ex)
                 {
-                    _log.Error(LogCategory, $"не удалось снять состояние {tweakId}", ex);
+                    _log.Error(LogCategory, $"не удалось удалить состояние {tweakId}", ex);
                 }
             }
         }

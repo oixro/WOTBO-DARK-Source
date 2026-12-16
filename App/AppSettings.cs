@@ -1,5 +1,6 @@
 using System;
 using Microsoft.Win32;
+using WOTBO.Services.Registry;
 
 namespace WOTBO.App
 {
@@ -11,6 +12,24 @@ namespace WOTBO.App
     {
         private const string RootPath = WOTBO.Services.Registry.RegistryPaths.AppRoot;
 
+        private static bool ReadBool(string name, bool defaultValue)
+        {
+            object value = AppServices.Registry.GetValue(
+                RegistryHive.CurrentUser,
+                RootPath,
+                name);
+
+            if (value == null)
+            {
+                return defaultValue;
+            }
+
+            int number;
+            return RegistryValueConvert.TryToInt32(value, out number)
+                ? number == 1
+                : defaultValue;
+        }
+
         /// <summary>
         /// Анимация переключения разделов WOTBO. По умолчанию включена.
         /// Это обычная настройка, а не твик Windows.
@@ -19,12 +38,7 @@ namespace WOTBO.App
         {
             get
             {
-                object value = AppServices.Registry.GetValue(
-                    RegistryHive.CurrentUser,
-                    RootPath,
-                    WOTBO.Services.Registry.RegistryPaths.AnimationsEnabled);
-
-                return value == null || Convert.ToInt32(value) == 1;
+                return ReadBool(WOTBO.Services.Registry.RegistryPaths.AnimationsEnabled, true);
             }
             set
             {
@@ -44,12 +58,7 @@ namespace WOTBO.App
         {
             get
             {
-                object value = AppServices.Registry.GetValue(
-                    RegistryHive.CurrentUser,
-                    RootPath,
-                    WOTBO.Services.Registry.RegistryPaths.Tooltips);
-
-                return value == null || Convert.ToInt32(value) == 1;
+                return ReadBool(WOTBO.Services.Registry.RegistryPaths.Tooltips, true);
             }
             set
             {
@@ -75,7 +84,7 @@ namespace WOTBO.App
                     WOTBO.Services.Registry.RegistryPaths.WindowHeight);
 
                 int height;
-                return value != null && int.TryParse(Convert.ToString(value), out height) && height > 0
+                return RegistryValueConvert.TryToInt32(value, out height) && height > 0
                     ? height
                     : 0;
             }
@@ -97,12 +106,7 @@ namespace WOTBO.App
         {
             get
             {
-                object value = AppServices.Registry.GetValue(
-                    RegistryHive.CurrentUser,
-                    RootPath,
-                    WOTBO.Services.Registry.RegistryPaths.BetaChannel);
-
-                return value != null && Convert.ToInt32(value) == 1;
+                return ReadBool(WOTBO.Services.Registry.RegistryPaths.BetaChannel, false);
             }
             set
             {
@@ -121,12 +125,7 @@ namespace WOTBO.App
         {
             get
             {
-                object value = AppServices.Registry.GetValue(
-                    RegistryHive.CurrentUser,
-                    RootPath,
-                    WOTBO.Services.Registry.RegistryPaths.TweakTooltips);
-
-                return value != null && Convert.ToInt32(value) == 1;
+                return ReadBool(WOTBO.Services.Registry.RegistryPaths.TweakTooltips, false);
             }
             set
             {
@@ -152,7 +151,7 @@ namespace WOTBO.App
                     WOTBO.Services.Registry.RegistryPaths.LogMaxMb);
 
                 int mb;
-                if (value == null || !int.TryParse(Convert.ToString(value), out mb))
+                if (!RegistryValueConvert.TryToInt32(value, out mb))
                 {
                     return DefaultLogMaxMb;
                 }
@@ -203,12 +202,7 @@ namespace WOTBO.App
         {
             get
             {
-                object value = AppServices.Registry.GetValue(
-                    RegistryHive.CurrentUser,
-                    RootPath,
-                    WOTBO.Services.Registry.RegistryPaths.RememberLastTab);
-
-                return value == null || Convert.ToInt32(value) == 1;
+                return ReadBool(WOTBO.Services.Registry.RegistryPaths.RememberLastTab, true);
             }
             set
             {
@@ -234,7 +228,7 @@ namespace WOTBO.App
                     WOTBO.Services.Registry.RegistryPaths.UiScale);
 
                 int percent;
-                if (value == null || !int.TryParse(Convert.ToString(value), out percent))
+                if (!RegistryValueConvert.TryToInt32(value, out percent))
                 {
                     return DefaultUiScalePercent;
                 }

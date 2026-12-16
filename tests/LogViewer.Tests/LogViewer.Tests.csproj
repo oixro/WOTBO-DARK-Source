@@ -14,6 +14,7 @@
     <Compile Include="../../App/Logging/AppLogger.cs" Link="App/Logging/AppLogger.cs" />
     <Compile Include="../../Services/Network/BetaUpdateService.cs" Link="Services/Network/BetaUpdateService.cs" />
     <Compile Include="../../Services/Network/INetworkService.cs" Link="Services/Network/INetworkService.cs" />
+    <Compile Include="../../Services/Registry/RegistryValueConvert.cs" Link="Services/Registry/RegistryValueConvert.cs" />
     <Compile Include="../../Services/Logging/LogEntry.cs" Link="Services/Logging/LogEntry.cs" />
     <Compile Include="../../Services/Logging/LogStore.cs" Link="Services/Logging/LogStore.cs" />
     <Compile Include="../../Services/Logging/LogFilter.cs" Link="Services/Logging/LogFilter.cs" />

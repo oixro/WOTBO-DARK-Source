@@ -8,6 +8,7 @@ using System.Text;
 using WOTBO.App.Logging;
 using WOTBO.Services.Logging;
 using WOTBO.Services.Network;
+using WOTBO.Services.Registry;
 
 internal static class Program
 {
@@ -58,6 +59,8 @@ internal static class Program
         Run("log viewer args read path", LogViewerArgsReadPath);
         Run("log viewer args detect switch case-insensitively", LogViewerArgsDetectSwitch);
         Run("log viewer args fallback when path missing", LogViewerArgsFallback);
+        Run("registry value convert accepts integers and numeric strings", RegistryValueConvertAcceptsNumbers);
+        Run("registry value convert rejects invalid values", RegistryValueConvertRejectsInvalid);
 
         Console.WriteLine();
         Console.WriteLine("Passed: " + _passed + ", failed: " + _failed);
@@ -917,6 +920,29 @@ internal static class Program
             @"C:\Temp\default.log",
             LogViewerArguments.GetLogFilePath(new[] { "WOTBO.exe", "--log-viewer" }, @"C:\Temp\default.log"),
             "fallback path");
+    }
+
+    private static void RegistryValueConvertAcceptsNumbers()
+    {
+        int value;
+        AssertTrue(RegistryValueConvert.TryToInt32(1, out value) && value == 1, "int");
+        AssertTrue(RegistryValueConvert.TryToInt32("1", out value) && value == 1, "numeric string");
+        AssertTrue(RegistryValueConvert.TryToInt32((uint)2, out value) && value == 2, "uint");
+        AssertTrue(RegistryValueConvert.TryToInt32((long)3, out value) && value == 3, "long");
+        AssertTrue(RegistryValueConvert.TryToInt32((short)-4, out value) && value == -4, "short");
+        AssertTrue(RegistryValueConvert.TryToInt32((ushort)5, out value) && value == 5, "ushort");
+        AssertTrue(RegistryValueConvert.TryToInt32((byte)6, out value) && value == 6, "byte");
+    }
+
+    private static void RegistryValueConvertRejectsInvalid()
+    {
+        int value;
+        AssertTrue(!RegistryValueConvert.TryToInt32("abc", out value), "garbage");
+        AssertTrue(!RegistryValueConvert.TryToInt32(new byte[] { 1, 2 }, out value), "byte[]");
+        AssertTrue(!RegistryValueConvert.TryToInt32(null, out value), "null");
+        AssertTrue(!RegistryValueConvert.TryToInt32(uint.MaxValue, out value), "uint overflow");
+        AssertTrue(!RegistryValueConvert.TryToInt32(long.MaxValue, out value), "long overflow");
+        AssertTrue(!RegistryValueConvert.TryToInt32("   ", out value), "blank");
     }
 
     private sealed class FakeNetwork : INetworkService

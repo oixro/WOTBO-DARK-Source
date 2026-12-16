@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Microsoft.Win32;
+using WOTBO.Services.Registry;
 
 namespace WOTBO.Services.Tweaks
 {
@@ -64,7 +65,11 @@ namespace WOTBO.Services.Tweaks
             switch (Kind)
             {
                 case RegistryValueKind.DWord:
-                    return Convert.ToInt32(current) == Convert.ToInt32(Value);
+                    int actual;
+                    int expected;
+                    return RegistryValueConvert.TryToInt32(current, out actual)
+                        && RegistryValueConvert.TryToInt32(Value, out expected)
+                        && actual == expected;
 
                 case RegistryValueKind.Binary:
                     var left = current as byte[];
