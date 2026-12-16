@@ -59,8 +59,14 @@ UpdateInfo update = await AppServices.Updates.CheckAsync(curver);
 
 Версии сравниваются через `System.Version` (`2.9` < `2.10`), строка
 нормализуется: обрезаются пробелы и ведущая `v`.
-UI по-прежнему показывает `MessageBox`, пишет `lastchange.json` и запускает
-команду обновления.
+UI показывает `MessageBox`, а `UpdateCoordinator` готовит новый exe в
+уникальной папке `%TEMP%\wotbo-update-*`, проверяет PE и SHA-256 и запускает
+`update.ps1` (PowerShell). Скрипт ждёт выхода родителя, закрывает оставшиеся
+процессы WOTBO, копирует новый exe с повтором, сверяет SHA-256, кладёт
+`lastchange.json` рядом с установленным exe и при ошибке возвращает `.bak`.
+При сбое в папке остаётся `error.txt` — при следующем запуске WOTBO покажет
+его и удалит. После успеха временная папка удаляется. Загрузки в
+`NetworkService` и `DownloadForm` идут через `TimeoutWebClient` с таймаутом.
 
 ## Последние версии программ
 
@@ -116,4 +122,5 @@ smartctl.exe          main.mmagent
 
 ## Что осталось
 
-- `DownloadService` с прогрессом и отменой — по мере необходимости.
+- `DownloadService` с прогрессом и отменой уже есть в `UI/DownloadForm`;
+  отдельный сервис — по мере необходимости.

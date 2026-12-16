@@ -53,7 +53,12 @@ HKCU\Software\oixro\wotbo\Backups\<tweak-id>
 с `TweakStateStore`:
 
 - `Detect == Applied`, а состояния нет → `MarkApplied`;
-- `Detect != Applied`, а состояние есть → `Remove`.
+- `Detect != Applied`, а состояние или бэкап есть → `Remove` (устаревший
+  бэкап удаляется, чтобы следующее применение сохранило актуальное «до»).
+
+Значения реестра разбираются безопасно (`RegistryValueConvert.TryToInt32`):
+строка не-числа или `byte[]` вместо DWORD не роняет проверку, а считается
+несовпадением.
 
 Отдельного полного прохода по всем 88 твикам нет: дорогие проверки
 (`gpu.directplay`, `gpu.ansel`) не запускаются, пока не нужны.
