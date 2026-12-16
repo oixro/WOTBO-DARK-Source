@@ -183,6 +183,28 @@ namespace WOTBO.Services.Defender
             catch
             {
             }
+
+            try
+            {
+                if (File.Exists(DefenderPaths.ServiceExe))
+                {
+                    File.Delete(DefenderPaths.ServiceExe);
+                }
+            }
+            catch
+            {
+            }
+
+            try
+            {
+                if (File.Exists(DefenderPaths.AppPathFile))
+                {
+                    File.Delete(DefenderPaths.AppPathFile);
+                }
+            }
+            catch
+            {
+            }
         }
 
         public static string ReadPhase()

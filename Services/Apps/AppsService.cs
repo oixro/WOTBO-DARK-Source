@@ -71,6 +71,8 @@ namespace WOTBO.Services.Apps
             // Windows отдаёт OEM-кодировку, и кириллица превращалась в "?".
             string escapedOutput = outputFile.Replace("'", "''");
 
+            try
+            {
             File.WriteAllText(
                 script,
                 "$start = Get-StartApps\r\n"
@@ -155,6 +157,23 @@ namespace WOTBO.Services.Apps
                 "найдено приложений: " + result.Count
                 + " за " + watch.ElapsedMilliseconds + " мс");
             return result;
+            }
+            finally
+            {
+                TryDeleteFile(script);
+                TryDeleteFile(outputFile);
+            }
+        }
+
+        private static void TryDeleteFile(string path)
+        {
+            try
+            {
+                if (!string.IsNullOrEmpty(path) && File.Exists(path)) File.Delete(path);
+            }
+            catch
+            {
+            }
         }
 
         public async Task<bool> RemoveAsync(AppPackage app)

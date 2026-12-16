@@ -226,6 +226,8 @@ namespace WOTBO.Services.Startup
             string script = Path.Combine(Path.GetTempPath(), "wotbo-startup-tasks-" + token + ".ps1");
             string outputFile = Path.Combine(Path.GetTempPath(), "wotbo-startup-tasks-" + token + ".txt");
 
+            try
+            {
             File.WriteAllText(
                 script,
                 "Get-ScheduledTask | ForEach-Object {\r\n"
@@ -287,6 +289,23 @@ namespace WOTBO.Services.Startup
             catch (Exception exception)
             {
                 _log.Warn(Category, "задачи планировщика: " + exception.Message);
+            }
+            }
+            finally
+            {
+                TryDeleteFile(script);
+                TryDeleteFile(outputFile);
+            }
+        }
+
+        private static void TryDeleteFile(string path)
+        {
+            try
+            {
+                if (!string.IsNullOrEmpty(path) && File.Exists(path)) File.Delete(path);
+            }
+            catch
+            {
             }
         }
 

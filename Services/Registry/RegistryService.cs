@@ -430,10 +430,13 @@ namespace WOTBO.Services.Registry
             {
                 using (RegistryKey baseKey = RegistryKey.OpenBaseKey(hive, View))
                 {
-                    if (baseKey.OpenSubKey(path, false) == null)
+                    using (RegistryKey key = baseKey.OpenSubKey(path, false))
                     {
-                        _log.Debug(Category, Format("удаление ключа", hive, path, null) + " -> ключа нет");
-                        return;
+                        if (key == null)
+                        {
+                            _log.Debug(Category, Format("удаление ключа", hive, path, null) + " -> ключа нет");
+                            return;
+                        }
                     }
 
                     baseKey.DeleteSubKeyTree(path, false);

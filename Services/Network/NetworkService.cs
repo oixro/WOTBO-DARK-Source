@@ -352,29 +352,5 @@ namespace WOTBO.Services.Network
                 return "? байт";
             }
         }
-        /// <summary>WebClient с явными таймаутами: иначе запрос может висеть минутами.</summary>
-        private sealed class TimeoutWebClient : WebClient
-        {
-            private readonly int _timeoutMs;
-
-            public TimeoutWebClient(int timeoutMs)
-            {
-                _timeoutMs = timeoutMs;
-            }
-
-            protected override WebRequest GetWebRequest(Uri address)
-            {
-                WebRequest request = base.GetWebRequest(address);
-
-                var http = request as HttpWebRequest;
-                if (http != null)
-                {
-                    http.Timeout = _timeoutMs;
-                    http.ReadWriteTimeout = _timeoutMs;
-                }
-
-                return request;
-            }
-        }
     }
 }

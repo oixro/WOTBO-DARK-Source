@@ -108,13 +108,33 @@ namespace WOTBO.Services.Processes
                     _running.Add(process);
                 }
 
-                process.Start();
-                _log.Info(
-                    Category,
-                    "[CMD] started pid=" + process.Id + ": " + command);
+                try
+                {
+                    process.Start();
+                    _log.Info(
+                        Category,
+                        "[CMD] started pid=" + process.Id + ": " + command);
 
-                process.BeginOutputReadLine();
-                process.BeginErrorReadLine();
+                    process.BeginOutputReadLine();
+                    process.BeginErrorReadLine();
+                }
+                catch
+                {
+                    lock (_sync)
+                    {
+                        _running.Remove(process);
+                    }
+
+                    try
+                    {
+                        process.Dispose();
+                    }
+                    catch
+                    {
+                    }
+
+                    throw;
+                }
             }
             catch (Exception ex)
             {

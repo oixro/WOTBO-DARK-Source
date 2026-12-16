@@ -116,6 +116,7 @@
     <Compile Include="Services\Network\UpdateCoordinator.cs" />
     <Compile Include="Services\Network\BetaUpdateService.cs" />
     <Compile Include="Services\Network\NetworkService.cs" />
+    <Compile Include="Services\Network\TimeoutWebClient.cs" />
     <Compile Include="Services\Processes\IProcessService.cs" />
     <Compile Include="Services\Processes\ProcessOutput.cs" />
     <Compile Include="Services\Processes\ProcessService.cs" />

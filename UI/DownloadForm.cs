@@ -5,6 +5,7 @@ using System.Globalization;
 using System.IO;
 using System.Net;
 using System.Windows.Forms;
+using WOTBO.Services.Network;
 
 namespace WOTBO.UI
 {
@@ -145,7 +146,7 @@ namespace WOTBO.UI
                     Directory.CreateDirectory(directory);
                 }
 
-                _client = new WebClient();
+                _client = new TimeoutWebClient(30000);
                 _client.Headers[HttpRequestHeader.UserAgent] = "WOTBO";
                 _client.DownloadProgressChanged += OnProgress;
                 _client.DownloadFileCompleted += OnCompleted;
