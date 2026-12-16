@@ -10,16 +10,30 @@ namespace WOTBO.UI
     /// Чекбокс, который сам рисует галочку в масштабе интерфейса.
     /// Стандартный WinForms-чекбокс рисует системный квадрат 13×13 без учёта
     /// масштаба WOTBO, поэтому при 150 % он теряется рядом с увеличенным
-    /// текстом. Цвета и форма повторяют оформление Windows 11 из прежних
-    /// скриншотов, а поведение и доступность остаются обычного CheckBox.
+    /// текстом. Оформление — объёмный градиент, голубая обводка и белая
+    /// отметка у выбранного, в палитре главного окна WOTBO; поведение и
+    /// доступность остаются обычного CheckBox.
     /// </summary>
     public sealed class WotboCheckBox : CheckBox
     {
-        private static readonly Color UncheckedFill = Color.FromArgb(249, 249, 249);
-        private static readonly Color UncheckedBorder = Color.FromArgb(195, 195, 195);
-        private static readonly Color CheckedFill = Color.FromArgb(0, 95, 184);
-        private static readonly Color CheckedDisabledFill = Color.FromArgb(138, 148, 158);
-        private static readonly Color DisabledText = Color.FromArgb(85, 85, 85);
+        private static readonly Color UncheckedTop = Color.FromArgb(46, 60, 73);
+        private static readonly Color UncheckedBottom = Color.FromArgb(29, 38, 48);
+        private static readonly Color UncheckedHoverTop = Color.FromArgb(53, 71, 88);
+        private static readonly Color UncheckedHoverBottom = Color.FromArgb(34, 45, 56);
+        private static readonly Color UncheckedBorder = Color.FromArgb(78, 99, 119);
+        private static readonly Color UncheckedDisabledTop = Color.FromArgb(36, 46, 56);
+        private static readonly Color UncheckedDisabledBottom = Color.FromArgb(27, 35, 43);
+        private static readonly Color UncheckedDisabledBorder = Color.FromArgb(53, 65, 77);
+        private static readonly Color CheckedTop = Color.FromArgb(76, 147, 207);
+        private static readonly Color CheckedBottom = Color.FromArgb(44, 99, 150);
+        private static readonly Color CheckedHoverTop = Color.FromArgb(90, 162, 221);
+        private static readonly Color CheckedHoverBottom = Color.FromArgb(50, 114, 169);
+        private static readonly Color CheckedDisabledTop = Color.FromArgb(69, 85, 102);
+        private static readonly Color CheckedDisabledBottom = Color.FromArgb(52, 63, 75);
+        private static readonly Color CheckedDisabledBorder = Color.FromArgb(77, 93, 110);
+        private static readonly Color CheckedDisabledTick = Color.FromArgb(139, 153, 167);
+        private static readonly Color Accent = Color.FromArgb(121, 192, 255);
+        private static readonly Color DisabledText = Color.FromArgb(125, 139, 152);
 
         private bool _hover;
 
@@ -130,19 +144,37 @@ namespace WOTBO.UI
             bool enabled = Enabled;
             bool active = enabled && _hover;
             float stroke = Math.Max(1f, 1f * scale);
-            float radius = Math.Max(2f, size * 0.21f);
+            float radius = Math.Max(2f, size * 0.23f);
 
-            Color fill;
+            Color top;
+            Color bottom;
             Color border;
             if (check)
             {
-                fill = enabled ? CheckedFill : CheckedDisabledFill;
-                border = fill;
+                if (!enabled)
+                {
+                    top = CheckedDisabledTop;
+                    bottom = CheckedDisabledBottom;
+                    border = CheckedDisabledBorder;
+                }
+                else
+                {
+                    top = active ? CheckedHoverTop : CheckedTop;
+                    bottom = active ? CheckedHoverBottom : CheckedBottom;
+                    border = Accent;
+                }
+            }
+            else if (!enabled)
+            {
+                top = UncheckedDisabledTop;
+                bottom = UncheckedDisabledBottom;
+                border = UncheckedDisabledBorder;
             }
             else
             {
-                fill = UncheckedFill;
-                border = active ? Color.FromArgb(120, 160, 200) : UncheckedBorder;
+                top = active ? UncheckedHoverTop : UncheckedTop;
+                bottom = active ? UncheckedHoverBottom : UncheckedBottom;
+                border = active ? Accent : UncheckedBorder;
             }
 
             RectangleF box = new RectangleF(
@@ -152,17 +184,49 @@ namespace WOTBO.UI
                 Math.Max(1f, bounds.Height - stroke));
 
             using (GraphicsPath path = CreateRoundedRect(box, radius))
-            using (var fillBrush = new SolidBrush(fill))
-            using (var borderPen = new Pen(border, stroke))
             {
-                graphics.FillPath(fillBrush, path);
-                graphics.DrawPath(borderPen, path);
+                using (var fillBrush = new LinearGradientBrush(
+                    new RectangleF(
+                        box.X,
+                        box.Y,
+                        Math.Max(1f, box.Width),
+                        Math.Max(1f, box.Height)),
+                    top,
+                    bottom,
+                    LinearGradientMode.Vertical))
+                {
+                    graphics.FillPath(fillBrush, path);
+                }
+
+                if (enabled)
+                {
+                    GraphicsState state = graphics.Save();
+                    graphics.SetClip(path);
+                    using (var highlight = new SolidBrush(
+                        Color.FromArgb(check ? 71 : 20, 255, 255, 255)))
+                    {
+                        graphics.FillRectangle(
+                            highlight,
+                            box.X,
+                            box.Y,
+                            box.Width,
+                            Math.Max(1f, 1f * scale));
+                    }
+
+                    graphics.Restore(state);
+                }
+
+                using (var borderPen = new Pen(border, stroke))
+                {
+                    graphics.DrawPath(borderPen, path);
+                }
             }
 
             if (check)
             {
-                float width = Math.Max(1.5f, bounds.Width * 0.135f);
-                using (var pen = new Pen(Color.White, width))
+                float width = Math.Max(1.5f, bounds.Width * 0.15f);
+                Color tickColor = enabled ? Color.White : CheckedDisabledTick;
+                using (var pen = new Pen(tickColor, width))
                 {
                     pen.StartCap = LineCap.Round;
                     pen.EndCap = LineCap.Round;

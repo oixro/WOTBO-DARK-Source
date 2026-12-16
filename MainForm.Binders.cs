@@ -516,14 +516,11 @@ namespace WOTBO
         /// </summary>
         private void SetupFlipModelToggle()
         {
-            back_gpu_10 = new PictureBox
+            back_gpu_10 = new WotboRollbackArrow
             {
                 Name = "back_gpu_10",
                 Location = new Point(Dpi.Px(0), Dpi.Px(225)),
                 Size = new Size(Dpi.Px(15), Dpi.Px(15)),
-                SizeMode = PictureBoxSizeMode.StretchImage,
-                BackgroundImage = back_gpu_9.BackgroundImage,
-                BackgroundImageLayout = ImageLayout.Stretch,
                 TabStop = false,
                 Cursor = SystemCursors.Hand,
                 Visible = false,

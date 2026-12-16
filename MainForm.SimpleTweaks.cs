@@ -5,7 +5,6 @@ using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using WOTBO.App.Logging;
-using WOTBO.Properties;
 using WOTBO.Services.Tweaks;
 using WOTBO.UI;
 
@@ -215,10 +214,8 @@ namespace WOTBO
                 .OfType<PictureBox>()
                 .FirstOrDefault(control => control.Name.StartsWith("back_", StringComparison.Ordinal));
 
-            var picture = new PictureBox
+            var picture = new WotboRollbackArrow
             {
-                BackgroundImage = Resources.back,
-                BackgroundImageLayout = ImageLayout.Stretch,
                 Location = new Point(0, top),
                 Name = "back_" + checkBox.Name.Replace("checkBox_", string.Empty),
                 Size = template != null ? template.Size : new Size(Dpi.Px(15), Dpi.Px(15)),

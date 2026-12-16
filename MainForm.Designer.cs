@@ -86,45 +86,45 @@ namespace WOTBO
             this.checkBox_animation = new WOTBO.UI.WotboCheckBox();
             this.checkBox_edge = new WOTBO.UI.WotboCheckBox();
             this.panel1 = new WOTBO.UI.ScrollPanel();
-            this.back_main_12 = new System.Windows.Forms.PictureBox();
-            this.back_main_11 = new System.Windows.Forms.PictureBox();
-            this.back_main_10 = new System.Windows.Forms.PictureBox();
-            this.back_main_9 = new System.Windows.Forms.PictureBox();
-            this.back_pro_11 = new System.Windows.Forms.PictureBox();
-            this.back_main_7 = new System.Windows.Forms.PictureBox();
-            this.back_main_6 = new System.Windows.Forms.PictureBox();
-            this.back_main_5 = new System.Windows.Forms.PictureBox();
-            this.back_main_4 = new System.Windows.Forms.PictureBox();
-            this.back_main_3 = new System.Windows.Forms.PictureBox();
-            this.back_main_2 = new System.Windows.Forms.PictureBox();
-            this.back_main_1 = new System.Windows.Forms.PictureBox();
+            this.back_main_12 = new WOTBO.UI.WotboRollbackArrow();
+            this.back_main_11 = new WOTBO.UI.WotboRollbackArrow();
+            this.back_main_10 = new WOTBO.UI.WotboRollbackArrow();
+            this.back_main_9 = new WOTBO.UI.WotboRollbackArrow();
+            this.back_pro_11 = new WOTBO.UI.WotboRollbackArrow();
+            this.back_main_7 = new WOTBO.UI.WotboRollbackArrow();
+            this.back_main_6 = new WOTBO.UI.WotboRollbackArrow();
+            this.back_main_5 = new WOTBO.UI.WotboRollbackArrow();
+            this.back_main_4 = new WOTBO.UI.WotboRollbackArrow();
+            this.back_main_3 = new WOTBO.UI.WotboRollbackArrow();
+            this.back_main_2 = new WOTBO.UI.WotboRollbackArrow();
+            this.back_main_1 = new WOTBO.UI.WotboRollbackArrow();
             this.panel_ui_1 = new WOTBO.UI.ScrollPanel();
             this.checkBox_cursors = new WOTBO.UI.WotboCheckBox();
-            this.back_ui_12 = new System.Windows.Forms.PictureBox();
-            this.back_ui_10 = new System.Windows.Forms.PictureBox();
-            this.back_ui_9 = new System.Windows.Forms.PictureBox();
-            this.back_ui_8 = new System.Windows.Forms.PictureBox();
+            this.back_ui_12 = new WOTBO.UI.WotboRollbackArrow();
+            this.back_ui_10 = new WOTBO.UI.WotboRollbackArrow();
+            this.back_ui_9 = new WOTBO.UI.WotboRollbackArrow();
+            this.back_ui_8 = new WOTBO.UI.WotboRollbackArrow();
             this.checkBox_mica = new WOTBO.UI.WotboCheckBox();
-            this.back_ui_7 = new System.Windows.Forms.PictureBox();
-            this.back_ui_6 = new System.Windows.Forms.PictureBox();
-            this.back_ui_11 = new System.Windows.Forms.PictureBox();
-            this.back_ui_5 = new System.Windows.Forms.PictureBox();
-            this.back_ui_4 = new System.Windows.Forms.PictureBox();
-            this.back_ui_2 = new System.Windows.Forms.PictureBox();
-            this.back_ui_1 = new System.Windows.Forms.PictureBox();
+            this.back_ui_7 = new WOTBO.UI.WotboRollbackArrow();
+            this.back_ui_6 = new WOTBO.UI.WotboRollbackArrow();
+            this.back_ui_11 = new WOTBO.UI.WotboRollbackArrow();
+            this.back_ui_5 = new WOTBO.UI.WotboRollbackArrow();
+            this.back_ui_4 = new WOTBO.UI.WotboRollbackArrow();
+            this.back_ui_2 = new WOTBO.UI.WotboRollbackArrow();
+            this.back_ui_1 = new WOTBO.UI.WotboRollbackArrow();
             this.checkBox_explorer = new WOTBO.UI.WotboCheckBox();
             this.checkBox_wotboincontex = new WOTBO.UI.WotboCheckBox();
             this.checkBoxUI_Buttons_4 = new WOTBO.UI.WotboCheckBox();
             this.checkBoxUI_Buttons_1 = new WOTBO.UI.WotboCheckBox();
-            this.back_animations = new System.Windows.Forms.PictureBox();
-            this.back_pro_13 = new System.Windows.Forms.PictureBox();
-            this.back_pro_1 = new System.Windows.Forms.PictureBox();
+            this.back_animations = new WOTBO.UI.WotboRollbackArrow();
+            this.back_pro_13 = new WOTBO.UI.WotboRollbackArrow();
+            this.back_pro_1 = new WOTBO.UI.WotboRollbackArrow();
             this.panel_dop = new WOTBO.UI.ScrollPanel();
-            this.back_dop_movetemp = new System.Windows.Forms.PictureBox();
-            this.back_dop_4 = new System.Windows.Forms.PictureBox();
-            this.back_dop_3 = new System.Windows.Forms.PictureBox();
-            this.back_dop_2 = new System.Windows.Forms.PictureBox();
-            this.back_dop_1 = new System.Windows.Forms.PictureBox();
+            this.back_dop_movetemp = new WOTBO.UI.WotboRollbackArrow();
+            this.back_dop_4 = new WOTBO.UI.WotboRollbackArrow();
+            this.back_dop_3 = new WOTBO.UI.WotboRollbackArrow();
+            this.back_dop_2 = new WOTBO.UI.WotboRollbackArrow();
+            this.back_dop_1 = new WOTBO.UI.WotboRollbackArrow();
             this.label_activate = new System.Windows.Forms.Label();
             this.checkBox_onedrive = new WOTBO.UI.WotboCheckBox();
             this.panel_5 = new WOTBO.UI.ScrollPanel();
@@ -142,14 +142,14 @@ namespace WOTBO
             this.label_download_7 = new System.Windows.Forms.Label();
             this.panel2 = new WOTBO.UI.ScrollPanel();
             this.label_inspector = new System.Windows.Forms.Label();
-            this.back_gpu_4 = new System.Windows.Forms.PictureBox();
-            this.back_gpu_3 = new System.Windows.Forms.PictureBox();
-            this.back_gpu_2 = new System.Windows.Forms.PictureBox();
-            this.back_gpu_1 = new System.Windows.Forms.PictureBox();
+            this.back_gpu_4 = new WOTBO.UI.WotboRollbackArrow();
+            this.back_gpu_3 = new WOTBO.UI.WotboRollbackArrow();
+            this.back_gpu_2 = new WOTBO.UI.WotboRollbackArrow();
+            this.back_gpu_1 = new WOTBO.UI.WotboRollbackArrow();
             this.checkBox_directplay = new WOTBO.UI.WotboCheckBox();
-            this.back_pro_12 = new System.Windows.Forms.PictureBox();
-            this.back_pro_3 = new System.Windows.Forms.PictureBox();
-            this.back_dop_7 = new System.Windows.Forms.PictureBox();
+            this.back_pro_12 = new WOTBO.UI.WotboRollbackArrow();
+            this.back_pro_3 = new WOTBO.UI.WotboRollbackArrow();
+            this.back_dop_7 = new WOTBO.UI.WotboRollbackArrow();
             this.PanelHead = new System.Windows.Forms.Panel();
             this.logo = new System.Windows.Forms.PictureBox();
             this.LabelHead = new System.Windows.Forms.Label();
@@ -166,12 +166,12 @@ namespace WOTBO
             this.label_interface = new System.Windows.Forms.Label();
             this.label_pc = new System.Windows.Forms.Label();
             this.label_settings = new System.Windows.Forms.Label();
-            this.back_dop_6 = new System.Windows.Forms.PictureBox();
-            this.back_dop_edge = new System.Windows.Forms.PictureBox();
+            this.back_dop_6 = new WOTBO.UI.WotboRollbackArrow();
+            this.back_dop_edge = new WOTBO.UI.WotboRollbackArrow();
             this.label_msimode = new System.Windows.Forms.Label();
-            this.back_main_16 = new System.Windows.Forms.PictureBox();
-            this.back_main_14 = new System.Windows.Forms.PictureBox();
-            this.back_main_13 = new System.Windows.Forms.PictureBox();
+            this.back_main_16 = new WOTBO.UI.WotboRollbackArrow();
+            this.back_main_14 = new WOTBO.UI.WotboRollbackArrow();
+            this.back_main_13 = new WOTBO.UI.WotboRollbackArrow();
             this.panel1.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)(this.back_main_12)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.back_main_11)).BeginInit();
@@ -237,38 +237,38 @@ namespace WOTBO
             this.checkBox_appcompat = new WOTBO.UI.WotboCheckBox();
             this.checkBox_kernellatency = new WOTBO.UI.WotboCheckBox();
             this.checkBox_gamebar = new WOTBO.UI.WotboCheckBox();
-            this.back_main_17 = new System.Windows.Forms.PictureBox();
-            this.back_main_18 = new System.Windows.Forms.PictureBox();
-            this.back_main_19 = new System.Windows.Forms.PictureBox();
-            this.back_ui_13 = new System.Windows.Forms.PictureBox();
-            this.back_ui_14 = new System.Windows.Forms.PictureBox();
-            this.back_dop_8 = new System.Windows.Forms.PictureBox();
-            this.back_dop_9 = new System.Windows.Forms.PictureBox();
-            this.back_dop_10 = new System.Windows.Forms.PictureBox();
-            this.back_dop_11 = new System.Windows.Forms.PictureBox();
-            this.back_dop_12 = new System.Windows.Forms.PictureBox();
-            this.back_dop_13 = new System.Windows.Forms.PictureBox();
-            this.back_dop_14 = new System.Windows.Forms.PictureBox();
-            this.back_dop_15 = new System.Windows.Forms.PictureBox();
-            this.back_gpu_5 = new System.Windows.Forms.PictureBox();
+            this.back_main_17 = new WOTBO.UI.WotboRollbackArrow();
+            this.back_main_18 = new WOTBO.UI.WotboRollbackArrow();
+            this.back_main_19 = new WOTBO.UI.WotboRollbackArrow();
+            this.back_ui_13 = new WOTBO.UI.WotboRollbackArrow();
+            this.back_ui_14 = new WOTBO.UI.WotboRollbackArrow();
+            this.back_dop_8 = new WOTBO.UI.WotboRollbackArrow();
+            this.back_dop_9 = new WOTBO.UI.WotboRollbackArrow();
+            this.back_dop_10 = new WOTBO.UI.WotboRollbackArrow();
+            this.back_dop_11 = new WOTBO.UI.WotboRollbackArrow();
+            this.back_dop_12 = new WOTBO.UI.WotboRollbackArrow();
+            this.back_dop_13 = new WOTBO.UI.WotboRollbackArrow();
+            this.back_dop_14 = new WOTBO.UI.WotboRollbackArrow();
+            this.back_dop_15 = new WOTBO.UI.WotboRollbackArrow();
+            this.back_gpu_5 = new WOTBO.UI.WotboRollbackArrow();
             this.checkBox_nvecc = new WOTBO.UI.WotboCheckBox();
             this.checkBox_nvhard = new WOTBO.UI.WotboCheckBox();
             this.checkBox_nvtelemetry = new WOTBO.UI.WotboCheckBox();
             this.checkBox_ipilatency = new WOTBO.UI.WotboCheckBox();
             this.checkBox_sleepstudy = new WOTBO.UI.WotboCheckBox();
-            this.back_gpu_6 = new System.Windows.Forms.PictureBox();
-            this.back_gpu_8 = new System.Windows.Forms.PictureBox();
-            this.back_gpu_9 = new System.Windows.Forms.PictureBox();
-            this.back_main_20 = new System.Windows.Forms.PictureBox();
-            this.back_dop_17 = new System.Windows.Forms.PictureBox();
+            this.back_gpu_6 = new WOTBO.UI.WotboRollbackArrow();
+            this.back_gpu_8 = new WOTBO.UI.WotboRollbackArrow();
+            this.back_gpu_9 = new WOTBO.UI.WotboRollbackArrow();
+            this.back_main_20 = new WOTBO.UI.WotboRollbackArrow();
+            this.back_dop_17 = new WOTBO.UI.WotboRollbackArrow();
             this.checkBox_vbs = new WOTBO.UI.WotboCheckBox();
             this.checkBox_searchindex = new WOTBO.UI.WotboCheckBox();
             this.checkBox_telemetry = new WOTBO.UI.WotboCheckBox();
             this.checkBox_widgets = new WOTBO.UI.WotboCheckBox();
-            this.back_main_21 = new System.Windows.Forms.PictureBox();
-            this.back_main_22 = new System.Windows.Forms.PictureBox();
-            this.back_dop_18 = new System.Windows.Forms.PictureBox();
-            this.back_dop_19 = new System.Windows.Forms.PictureBox();
+            this.back_main_21 = new WOTBO.UI.WotboRollbackArrow();
+            this.back_main_22 = new WOTBO.UI.WotboRollbackArrow();
+            this.back_dop_18 = new WOTBO.UI.WotboRollbackArrow();
+            this.back_dop_19 = new WOTBO.UI.WotboRollbackArrow();
             this.SuspendLayout();
             // 
             // toolTip1
@@ -1098,8 +1098,6 @@ namespace WOTBO
             // back_main_12
             // 
             this.back_main_12.BackColor = System.Drawing.Color.Transparent;
-            this.back_main_12.BackgroundImage = global::WOTBO.Properties.Resources.back;
-            this.back_main_12.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.back_main_12.Location = new System.Drawing.Point(0, 25);
             this.back_main_12.Name = "back_main_12";
             this.back_main_12.Size = new System.Drawing.Size(15, 15);
@@ -1111,8 +1109,6 @@ namespace WOTBO
             // back_main_11
             // 
             this.back_main_11.BackColor = System.Drawing.Color.Transparent;
-            this.back_main_11.BackgroundImage = global::WOTBO.Properties.Resources.back;
-            this.back_main_11.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.back_main_11.Location = new System.Drawing.Point(0, 185);
             this.back_main_11.Name = "back_main_11";
             this.back_main_11.Size = new System.Drawing.Size(15, 15);
@@ -1124,8 +1120,6 @@ namespace WOTBO
             // back_main_10
             // 
             this.back_main_10.BackColor = System.Drawing.Color.Transparent;
-            this.back_main_10.BackgroundImage = global::WOTBO.Properties.Resources.back;
-            this.back_main_10.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.back_main_10.Location = new System.Drawing.Point(0, 165);
             this.back_main_10.Name = "back_main_10";
             this.back_main_10.Size = new System.Drawing.Size(15, 15);
@@ -1137,8 +1131,6 @@ namespace WOTBO
             // back_main_9
             // 
             this.back_main_9.BackColor = System.Drawing.Color.Transparent;
-            this.back_main_9.BackgroundImage = global::WOTBO.Properties.Resources.back;
-            this.back_main_9.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.back_main_9.Location = new System.Drawing.Point(0, 145);
             this.back_main_9.Name = "back_main_9";
             this.back_main_9.Size = new System.Drawing.Size(15, 15);
@@ -1149,8 +1141,6 @@ namespace WOTBO
             // 
             // back_pro_11
             // 
-            this.back_pro_11.BackgroundImage = global::WOTBO.Properties.Resources.back;
-            this.back_pro_11.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.back_pro_11.Location = new System.Drawing.Point(0, 225);
             this.back_pro_11.Name = "back_pro_11";
             this.back_pro_11.Size = new System.Drawing.Size(15, 15);
@@ -1162,8 +1152,6 @@ namespace WOTBO
             // back_main_7
             // 
             this.back_main_7.BackColor = System.Drawing.Color.Transparent;
-            this.back_main_7.BackgroundImage = global::WOTBO.Properties.Resources.back;
-            this.back_main_7.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.back_main_7.Location = new System.Drawing.Point(0, 125);
             this.back_main_7.Name = "back_main_7";
             this.back_main_7.Size = new System.Drawing.Size(15, 15);
@@ -1175,8 +1163,6 @@ namespace WOTBO
             // back_main_6
             // 
             this.back_main_6.BackColor = System.Drawing.Color.Transparent;
-            this.back_main_6.BackgroundImage = global::WOTBO.Properties.Resources.back;
-            this.back_main_6.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.back_main_6.Location = new System.Drawing.Point(0, 105);
             this.back_main_6.Name = "back_main_6";
             this.back_main_6.Size = new System.Drawing.Size(15, 15);
@@ -1188,8 +1174,6 @@ namespace WOTBO
             // back_main_5
             // 
             this.back_main_5.BackColor = System.Drawing.Color.Transparent;
-            this.back_main_5.BackgroundImage = global::WOTBO.Properties.Resources.back;
-            this.back_main_5.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.back_main_5.Location = new System.Drawing.Point(0, 85);
             this.back_main_5.Name = "back_main_5";
             this.back_main_5.Size = new System.Drawing.Size(15, 15);
@@ -1201,8 +1185,6 @@ namespace WOTBO
             // back_main_4
             // 
             this.back_main_4.BackColor = System.Drawing.Color.Transparent;
-            this.back_main_4.BackgroundImage = global::WOTBO.Properties.Resources.back;
-            this.back_main_4.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.back_main_4.Location = new System.Drawing.Point(0, 65);
             this.back_main_4.Name = "back_main_4";
             this.back_main_4.Size = new System.Drawing.Size(15, 15);
@@ -1214,8 +1196,6 @@ namespace WOTBO
             // back_main_3
             // 
             this.back_main_3.BackColor = System.Drawing.Color.Transparent;
-            this.back_main_3.BackgroundImage = global::WOTBO.Properties.Resources.back;
-            this.back_main_3.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.back_main_3.Location = new System.Drawing.Point(0, 45);
             this.back_main_3.Name = "back_main_3";
             this.back_main_3.Size = new System.Drawing.Size(15, 15);
@@ -1227,8 +1207,6 @@ namespace WOTBO
             // back_main_2
             // 
             this.back_main_2.BackColor = System.Drawing.Color.Transparent;
-            this.back_main_2.BackgroundImage = global::WOTBO.Properties.Resources.back;
-            this.back_main_2.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.back_main_2.Location = new System.Drawing.Point(0, 205);
             this.back_main_2.Name = "back_main_2";
             this.back_main_2.Size = new System.Drawing.Size(15, 15);
@@ -1240,8 +1218,6 @@ namespace WOTBO
             // back_main_1
             // 
             this.back_main_1.BackColor = System.Drawing.Color.Transparent;
-            this.back_main_1.BackgroundImage = global::WOTBO.Properties.Resources.back;
-            this.back_main_1.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.back_main_1.Location = new System.Drawing.Point(0, 5);
             this.back_main_1.Name = "back_main_1";
             this.back_main_1.Size = new System.Drawing.Size(15, 15);
@@ -1307,8 +1283,6 @@ namespace WOTBO
             // 
             // back_ui_12
             // 
-            this.back_ui_12.BackgroundImage = global::WOTBO.Properties.Resources.back;
-            this.back_ui_12.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.back_ui_12.Location = new System.Drawing.Point(0, 245);
             this.back_ui_12.Name = "back_ui_12";
             this.back_ui_12.Size = new System.Drawing.Size(15, 15);
@@ -1319,8 +1293,6 @@ namespace WOTBO
             // 
             // back_ui_10
             // 
-            this.back_ui_10.BackgroundImage = global::WOTBO.Properties.Resources.back;
-            this.back_ui_10.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.back_ui_10.Location = new System.Drawing.Point(0, 205);
             this.back_ui_10.Name = "back_ui_10";
             this.back_ui_10.Size = new System.Drawing.Size(15, 15);
@@ -1331,8 +1303,6 @@ namespace WOTBO
             // 
             // back_ui_9
             // 
-            this.back_ui_9.BackgroundImage = global::WOTBO.Properties.Resources.back;
-            this.back_ui_9.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.back_ui_9.Location = new System.Drawing.Point(0, 185);
             this.back_ui_9.Name = "back_ui_9";
             this.back_ui_9.Size = new System.Drawing.Size(15, 15);
@@ -1343,8 +1313,6 @@ namespace WOTBO
             // 
             // back_ui_8
             // 
-            this.back_ui_8.BackgroundImage = global::WOTBO.Properties.Resources.back;
-            this.back_ui_8.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.back_ui_8.Location = new System.Drawing.Point(0, 165);
             this.back_ui_8.Name = "back_ui_8";
             this.back_ui_8.Size = new System.Drawing.Size(15, 15);
@@ -1368,8 +1336,6 @@ namespace WOTBO
             // 
             // back_ui_7
             // 
-            this.back_ui_7.BackgroundImage = global::WOTBO.Properties.Resources.back;
-            this.back_ui_7.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.back_ui_7.Location = new System.Drawing.Point(0, 125);
             this.back_ui_7.Name = "back_ui_7";
             this.back_ui_7.Size = new System.Drawing.Size(15, 15);
@@ -1380,8 +1346,6 @@ namespace WOTBO
             // 
             // back_ui_6
             // 
-            this.back_ui_6.BackgroundImage = global::WOTBO.Properties.Resources.back;
-            this.back_ui_6.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.back_ui_6.Location = new System.Drawing.Point(0, 85);
             this.back_ui_6.Name = "back_ui_6";
             this.back_ui_6.Size = new System.Drawing.Size(15, 15);
@@ -1392,8 +1356,6 @@ namespace WOTBO
             // 
             // back_ui_11
             // 
-            this.back_ui_11.BackgroundImage = global::WOTBO.Properties.Resources.back;
-            this.back_ui_11.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.back_ui_11.Location = new System.Drawing.Point(0, 225);
             this.back_ui_11.Name = "back_ui_11";
             this.back_ui_11.Size = new System.Drawing.Size(15, 15);
@@ -1404,8 +1366,6 @@ namespace WOTBO
             // 
             // back_ui_5
             // 
-            this.back_ui_5.BackgroundImage = global::WOTBO.Properties.Resources.back;
-            this.back_ui_5.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.back_ui_5.Location = new System.Drawing.Point(0, 65);
             this.back_ui_5.Name = "back_ui_5";
             this.back_ui_5.Size = new System.Drawing.Size(15, 15);
@@ -1416,8 +1376,6 @@ namespace WOTBO
             // 
             // back_ui_4
             // 
-            this.back_ui_4.BackgroundImage = global::WOTBO.Properties.Resources.back;
-            this.back_ui_4.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.back_ui_4.Location = new System.Drawing.Point(0, 45);
             this.back_ui_4.Name = "back_ui_4";
             this.back_ui_4.Size = new System.Drawing.Size(15, 15);
@@ -1428,8 +1386,6 @@ namespace WOTBO
             // 
             // back_ui_2
             // 
-            this.back_ui_2.BackgroundImage = global::WOTBO.Properties.Resources.back;
-            this.back_ui_2.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.back_ui_2.Location = new System.Drawing.Point(0, 25);
             this.back_ui_2.Name = "back_ui_2";
             this.back_ui_2.Size = new System.Drawing.Size(15, 15);
@@ -1440,8 +1396,6 @@ namespace WOTBO
             // 
             // back_ui_1
             // 
-            this.back_ui_1.BackgroundImage = global::WOTBO.Properties.Resources.back;
-            this.back_ui_1.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.back_ui_1.Location = new System.Drawing.Point(0, 5);
             this.back_ui_1.Name = "back_ui_1";
             this.back_ui_1.Size = new System.Drawing.Size(15, 15);
@@ -1510,8 +1464,6 @@ namespace WOTBO
             // 
             // back_animations
             // 
-            this.back_animations.BackgroundImage = global::WOTBO.Properties.Resources.back;
-            this.back_animations.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.back_animations.Location = new System.Drawing.Point(0, 265);
             this.back_animations.Name = "back_animations";
             this.back_animations.Size = new System.Drawing.Size(15, 15);
@@ -1522,8 +1474,6 @@ namespace WOTBO
             // 
             // back_pro_13
             // 
-            this.back_pro_13.BackgroundImage = global::WOTBO.Properties.Resources.back;
-            this.back_pro_13.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.back_pro_13.Location = new System.Drawing.Point(0, 285);
             this.back_pro_13.Name = "back_pro_13";
             this.back_pro_13.Size = new System.Drawing.Size(15, 15);
@@ -1534,8 +1484,6 @@ namespace WOTBO
             // 
             // back_pro_1
             // 
-            this.back_pro_1.BackgroundImage = global::WOTBO.Properties.Resources.back;
-            this.back_pro_1.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.back_pro_1.Location = new System.Drawing.Point(0, 265);
             this.back_pro_1.Name = "back_pro_1";
             this.back_pro_1.Size = new System.Drawing.Size(15, 15);
@@ -1627,8 +1575,6 @@ namespace WOTBO
             // 
             // back_dop_movetemp
             // 
-            this.back_dop_movetemp.BackgroundImage = global::WOTBO.Properties.Resources.back;
-            this.back_dop_movetemp.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.back_dop_movetemp.Location = new System.Drawing.Point(0, 125);
             this.back_dop_movetemp.Name = "back_dop_movetemp";
             this.back_dop_movetemp.Size = new System.Drawing.Size(15, 15);
@@ -1639,8 +1585,6 @@ namespace WOTBO
             // 
             // back_dop_4
             // 
-            this.back_dop_4.BackgroundImage = global::WOTBO.Properties.Resources.back;
-            this.back_dop_4.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.back_dop_4.Location = new System.Drawing.Point(0, 105);
             this.back_dop_4.Name = "back_dop_4";
             this.back_dop_4.Size = new System.Drawing.Size(15, 15);
@@ -1651,8 +1595,6 @@ namespace WOTBO
             // 
             // back_dop_3
             // 
-            this.back_dop_3.BackgroundImage = global::WOTBO.Properties.Resources.back;
-            this.back_dop_3.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.back_dop_3.Location = new System.Drawing.Point(0, 85);
             this.back_dop_3.Name = "back_dop_3";
             this.back_dop_3.Size = new System.Drawing.Size(15, 15);
@@ -1663,8 +1605,6 @@ namespace WOTBO
             // 
             // back_dop_2
             // 
-            this.back_dop_2.BackgroundImage = global::WOTBO.Properties.Resources.back;
-            this.back_dop_2.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.back_dop_2.Location = new System.Drawing.Point(0, 65);
             this.back_dop_2.Name = "back_dop_2";
             this.back_dop_2.Size = new System.Drawing.Size(15, 15);
@@ -1675,8 +1615,6 @@ namespace WOTBO
             // 
             // back_dop_1
             // 
-            this.back_dop_1.BackgroundImage = global::WOTBO.Properties.Resources.back;
-            this.back_dop_1.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.back_dop_1.Location = new System.Drawing.Point(0, 45);
             this.back_dop_1.Name = "back_dop_1";
             this.back_dop_1.Size = new System.Drawing.Size(15, 15);
@@ -1860,8 +1798,6 @@ namespace WOTBO
             // 
             // back_gpu_4
             // 
-            this.back_gpu_4.BackgroundImage = global::WOTBO.Properties.Resources.back;
-            this.back_gpu_4.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.back_gpu_4.Location = new System.Drawing.Point(0, 145);
             this.back_gpu_4.Name = "back_gpu_4";
             this.back_gpu_4.Size = new System.Drawing.Size(15, 15);
@@ -1873,8 +1809,6 @@ namespace WOTBO
             // 
             // back_gpu_3
             // 
-            this.back_gpu_3.BackgroundImage = global::WOTBO.Properties.Resources.back;
-            this.back_gpu_3.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.back_gpu_3.Location = new System.Drawing.Point(0, 125);
             this.back_gpu_3.Name = "back_gpu_3";
             this.back_gpu_3.Size = new System.Drawing.Size(15, 15);
@@ -1885,8 +1819,6 @@ namespace WOTBO
             // 
             // back_gpu_2
             // 
-            this.back_gpu_2.BackgroundImage = global::WOTBO.Properties.Resources.back;
-            this.back_gpu_2.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.back_gpu_2.Location = new System.Drawing.Point(0, 105);
             this.back_gpu_2.Name = "back_gpu_2";
             this.back_gpu_2.Size = new System.Drawing.Size(15, 15);
@@ -1897,8 +1829,6 @@ namespace WOTBO
             // 
             // back_gpu_1
             // 
-            this.back_gpu_1.BackgroundImage = global::WOTBO.Properties.Resources.back;
-            this.back_gpu_1.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.back_gpu_1.Location = new System.Drawing.Point(0, 65);
             this.back_gpu_1.Name = "back_gpu_1";
             this.back_gpu_1.Size = new System.Drawing.Size(15, 15);
@@ -1923,8 +1853,6 @@ namespace WOTBO
             // 
             // back_pro_12
             // 
-            this.back_pro_12.BackgroundImage = global::WOTBO.Properties.Resources.back;
-            this.back_pro_12.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.back_pro_12.Location = new System.Drawing.Point(0, 205);
             this.back_pro_12.Name = "back_pro_12";
             this.back_pro_12.Size = new System.Drawing.Size(15, 15);
@@ -1935,8 +1863,6 @@ namespace WOTBO
             // 
             // back_pro_3
             // 
-            this.back_pro_3.BackgroundImage = global::WOTBO.Properties.Resources.back;
-            this.back_pro_3.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.back_pro_3.Location = new System.Drawing.Point(0, 185);
             this.back_pro_3.Name = "back_pro_3";
             this.back_pro_3.Size = new System.Drawing.Size(15, 15);
@@ -1947,8 +1873,6 @@ namespace WOTBO
             // 
             // back_dop_7
             // 
-            this.back_dop_7.BackgroundImage = global::WOTBO.Properties.Resources.back;
-            this.back_dop_7.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.back_dop_7.Location = new System.Drawing.Point(0, 145);
             this.back_dop_7.Name = "back_dop_7";
             this.back_dop_7.Size = new System.Drawing.Size(15, 15);
@@ -2207,8 +2131,6 @@ namespace WOTBO
             // 
             // back_dop_6
             // 
-            this.back_dop_6.BackgroundImage = global::WOTBO.Properties.Resources.back;
-            this.back_dop_6.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.back_dop_6.Location = new System.Drawing.Point(0, 225);
             this.back_dop_6.Name = "back_dop_6";
             this.back_dop_6.Size = new System.Drawing.Size(15, 15);
@@ -2219,8 +2141,6 @@ namespace WOTBO
             // 
             // back_dop_edge
             // 
-            this.back_dop_edge.BackgroundImage = global::WOTBO.Properties.Resources.back;
-            this.back_dop_edge.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.back_dop_edge.Location = new System.Drawing.Point(0, 165);
             this.back_dop_edge.Name = "back_dop_edge";
             this.back_dop_edge.Size = new System.Drawing.Size(15, 15);
@@ -2245,8 +2165,6 @@ namespace WOTBO
             // back_main_16
             // 
             this.back_main_16.BackColor = System.Drawing.Color.Transparent;
-            this.back_main_16.BackgroundImage = global::WOTBO.Properties.Resources.back;
-            this.back_main_16.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.back_main_16.Location = new System.Drawing.Point(0, 285);
             this.back_main_16.Name = "back_main_16";
             this.back_main_16.Size = new System.Drawing.Size(15, 15);
@@ -2258,8 +2176,6 @@ namespace WOTBO
             // back_main_14
             // 
             this.back_main_14.BackColor = System.Drawing.Color.Transparent;
-            this.back_main_14.BackgroundImage = global::WOTBO.Properties.Resources.back;
-            this.back_main_14.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.back_main_14.Location = new System.Drawing.Point(0, 265);
             this.back_main_14.Name = "back_main_14";
             this.back_main_14.Size = new System.Drawing.Size(15, 15);
@@ -2271,8 +2187,6 @@ namespace WOTBO
             // back_main_13
             // 
             this.back_main_13.BackColor = System.Drawing.Color.Transparent;
-            this.back_main_13.BackgroundImage = global::WOTBO.Properties.Resources.back;
-            this.back_main_13.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.back_main_13.Location = new System.Drawing.Point(0, 245);
             this.back_main_13.Name = "back_main_13";
             this.back_main_13.Size = new System.Drawing.Size(15, 15);
@@ -2499,8 +2413,6 @@ namespace WOTBO
             // 
             // back_main_17
             // 
-            this.back_main_17.BackgroundImage = global::WOTBO.Properties.Resources.back;
-            this.back_main_17.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.back_main_17.Location = new System.Drawing.Point(0, 305);
             this.back_main_17.Name = "back_main_17";
             this.back_main_17.Size = new System.Drawing.Size(15, 15);
@@ -2511,8 +2423,6 @@ namespace WOTBO
             // 
             // back_main_18
             // 
-            this.back_main_18.BackgroundImage = global::WOTBO.Properties.Resources.back;
-            this.back_main_18.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.back_main_18.Location = new System.Drawing.Point(0, 325);
             this.back_main_18.Name = "back_main_18";
             this.back_main_18.Size = new System.Drawing.Size(15, 15);
@@ -2523,8 +2433,6 @@ namespace WOTBO
             // 
             // back_main_19
             // 
-            this.back_main_19.BackgroundImage = global::WOTBO.Properties.Resources.back;
-            this.back_main_19.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.back_main_19.Location = new System.Drawing.Point(0, 345);
             this.back_main_19.Name = "back_main_19";
             this.back_main_19.Size = new System.Drawing.Size(15, 15);
@@ -2535,8 +2443,6 @@ namespace WOTBO
             // 
             // back_ui_13
             // 
-            this.back_ui_13.BackgroundImage = global::WOTBO.Properties.Resources.back;
-            this.back_ui_13.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.back_ui_13.Location = new System.Drawing.Point(0, 105);
             this.back_ui_13.Name = "back_ui_13";
             this.back_ui_13.Size = new System.Drawing.Size(15, 15);
@@ -2547,8 +2453,6 @@ namespace WOTBO
             // 
             // back_ui_14
             // 
-            this.back_ui_14.BackgroundImage = global::WOTBO.Properties.Resources.back;
-            this.back_ui_14.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.back_ui_14.Location = new System.Drawing.Point(0, 145);
             this.back_ui_14.Name = "back_ui_14";
             this.back_ui_14.Size = new System.Drawing.Size(15, 15);
@@ -2559,8 +2463,6 @@ namespace WOTBO
             // 
             // back_dop_8
             // 
-            this.back_dop_8.BackgroundImage = global::WOTBO.Properties.Resources.back;
-            this.back_dop_8.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.back_dop_8.Location = new System.Drawing.Point(0, 245);
             this.back_dop_8.Name = "back_dop_8";
             this.back_dop_8.Size = new System.Drawing.Size(15, 15);
@@ -2571,8 +2473,6 @@ namespace WOTBO
             // 
             // back_dop_9
             // 
-            this.back_dop_9.BackgroundImage = global::WOTBO.Properties.Resources.back;
-            this.back_dop_9.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.back_dop_9.Location = new System.Drawing.Point(0, 265);
             this.back_dop_9.Name = "back_dop_9";
             this.back_dop_9.Size = new System.Drawing.Size(15, 15);
@@ -2583,8 +2483,6 @@ namespace WOTBO
             // 
             // back_dop_10
             // 
-            this.back_dop_10.BackgroundImage = global::WOTBO.Properties.Resources.back;
-            this.back_dop_10.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.back_dop_10.Location = new System.Drawing.Point(0, 285);
             this.back_dop_10.Name = "back_dop_10";
             this.back_dop_10.Size = new System.Drawing.Size(15, 15);
@@ -2595,8 +2493,6 @@ namespace WOTBO
             // 
             // back_dop_11
             // 
-            this.back_dop_11.BackgroundImage = global::WOTBO.Properties.Resources.back;
-            this.back_dop_11.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.back_dop_11.Location = new System.Drawing.Point(0, 305);
             this.back_dop_11.Name = "back_dop_11";
             this.back_dop_11.Size = new System.Drawing.Size(15, 15);
@@ -2607,8 +2503,6 @@ namespace WOTBO
             // 
             // back_dop_12
             // 
-            this.back_dop_12.BackgroundImage = global::WOTBO.Properties.Resources.back;
-            this.back_dop_12.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.back_dop_12.Location = new System.Drawing.Point(0, 325);
             this.back_dop_12.Name = "back_dop_12";
             this.back_dop_12.Size = new System.Drawing.Size(15, 15);
@@ -2619,8 +2513,6 @@ namespace WOTBO
             // 
             // back_dop_13
             // 
-            this.back_dop_13.BackgroundImage = global::WOTBO.Properties.Resources.back;
-            this.back_dop_13.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.back_dop_13.Location = new System.Drawing.Point(0, 345);
             this.back_dop_13.Name = "back_dop_13";
             this.back_dop_13.Size = new System.Drawing.Size(15, 15);
@@ -2631,8 +2523,6 @@ namespace WOTBO
             // 
             // back_dop_14
             // 
-            this.back_dop_14.BackgroundImage = global::WOTBO.Properties.Resources.back;
-            this.back_dop_14.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.back_dop_14.Location = new System.Drawing.Point(0, 365);
             this.back_dop_14.Name = "back_dop_14";
             this.back_dop_14.Size = new System.Drawing.Size(15, 15);
@@ -2643,8 +2533,6 @@ namespace WOTBO
             // 
             // back_dop_15
             // 
-            this.back_dop_15.BackgroundImage = global::WOTBO.Properties.Resources.back;
-            this.back_dop_15.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.back_dop_15.Location = new System.Drawing.Point(0, 385);
             this.back_dop_15.Name = "back_dop_15";
             this.back_dop_15.Size = new System.Drawing.Size(15, 15);
@@ -2655,8 +2543,6 @@ namespace WOTBO
             // 
             // back_gpu_5
             // 
-            this.back_gpu_5.BackgroundImage = global::WOTBO.Properties.Resources.back;
-            this.back_gpu_5.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.back_gpu_5.Location = new System.Drawing.Point(0, 85);
             this.back_gpu_5.Name = "back_gpu_5";
             this.back_gpu_5.Size = new System.Drawing.Size(15, 15);
@@ -2682,8 +2568,6 @@ namespace WOTBO
             // 
             // back_gpu_6
             // 
-            this.back_gpu_6.BackgroundImage = global::WOTBO.Properties.Resources.back;
-            this.back_gpu_6.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.back_gpu_6.Location = new System.Drawing.Point(0, 165);
             this.back_gpu_6.Name = "back_gpu_6";
             this.back_gpu_6.Size = new System.Drawing.Size(15, 15);
@@ -2709,8 +2593,6 @@ namespace WOTBO
             // 
             // back_gpu_8
             // 
-            this.back_gpu_8.BackgroundImage = global::WOTBO.Properties.Resources.back;
-            this.back_gpu_8.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.back_gpu_8.Location = new System.Drawing.Point(0, 185);
             this.back_gpu_8.Name = "back_gpu_8";
             this.back_gpu_8.Size = new System.Drawing.Size(15, 15);
@@ -2736,8 +2618,6 @@ namespace WOTBO
             // 
             // back_gpu_9
             // 
-            this.back_gpu_9.BackgroundImage = global::WOTBO.Properties.Resources.back;
-            this.back_gpu_9.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.back_gpu_9.Location = new System.Drawing.Point(0, 205);
             this.back_gpu_9.Name = "back_gpu_9";
             this.back_gpu_9.Size = new System.Drawing.Size(15, 15);
@@ -2763,8 +2643,6 @@ namespace WOTBO
             // 
             // back_main_20
             // 
-            this.back_main_20.BackgroundImage = global::WOTBO.Properties.Resources.back;
-            this.back_main_20.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.back_main_20.Location = new System.Drawing.Point(0, 365);
             this.back_main_20.Name = "back_main_20";
             this.back_main_20.Size = new System.Drawing.Size(15, 15);
@@ -2790,8 +2668,6 @@ namespace WOTBO
             // 
             // back_dop_17
             // 
-            this.back_dop_17.BackgroundImage = global::WOTBO.Properties.Resources.back;
-            this.back_dop_17.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.back_dop_17.Location = new System.Drawing.Point(0, 405);
             this.back_dop_17.Name = "back_dop_17";
             this.back_dop_17.Size = new System.Drawing.Size(15, 15);
@@ -2817,8 +2693,6 @@ namespace WOTBO
             // 
             // back_main_21
             // 
-            this.back_main_21.BackgroundImage = global::WOTBO.Properties.Resources.back;
-            this.back_main_21.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.back_main_21.Location = new System.Drawing.Point(0, 385);
             this.back_main_21.Name = "back_main_21";
             this.back_main_21.Size = new System.Drawing.Size(15, 15);
@@ -2844,8 +2718,6 @@ namespace WOTBO
             // 
             // back_main_22
             // 
-            this.back_main_22.BackgroundImage = global::WOTBO.Properties.Resources.back;
-            this.back_main_22.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.back_main_22.Location = new System.Drawing.Point(0, 405);
             this.back_main_22.Name = "back_main_22";
             this.back_main_22.Size = new System.Drawing.Size(15, 15);
@@ -2871,8 +2743,6 @@ namespace WOTBO
             // 
             // back_dop_18
             // 
-            this.back_dop_18.BackgroundImage = global::WOTBO.Properties.Resources.back;
-            this.back_dop_18.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.back_dop_18.Location = new System.Drawing.Point(0, 425);
             this.back_dop_18.Name = "back_dop_18";
             this.back_dop_18.Size = new System.Drawing.Size(15, 15);
@@ -2898,8 +2768,6 @@ namespace WOTBO
             // 
             // back_dop_19
             // 
-            this.back_dop_19.BackgroundImage = global::WOTBO.Properties.Resources.back;
-            this.back_dop_19.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.back_dop_19.Location = new System.Drawing.Point(0, 445);
             this.back_dop_19.Name = "back_dop_19";
             this.back_dop_19.Size = new System.Drawing.Size(15, 15);
@@ -3005,17 +2873,17 @@ namespace WOTBO
         private System.Windows.Forms.Label label_gpu;
         private System.Windows.Forms.Label label_main;
         private WOTBO.UI.ScrollPanel panel1;
-        private System.Windows.Forms.PictureBox back_main_12;
-        private System.Windows.Forms.PictureBox back_main_11;
-        private System.Windows.Forms.PictureBox back_main_10;
-        private System.Windows.Forms.PictureBox back_main_9;
-        private System.Windows.Forms.PictureBox back_main_7;
-        private System.Windows.Forms.PictureBox back_main_6;
-        private System.Windows.Forms.PictureBox back_main_5;
-        private System.Windows.Forms.PictureBox back_main_4;
-        private System.Windows.Forms.PictureBox back_main_3;
-        private System.Windows.Forms.PictureBox back_main_2;
-        private System.Windows.Forms.PictureBox back_main_1;
+        private WOTBO.UI.WotboRollbackArrow back_main_12;
+        private WOTBO.UI.WotboRollbackArrow back_main_11;
+        private WOTBO.UI.WotboRollbackArrow back_main_10;
+        private WOTBO.UI.WotboRollbackArrow back_main_9;
+        private WOTBO.UI.WotboRollbackArrow back_main_7;
+        private WOTBO.UI.WotboRollbackArrow back_main_6;
+        private WOTBO.UI.WotboRollbackArrow back_main_5;
+        private WOTBO.UI.WotboRollbackArrow back_main_4;
+        private WOTBO.UI.WotboRollbackArrow back_main_3;
+        private WOTBO.UI.WotboRollbackArrow back_main_2;
+        private WOTBO.UI.WotboRollbackArrow back_main_1;
         private WOTBO.UI.WotboCheckBox checkBox_disabledefender;
         private WOTBO.UI.WotboCheckBox checkBox_page;
         private WOTBO.UI.WotboCheckBox checkBox_mmagent;
@@ -3028,15 +2896,15 @@ namespace WOTBO
         private WOTBO.UI.WotboCheckBox checkBox_dism;
         private WOTBO.UI.WotboCheckBox checkBox_reg;
         private WOTBO.UI.WotboCheckBox checkBox_mica;
-        private System.Windows.Forms.PictureBox back_ui_11;
+        private WOTBO.UI.WotboRollbackArrow back_ui_11;
         private WOTBO.UI.ScrollPanel panel_dop;
-        private System.Windows.Forms.PictureBox back_dop_4;
+        private WOTBO.UI.WotboRollbackArrow back_dop_4;
         private WOTBO.UI.WotboCheckBox checkBox_zalipanie;
-        private System.Windows.Forms.PictureBox back_dop_3;
+        private WOTBO.UI.WotboRollbackArrow back_dop_3;
         private WOTBO.UI.WotboCheckBox checkBox_nastroyka;
-        private System.Windows.Forms.PictureBox back_dop_2;
+        private WOTBO.UI.WotboRollbackArrow back_dop_2;
         private WOTBO.UI.WotboCheckBox checkBox_compactos;
-        private System.Windows.Forms.PictureBox back_dop_1;
+        private WOTBO.UI.WotboRollbackArrow back_dop_1;
         private WOTBO.UI.WotboCheckBox checkBox_mobile_traffic;
         private WOTBO.UI.WotboCheckBox checkBox_onedrive;
         private WOTBO.UI.WotboCheckBox checkBox_picture_cache;
@@ -3064,37 +2932,37 @@ namespace WOTBO
         private System.Windows.Forms.Label label_download_3;
         private System.Windows.Forms.Label label_download_2;
         private WOTBO.UI.ScrollPanel panel2;
-        private System.Windows.Forms.PictureBox back_gpu_4;
-        private System.Windows.Forms.PictureBox back_gpu_3;
-        private System.Windows.Forms.PictureBox back_gpu_2;
-        private System.Windows.Forms.PictureBox back_gpu_1;
+        private WOTBO.UI.WotboRollbackArrow back_gpu_4;
+        private WOTBO.UI.WotboRollbackArrow back_gpu_3;
+        private WOTBO.UI.WotboRollbackArrow back_gpu_2;
+        private WOTBO.UI.WotboRollbackArrow back_gpu_1;
         private WOTBO.UI.WotboCheckBox checkBox_directplay;
         private WOTBO.UI.WotboCheckBox checkBox_dopNVIDIA_tweaks;
         private WOTBO.UI.WotboCheckBox checkBox_hdcp;
         private WOTBO.UI.WotboCheckBox checkBox_ansel;
-        private System.Windows.Forms.PictureBox back_pro_13;
-        private System.Windows.Forms.PictureBox back_dop_7;
+        private WOTBO.UI.WotboRollbackArrow back_pro_13;
+        private WOTBO.UI.WotboRollbackArrow back_dop_7;
         private WOTBO.UI.WotboCheckBox checkBox_pro_13;
-        private System.Windows.Forms.PictureBox back_pro_12;
+        private WOTBO.UI.WotboRollbackArrow back_pro_12;
         private WOTBO.UI.WotboCheckBox checkBox_pro_12;
-        private System.Windows.Forms.PictureBox back_pro_11;
+        private WOTBO.UI.WotboRollbackArrow back_pro_11;
         private WOTBO.UI.WotboCheckBox checkBox_pro_11;
-        private System.Windows.Forms.PictureBox back_pro_3;
-        private System.Windows.Forms.PictureBox back_pro_1;
+        private WOTBO.UI.WotboRollbackArrow back_pro_3;
+        private WOTBO.UI.WotboRollbackArrow back_pro_1;
         private WOTBO.UI.WotboCheckBox checkBox_CSRSS;
         private WOTBO.UI.WotboCheckBox checkBox_pro_3;
         private WOTBO.UI.WotboCheckBox checkBox_pro_1;
         private System.Windows.Forms.Label label_ver;
         private WOTBO.UI.ScrollPanel panel_ui_1;
-        private System.Windows.Forms.PictureBox back_ui_10;
-        private System.Windows.Forms.PictureBox back_ui_9;
-        private System.Windows.Forms.PictureBox back_ui_8;
-        private System.Windows.Forms.PictureBox back_ui_7;
-        private System.Windows.Forms.PictureBox back_ui_6;
-        private System.Windows.Forms.PictureBox back_ui_5;
-        private System.Windows.Forms.PictureBox back_ui_4;
-        private System.Windows.Forms.PictureBox back_ui_2;
-        private System.Windows.Forms.PictureBox back_ui_1;
+        private WOTBO.UI.WotboRollbackArrow back_ui_10;
+        private WOTBO.UI.WotboRollbackArrow back_ui_9;
+        private WOTBO.UI.WotboRollbackArrow back_ui_8;
+        private WOTBO.UI.WotboRollbackArrow back_ui_7;
+        private WOTBO.UI.WotboRollbackArrow back_ui_6;
+        private WOTBO.UI.WotboRollbackArrow back_ui_5;
+        private WOTBO.UI.WotboRollbackArrow back_ui_4;
+        private WOTBO.UI.WotboRollbackArrow back_ui_2;
+        private WOTBO.UI.WotboRollbackArrow back_ui_1;
         private WOTBO.UI.WotboCheckBox checkBox_ffmpeg;
         private WOTBO.UI.WotboCheckBox checkBox_explorer;
         private WOTBO.UI.WotboCheckBox checkBox_wotboincontex;
@@ -3109,35 +2977,35 @@ namespace WOTBO
         private System.Windows.Forms.Label label_ddu;
         private System.Windows.Forms.Button button_new;
         private System.Windows.Forms.PictureBox logo;
-        private System.Windows.Forms.PictureBox back_dop_6;
+        private WOTBO.UI.WotboRollbackArrow back_dop_6;
         private WOTBO.UI.WotboCheckBox checkBox_dwm;
         private WOTBO.UI.WotboCheckBox checkBox_edge;
-        private System.Windows.Forms.PictureBox back_main_13;
+        private WOTBO.UI.WotboRollbackArrow back_main_13;
         private WOTBO.UI.WotboCheckBox checkBox_audio;
         private WOTBO.UI.WotboCheckBox checkBox_tolerate;
         private WOTBO.UI.WotboCheckBox checkBox_dwninput;
-        private System.Windows.Forms.PictureBox back_main_14;
-        private System.Windows.Forms.PictureBox back_main_16;
-        private System.Windows.Forms.PictureBox back_dop_edge;
+        private WOTBO.UI.WotboRollbackArrow back_main_14;
+        private WOTBO.UI.WotboRollbackArrow back_main_16;
+        private WOTBO.UI.WotboRollbackArrow back_dop_edge;
         private WOTBO.UI.WotboCheckBox checkBox_cursors;
         private WOTBO.UI.WotboCheckBox checkBox_vbs;
         private WOTBO.UI.WotboCheckBox checkBox_searchindex;
         private WOTBO.UI.WotboCheckBox checkBox_telemetry;
         private WOTBO.UI.WotboCheckBox checkBox_widgets;
-        private System.Windows.Forms.PictureBox back_main_21;
-        private System.Windows.Forms.PictureBox back_main_22;
-        private System.Windows.Forms.PictureBox back_dop_18;
-        private System.Windows.Forms.PictureBox back_dop_19;
+        private WOTBO.UI.WotboRollbackArrow back_main_21;
+        private WOTBO.UI.WotboRollbackArrow back_main_22;
+        private WOTBO.UI.WotboRollbackArrow back_dop_18;
+        private WOTBO.UI.WotboRollbackArrow back_dop_19;
         private WOTBO.UI.WotboCheckBox checkBox_nvecc;
         private WOTBO.UI.WotboCheckBox checkBox_nvhard;
         private WOTBO.UI.WotboCheckBox checkBox_nvtelemetry;
         private WOTBO.UI.WotboCheckBox checkBox_ipilatency;
         private WOTBO.UI.WotboCheckBox checkBox_sleepstudy;
-        private System.Windows.Forms.PictureBox back_gpu_6;
-        private System.Windows.Forms.PictureBox back_gpu_8;
-        private System.Windows.Forms.PictureBox back_gpu_9;
-        private System.Windows.Forms.PictureBox back_main_20;
-        private System.Windows.Forms.PictureBox back_dop_17;
+        private WOTBO.UI.WotboRollbackArrow back_gpu_6;
+        private WOTBO.UI.WotboRollbackArrow back_gpu_8;
+        private WOTBO.UI.WotboRollbackArrow back_gpu_9;
+        private WOTBO.UI.WotboRollbackArrow back_main_20;
+        private WOTBO.UI.WotboRollbackArrow back_dop_17;
         private WOTBO.UI.WotboCheckBox checkBox_startupdelay;
         private WOTBO.UI.WotboCheckBox checkBox_mmcss;
         private WOTBO.UI.WotboCheckBox checkBox_kbqueue;
@@ -3152,25 +3020,25 @@ namespace WOTBO
         private WOTBO.UI.WotboCheckBox checkBox_appcompat;
         private WOTBO.UI.WotboCheckBox checkBox_kernellatency;
         private WOTBO.UI.WotboCheckBox checkBox_gamebar;
-        private System.Windows.Forms.PictureBox back_main_17;
-        private System.Windows.Forms.PictureBox back_main_18;
-        private System.Windows.Forms.PictureBox back_main_19;
-        private System.Windows.Forms.PictureBox back_ui_13;
-        private System.Windows.Forms.PictureBox back_ui_14;
-        private System.Windows.Forms.PictureBox back_dop_8;
-        private System.Windows.Forms.PictureBox back_dop_9;
-        private System.Windows.Forms.PictureBox back_dop_10;
-        private System.Windows.Forms.PictureBox back_dop_11;
-        private System.Windows.Forms.PictureBox back_dop_12;
-        private System.Windows.Forms.PictureBox back_dop_13;
-        private System.Windows.Forms.PictureBox back_dop_14;
-        private System.Windows.Forms.PictureBox back_dop_15;
-        private System.Windows.Forms.PictureBox back_gpu_5;
-        private System.Windows.Forms.PictureBox back_ui_12;
+        private WOTBO.UI.WotboRollbackArrow back_main_17;
+        private WOTBO.UI.WotboRollbackArrow back_main_18;
+        private WOTBO.UI.WotboRollbackArrow back_main_19;
+        private WOTBO.UI.WotboRollbackArrow back_ui_13;
+        private WOTBO.UI.WotboRollbackArrow back_ui_14;
+        private WOTBO.UI.WotboRollbackArrow back_dop_8;
+        private WOTBO.UI.WotboRollbackArrow back_dop_9;
+        private WOTBO.UI.WotboRollbackArrow back_dop_10;
+        private WOTBO.UI.WotboRollbackArrow back_dop_11;
+        private WOTBO.UI.WotboRollbackArrow back_dop_12;
+        private WOTBO.UI.WotboRollbackArrow back_dop_13;
+        private WOTBO.UI.WotboRollbackArrow back_dop_14;
+        private WOTBO.UI.WotboRollbackArrow back_dop_15;
+        private WOTBO.UI.WotboRollbackArrow back_gpu_5;
+        private WOTBO.UI.WotboRollbackArrow back_ui_12;
         private System.Windows.Forms.Label label_activate;
         private System.Windows.Forms.Label label_msimode;
         private WOTBO.UI.WotboCheckBox checkBox_move_temp;
-        private System.Windows.Forms.PictureBox back_dop_movetemp;
+        private WOTBO.UI.WotboRollbackArrow back_dop_movetemp;
         private System.Windows.Forms.Label label_site;
         private System.Windows.Forms.Label label_settings;
         private System.Windows.Forms.Label label_apps;
@@ -3178,7 +3046,7 @@ namespace WOTBO
         private System.Windows.Forms.Label label_cleanup;
         private System.Windows.Forms.Label label_download_24;
         private WOTBO.UI.WotboCheckBox checkBox_animation;
-        private System.Windows.Forms.PictureBox back_animations;
+        private WOTBO.UI.WotboRollbackArrow back_animations;
         private System.Windows.Forms.Label label_inspector;
     }
 }
