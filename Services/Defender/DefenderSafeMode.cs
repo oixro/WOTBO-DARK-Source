@@ -80,9 +80,14 @@ namespace WOTBO.Services.Defender
             // WinDefend в автозапуск до завершения restore.
             WriteArmedState(phase);
 
-            // Старый хук Userinit от прежних версий запускал видимый
-            // дубликат движка в безопасном режиме — убираем его.
+            // Окно прогресса в безопасном режиме: Userinit выполняется при
+            // входе даже в safe mode, RunOnce — запасной вариант. Движок
+            // по-прежнему запускает только служба SYSTEM.
             RestoreUserinitHook(log);
+            if (!SetUserinitHook(log))
+            {
+                log.Warn(LogCategory, "хук Userinit для окна прогресса не установлен — используется RunOnce");
+            }
             SetRunOnce(log);
 
             if (!Run(log, "bcdedit.exe", "/set {current} safeboot minimal"))
@@ -181,7 +186,7 @@ namespace WOTBO.Services.Defender
 
                     key.SetValue(
                         RunOnceValue,
-                        "cmd.exe /c \"" + DefenderPaths.ProgressScript + "\"",
+                        "cmd.exe /c \"" + DefenderPaths.LoginRunner + "\"",
                         Microsoft.Win32.RegistryValueKind.String);
                 }
 
@@ -190,6 +195,61 @@ namespace WOTBO.Services.Defender
             catch (Exception exception)
             {
                 log.Warn(LogCategory, "не удалось добавить RunOnce: " + exception.Message);
+            }
+        }
+
+        private static bool SetUserinitHook(IAppLogger log)
+        {
+            try
+            {
+                string runner = DefenderPaths.LoginRunner;
+                if (!File.Exists(runner))
+                {
+                    log.Warn(LogCategory, "раннер Userinit не найден: " + runner);
+                    return false;
+                }
+
+                using (Microsoft.Win32.RegistryKey key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(
+                    WinlogonKey, true))
+                {
+                    if (key == null)
+                    {
+                        log.Warn(LogCategory, "ветка Winlogon недоступна");
+                        return false;
+                    }
+
+                    string current = Convert.ToString(key.GetValue(UserinitValue));
+                    if (string.IsNullOrWhiteSpace(current))
+                    {
+                        log.Warn(LogCategory, "значение Userinit пустое");
+                        return false;
+                    }
+
+                    if (current.IndexOf(runner, StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        return true;
+                    }
+
+                    string originalFile = Path.Combine(DefenderPaths.Root, "userinit-original.txt");
+                    File.WriteAllText(originalFile, current, new UTF8Encoding(false));
+
+                    string updated = current.TrimEnd();
+                    if (!updated.EndsWith(",", StringComparison.Ordinal))
+                    {
+                        updated += ",";
+                    }
+
+                    updated += runner;
+                    key.SetValue(UserinitValue, updated, Microsoft.Win32.RegistryValueKind.String);
+                }
+
+                log.Info(LogCategory, "хук Winlogon\\Userinit для окна прогресса установлен");
+                return true;
+            }
+            catch (Exception exception)
+            {
+                log.Warn(LogCategory, "не удалось установить хук Userinit: " + exception.Message);
+                return false;
             }
         }
 
@@ -274,11 +334,6 @@ namespace WOTBO.Services.Defender
                 undo.AppendLine("shutdown /r /t 5 /f");
                 File.WriteAllText(DefenderPaths.DesktopUndoSafeMode, undo.ToString(), Encoding.Default);
 
-                File.WriteAllText(
-                    DefenderPaths.ProgressScript,
-                    BuildProgressScript(phase),
-                    Encoding.GetEncoding(866));
-
                 log.Info(LogCategory, "ярлыки безопасного режима созданы на рабочем столе");
                 return true;
             }
@@ -289,62 +344,13 @@ namespace WOTBO.Services.Defender
             }
         }
 
-        /// <summary>
-        /// Окно прогресса для безопасного режима: показывает хвост лога стадии
-        /// и закрывается, когда движок запишет результат в state.ini.
-        /// </summary>
-        private static string BuildProgressScript(string phase)
-        {
-            bool restore = string.Equals(phase, DefenderEngine.PhaseRestore, StringComparison.OrdinalIgnoreCase);
-            string action = restore
-                ? "восстанавливаем Windows Defender в безопасном режиме"
-                : "отключаем Windows Defender в безопасном режиме";
-
-            var text = new StringBuilder();
-            text.AppendLine("@echo off");
-            // Консоль переводим в 866: файл записан в этой кодировке,
-            // иначе на нерусской Windows кириллица рассыпается.
-            text.AppendLine("chcp 866 >nul");
-            text.AppendLine("setlocal enabledelayedexpansion");
-            text.AppendLine("title WOTBO: Windows Defender (safe mode)");
-            text.AppendLine("mode con: cols=96 lines=26");
-            text.AppendLine("color 0F");
-            text.AppendLine("set \"LOG=%WINDIR%\\Temp\\wotbo-defender-stage.log\"");
-            text.AppendLine("set \"STATE=" + DefenderPaths.StateFile + "\"");
-            text.AppendLine("set /a ticks=0");
-            text.AppendLine(":loop");
-            text.AppendLine("set /a ticks+=1");
-            text.AppendLine("if !ticks! gtr 400 goto timeout");
-            text.AppendLine("cls");
-            text.AppendLine("echo.");
-            text.AppendLine("echo   WOTBO: " + action);
-            text.AppendLine("echo   Не выключайте компьютер.");
-            text.AppendLine("echo   Лог: %LOG%");
-            text.AppendLine("echo   ------------------------------------------------------------");
-            text.AppendLine("powershell -NoProfile -ExecutionPolicy Bypass -Command \"$p='%LOG%'; if (Test-Path -LiteralPath $p) { Get-Content -LiteralPath $p -Tail 10 } else { 'Лог ещё не создан, ждём...' }\"");
-            text.AppendLine("echo   ------------------------------------------------------------");
-            text.AppendLine("echo.");
-            text.AppendLine("if not exist \"%STATE%\" goto wait");
-            // Ждём именно итоговую стадию: prepare тоже пишет result=ok.
-            text.AppendLine("findstr /r /c:\"^stage=applied\" /c:\"^stage=failed\" /c:\"^stage=restored\" /c:\"^stage=blocked\" /c:\"^stage=aborted\" \"%STATE%\" >nul || goto wait");
-            text.AppendLine("echo   Готово. Нажмите любую клавишу, чтобы закрыть окно.");
-            text.AppendLine("pause >nul");
-            text.AppendLine("exit /b 0");
-            text.AppendLine(":wait");
-            text.AppendLine("timeout /t 3 /nobreak >nul");
-            text.AppendLine("goto loop");
-            text.AppendLine(":timeout");
-            text.AppendLine("echo   Время ожидания истекло. Нажмите любую клавишу.");
-            text.AppendLine("pause >nul");
-            return text.ToString();
-        }
-
         private static void WriteDesktopScript(string path, string runner, string title)
         {
             var text = new StringBuilder();
             text.AppendLine("@echo off");
             text.AppendLine("title " + title);
             text.AppendLine("echo " + title);
+            text.AppendLine("if exist \"" + DefenderPaths.ServiceExe + "\" start \"\" \"" + DefenderPaths.ServiceExe + "\" " + DefenderProgressArguments.SafeProgressSwitch);
             text.AppendLine("call \"" + runner + "\"");
             text.AppendLine("echo.");
             text.AppendLine("echo Log: %WINDIR%\\Temp\\wotbo-defender.log");
@@ -360,6 +366,7 @@ namespace WOTBO.Services.Defender
                 DefenderPaths.DesktopRestoreScript,
                 DefenderPaths.DesktopUndoSafeMode,
                 DefenderPaths.UndoBat,
+                DefenderPaths.ProgressScript,
             })
             {
                 try
@@ -556,6 +563,7 @@ namespace WOTBO.Services.Defender
             }
 
             RestoreWinDefendSafeBoot(log);
+            RestoreUserinitHook(log);
 
             try
             {

@@ -6,6 +6,7 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using WOTBO.App.Logging;
+using WOTBO.Services.Defender;
 using WOTBO.Services.Logging;
 using WOTBO.Services.Network;
 using WOTBO.Services.Registry;
@@ -66,6 +67,10 @@ internal static class Program
         Run("update script restores backup only when ready", UpdateScriptRestoresBackupOnlyWhenReady);
         Run("update script updates context copy", UpdateScriptUpdatesContextCopy);
         Run("update temp directory accepts trailing separator", UpdateTempDirectoryAcceptsTrailingSeparator);
+        Run("defender progress titles", DefenderProgressTitles);
+        Run("defender progress translates apply steps", DefenderProgressTranslatesApplySteps);
+        Run("defender progress translates restore steps", DefenderProgressTranslatesRestoreSteps);
+        Run("defender progress ignores exec noise", DefenderProgressIgnoresExecNoise);
 
         Console.WriteLine();
         Console.WriteLine("Passed: " + _passed + ", failed: " + _failed);
@@ -1040,6 +1045,78 @@ internal static class Program
                 Path.Combine(tempRoot, "wotbo-beta-abc123"),
                 tempRoot + Path.DirectorySeparatorChar),
             "other temp prefixes rejected");
+    }
+
+    private static void DefenderProgressTitles()
+    {
+        AssertEqual("Отключение Windows Defender", DefenderProgressText.WindowTitle("apply"), "apply title");
+        AssertEqual("Восстановление Windows Defender", DefenderProgressText.WindowTitle("restore"), "restore title");
+        AssertEqual("Безопасный режим: отключаем Windows Defender", DefenderProgressText.Heading("apply"), "apply heading");
+        AssertEqual("Безопасный режим: восстанавливаем Windows Defender", DefenderProgressText.Heading("restore"), "restore heading");
+        AssertEqual("Отключение завершено. Перезагрузка…", DefenderProgressText.Completed("apply"), "apply complete");
+        AssertEqual("Восстановление завершено. Перезагрузка…", DefenderProgressText.Completed("restore"), "restore complete");
+    }
+
+    private static void DefenderProgressTranslatesApplySteps()
+    {
+        AssertEqual(
+            "Переименовываем файлы защитника…",
+            DefenderProgressText.TranslateLine("[16:12:03] renamed: C:\\Program Files\\Windows Defender", "apply"),
+            "rename");
+        AssertEqual(
+            "Применяем политики реестра…",
+            DefenderProgressText.TranslateLine("[16:12:04] policy: HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows Defender\\DisableAntiSpyware=1", "apply"),
+            "policy");
+        AssertEqual(
+            "Отключаем брандмауэр Windows…",
+            DefenderProgressText.TranslateLine("[16:12:05] firewall profiles disabled", "apply"),
+            "firewall");
+        AssertEqual(
+            "Отключаем службы и драйверы защитника…",
+            DefenderProgressText.TranslateLine("[16:12:06] disabled service: WinDefend", "apply"),
+            "service");
+    }
+
+    private static void DefenderProgressTranslatesRestoreSteps()
+    {
+        AssertEqual(
+            "Восстанавливаем реестр…",
+            DefenderProgressText.TranslateLine("[16:16:29] registry value restored: HKLM\\SYSTEM\\CurrentControlSet\\Services\\WinDefend\\Start", "restore"),
+            "registry");
+        AssertEqual(
+            "Восстанавливаем брандмауэр Windows…",
+            DefenderProgressText.TranslateLine("[16:16:29] firewall profile restored: DomainProfile EnableFirewall=1", "restore"),
+            "firewall");
+        AssertEqual(
+            "Возвращаем файлы защитника на место…",
+            DefenderProgressText.TranslateLine("[16:16:26] restored path: C:\\Program Files\\Windows Defender", "restore"),
+            "path");
+        AssertEqual(
+            "Включаем задачи защитника…",
+            DefenderProgressText.TranslateLine("[16:16:29] task enable failed: Microsoft\\Windows\\Windows Defender\\Windows Defender Cleanup", "restore"),
+            "task");
+    }
+
+    private static void DefenderProgressIgnoresExecNoise()
+    {
+        AssertTrue(
+            DefenderProgressText.TranslateLine("[16:16:29] exec: reg.exe query HKLM\\SOFTWARE", "restore") == null,
+            "unknown exec ignored");
+        AssertTrue(
+            DefenderProgressText.TranslateLine("[16:16:29]   The operation completed successfully.", "restore") == null,
+            "command output ignored");
+        AssertEqual(
+            "Восстанавливаем реестр…",
+            DefenderProgressText.TranslateLine("[16:16:29] exec: reg.exe import C:\\ProgramData\\oixro\\wotbo\\defender\\reg\\005.reg", "restore"),
+            "reg import mapped");
+        AssertEqual(
+            "Включаем задачи защитника…",
+            DefenderProgressText.TranslateLine("[16:16:29] exec: schtasks.exe /change /tn Microsoft\\Windows\\Windows Defender\\Windows Defender Cleanup /enable", "restore"),
+            "task mapped");
+        AssertEqual(
+            "Восстанавливаем брандмауэр Windows…",
+            DefenderProgressText.TranslateLine("[16:16:30] exec: netsh.exe advfirewall set domainprofile state on", "restore"),
+            "netsh mapped");
     }
 
     private sealed class FakeNetwork : INetworkService

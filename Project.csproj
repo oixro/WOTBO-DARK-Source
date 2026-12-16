@@ -162,6 +162,8 @@
     <Compile Include="Services\Tweaks\RegpackTweak.cs" />
     <Compile Include="Services\Defender\DefenderEngine.cs" />
     <Compile Include="Services\Defender\DefenderPaths.cs" />
+    <Compile Include="Services\Defender\DefenderProgressArguments.cs" />
+    <Compile Include="Services\Defender\DefenderProgressText.cs" />
     <Compile Include="Services\Defender\DefenderSafeMode.cs" />
     <Compile Include="Services\Defender\DefenderServiceHost.cs" />
     <Compile Include="Services\Defender\DefenderStatus.cs" />
@@ -251,6 +253,7 @@
     <Compile Include="UI\HoverAnimator.cs" />
     <Compile Include="UI\Dpi.cs" />
     <Compile Include="UI\DefenderProgressForm.cs" />
+    <Compile Include="UI\DefenderSafeModeProgressForm.cs" />
     <Compile Include="UI\DefenderResultForm.cs" />
     <Compile Include="UI\LogListView.cs" />
     <Compile Include="UI\LogViewerForm.cs" />

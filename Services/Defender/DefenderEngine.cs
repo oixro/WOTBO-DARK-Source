@@ -383,6 +383,43 @@ namespace WOTBO.Services.Defender
             return ReadKeyValue(DefenderPaths.VerifyFile);
         }
 
+        /// <summary>Последние строки журнала движка для указанной фазы (apply/restore).</summary>
+        public static string[] ReadLogTailForPhase(string phase, int lines, DateTime notBeforeUtc)
+        {
+            try
+            {
+                if (!Directory.Exists(DefenderPaths.LogDirectory))
+                {
+                    return new string[0];
+                }
+
+                string pattern = string.IsNullOrEmpty(phase) ? "*.log" : phase + "-*.log";
+                FileInfo file = new DirectoryInfo(DefenderPaths.LogDirectory)
+                    .GetFiles(pattern)
+                    .OrderByDescending(f => f.LastWriteTimeUtc)
+                    .FirstOrDefault();
+                if (file == null || file.LastWriteTimeUtc < notBeforeUtc)
+                {
+                    return new string[0];
+                }
+
+                string[] all = File.ReadAllLines(file.FullName);
+                int take = Math.Min(all.Length, Math.Max(1, lines));
+                if (take <= 0)
+                {
+                    return new string[0];
+                }
+
+                var result = new string[take];
+                Array.Copy(all, all.Length - take, result, 0, take);
+                return result;
+            }
+            catch
+            {
+                return new string[0];
+            }
+        }
+
         /// <summary>Последние строки лога — для сообщений в UI.</summary>
         public static string ReadLastLog(int lines)
         {
@@ -488,17 +525,21 @@ namespace WOTBO.Services.Defender
 
         /// <summary>
         /// Хук <c>Winlogon\Userinit</c>: планировщик в safe mode задачи не
-        /// запускает, а Userinit выполняется при любом входе. Скрипт сразу
-        /// отдаёт управление оболочке и запускает видимый раннер.
+        /// запускает, а Userinit выполняется при любом входе. Запускает только
+        /// окно прогресса WOTBO; сам движок по-прежнему выполняет служба.
         /// </summary>
         private static string BuildLoginRunner()
         {
             var builder = new StringBuilder();
             builder.AppendLine("@echo off");
             builder.AppendLine("set LOG=%WINDIR%\\Temp\\wotbo-defender-stage.log");
-            builder.AppendLine("echo [%DATE% %TIME%] userinit hook start >> \"%LOG%\"");
-            builder.AppendLine("start \"\" \"" + DefenderPaths.StageVisibleRunner + "\"");
-            builder.AppendLine("echo [%DATE% %TIME%] userinit hook launched >> \"%LOG%\"");
+            builder.AppendLine("echo [%DATE% %TIME%] userinit progress start >> \"%LOG%\"");
+            builder.AppendLine("set \"WOTBO_EXE=\"");
+            builder.AppendLine("if exist \"" + DefenderPaths.AppPathFile + "\" set /p WOTBO_EXE=<\"" + DefenderPaths.AppPathFile + "\"");
+            builder.AppendLine("if not defined WOTBO_EXE set \"WOTBO_EXE=" + DefenderPaths.ServiceExe + "\"");
+            builder.AppendLine("if not exist \"%WOTBO_EXE%\" set \"WOTBO_EXE=" + DefenderPaths.ServiceExe + "\"");
+            builder.AppendLine("if exist \"%WOTBO_EXE%\" start \"\" \"%WOTBO_EXE%\" " + DefenderProgressArguments.SafeProgressSwitch);
+            builder.AppendLine("echo [%DATE% %TIME%] userinit progress launched >> \"%LOG%\"");
             builder.AppendLine("exit /b 0");
             return builder.ToString();
         }

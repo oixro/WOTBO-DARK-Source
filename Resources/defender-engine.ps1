@@ -1782,6 +1782,7 @@ function Invoke-Watchdog {
     Write-Log ('watchdog: stage=' + $stage + ' safe mode boot')
     Remove-SafeBoot
     Remove-StageTasks
+    Remove-ArmedHelpers
     if ($stage -ne 'applied' -and $stage -ne 'restored') {
         Write-State 'failed' 'error' 'safe mode stage did not finish'
         Exec 'shutdown.exe' @('/r', '/t', '0', '/f', '/c', 'WOTBO: safe mode stage failed, rebooting') | Out-Null

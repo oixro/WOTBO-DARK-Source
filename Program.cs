@@ -27,6 +27,33 @@ namespace WOTBO
                 return;
             }
 
+            string safeProgressPhase;
+            if (TryGetSafeProgressPhase(out safeProgressPhase))
+            {
+                if (!Services.Defender.DefenderStatus.IsSafeModeBoot())
+                {
+                    return;
+                }
+
+                bool createdNew;
+                using (var mutex = new System.Threading.Mutex(
+                    true,
+                    @"Local\WOTBO_DefenderSafeProgress",
+                    out createdNew))
+                {
+                    if (!createdNew)
+                    {
+                        return;
+                    }
+
+                    Application.EnableVisualStyles();
+                    Application.SetCompatibleTextRenderingDefault(false);
+                    Application.Run(new WOTBO.UI.DefenderSafeModeProgressForm(safeProgressPhase));
+                }
+
+                return;
+            }
+
             string tweakTestId;
             if (TryGetTweakTestId(out tweakTestId))
             {
@@ -92,6 +119,56 @@ namespace WOTBO
             }
 
             AppBootstrap.Run();
+        }
+
+        /// <summary>
+        /// <c>WOTBO.exe --defender-safe-progress</c> — окно прогресса
+        /// отключения/восстановления Defender в безопасном режиме.
+        /// </summary>
+        private static bool TryGetSafeProgressPhase(out string phase)
+        {
+            phase = null;
+            string requested;
+            if (!Services.Defender.DefenderProgressArguments.TryGetPhase(
+                Environment.GetCommandLineArgs(),
+                out requested))
+            {
+                return false;
+            }
+
+            if (!string.IsNullOrEmpty(requested))
+            {
+                phase = requested;
+                return true;
+            }
+
+            string fromState = null;
+            try
+            {
+                Services.Defender.DefenderRunResult state = Services.Defender.DefenderEngine.ReadState();
+                if (state != null)
+                {
+                    fromState = Services.Defender.DefenderProgressArguments.NormalizePhase(state.Phase);
+                }
+            }
+            catch
+            {
+            }
+
+            if (!string.IsNullOrEmpty(fromState))
+            {
+                phase = fromState;
+                return true;
+            }
+
+            phase = Services.Defender.DefenderProgressArguments.NormalizePhase(
+                Services.Defender.DefenderServiceControl.ReadPhase());
+            if (string.IsNullOrEmpty(phase))
+            {
+                phase = Services.Defender.DefenderEngine.PhaseApply;
+            }
+
+            return true;
         }
 
         /// <summary>
