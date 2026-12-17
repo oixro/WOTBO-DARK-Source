@@ -158,7 +158,7 @@ namespace WOTBO
             this.label_main = new System.Windows.Forms.Label();
             this.label_site = new System.Windows.Forms.Label();
             this.label_gpu = new System.Windows.Forms.Label();
-            this.button_new = new System.Windows.Forms.Button();
+            this.button_new = new WOTBO.UI.WotboRoundedButton();
             this.label_dop = new System.Windows.Forms.Label();
             this.label_winver = new System.Windows.Forms.Label();
             this.label_progs = new System.Windows.Forms.Label();
@@ -1988,21 +1988,14 @@ namespace WOTBO
             // 
             // button_new
             // 
-            this.button_new.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(42)))), ((int)(((byte)(59)))), ((int)(((byte)(77)))));
+            this.button_new.BackColor = System.Drawing.Color.Transparent;
             this.button_new.Cursor = WOTBO.UI.SystemCursors.Hand;
-            this.button_new.FlatAppearance.BorderColor = System.Drawing.Color.FromArgb(((int)(((byte)(62)))), ((int)(((byte)(86)))), ((int)(((byte)(110)))));
-            this.button_new.FlatAppearance.BorderSize = 1;
-            this.button_new.FlatAppearance.MouseDownBackColor = System.Drawing.Color.FromArgb(((int)(((byte)(33)))), ((int)(((byte)(47)))), ((int)(((byte)(62)))));
-            this.button_new.FlatAppearance.MouseOverBackColor = System.Drawing.Color.FromArgb(((int)(((byte)(52)))), ((int)(((byte)(73)))), ((int)(((byte)(94)))));
-            this.button_new.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-            this.button_new.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(230)))), ((int)(((byte)(238)))), ((int)(((byte)(246)))));
             this.button_new.Location = new System.Drawing.Point(15, 218);
             this.button_new.Name = "button_new";
             this.button_new.Size = new System.Drawing.Size(77, 23);
             this.button_new.TabIndex = 2;
             this.button_new.TabStop = false;
             this.button_new.Text = "Применить";
-            this.button_new.UseVisualStyleBackColor = false;
             this.button_new.Click += new System.EventHandler(this.button1_Click);
             this.button_new.MouseUp += new System.Windows.Forms.MouseEventHandler(this.Button_MouseUp);
             // 
@@ -2970,7 +2963,7 @@ namespace WOTBO
         private WOTBO.UI.WotboToolTip toolTip1;
         private System.Windows.Forms.Label label_nvcleaninstall;
         private System.Windows.Forms.Label label_ddu;
-        private System.Windows.Forms.Button button_new;
+        private WOTBO.UI.WotboRoundedButton button_new;
         private System.Windows.Forms.PictureBox logo;
         private WOTBO.UI.WotboRollbackArrow back_dop_6;
         private WOTBO.UI.WotboCheckBox checkBox_dwm;
