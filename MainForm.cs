@@ -56,6 +56,7 @@ namespace WOTBO
         private readonly Dictionary<string, TweakUiBinder> tweakBinders =
             new Dictionary<string, TweakUiBinder>(StringComparer.OrdinalIgnoreCase);
         private PcInfoView pcInfo;
+        private const int CloseButtonWidth = 40;
         private bool _layoutReady;
         private const int CloseFadeMs = 160;
         private volatile bool _closingAnimation;
@@ -375,6 +376,7 @@ namespace WOTBO
             #endregion
             #region плавное закрытие + окраска формы
             ButtonClose.Activated += delegate { Close(); };
+            ButtonClose.BringToFront();
             FormPainter.HeaderHeight = Dpi.Scale(this, 36);
             FormPainter.ApplyThemed(this);
             Size = new Size(
@@ -672,10 +674,12 @@ namespace WOTBO
             label_ver.Top = PanelMain.Height - Dpi.Scale(this, 17);
             AlignVersionLabel();
 
-            ButtonClose.Left = Math.Max(0, PanelHead.Width - ButtonClose.Width - Dpi.Scale(this, 5));
-            // Панель шапки сдвинута вниз на edge, чтобы сверху ловился ресайз.
-            // Крестик центрируем в видимой полосе 36 px, а не в PanelHead.
-            ButtonClose.Top = (Dpi.Scale(this, 36) - ButtonClose.Height) / 2 - edge;
+            // Кнопка закрытия лежит поверх шапки на всю её высоту (как в
+            // журнале): при наведении красная заливка не обрезается сверху.
+            int headerHeight = Dpi.Scale(this, 36);
+            int closeWidth = Dpi.Scale(this, CloseButtonWidth);
+            ButtonClose.Size = new Size(closeWidth, headerHeight);
+            ButtonClose.Location = new Point(Math.Max(0, ClientSize.Width - closeWidth), 0);
 
             CenterHeader();
 
@@ -704,16 +708,22 @@ namespace WOTBO
         {
             if (PanelHead == null || logo == null || LabelHead == null) return;
 
+            // Центруем пару «иконка + заголовок» в видимой полосе шапки
+            // 0…36 px: PanelHead сдвинут вниз на edge для ресайза сверху,
+            // поэтому его локальный центр выше на PanelHead.Top.
             int gap = Dpi.Scale(this, 4);
-            int total = logo.Width + gap + LabelHead.Width;
+            int labelWidth = LabelHead.AutoSize ? LabelHead.PreferredSize.Width : LabelHead.Width;
+            int total = logo.Width + gap + labelWidth;
             int left = (PanelHead.ClientSize.Width - total) / 2;
             if (left < 0) left = 0;
 
             logo.Left = left;
             LabelHead.Left = left + logo.Width + gap;
 
-            logo.Top = (PanelHead.ClientSize.Height - logo.Height) / 2;
-            LabelHead.Top = (PanelHead.ClientSize.Height - LabelHead.Height) / 2;
+            int headerHeight = Dpi.Scale(this, 36);
+            int centerY = headerHeight / 2 - PanelHead.Top;
+            logo.Top = centerY - logo.Height / 2;
+            LabelHead.Top = centerY - LabelHead.Height / 2;
         }
 
         protected override void OnDpiChanged(DpiChangedEventArgs e)

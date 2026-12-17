@@ -1886,7 +1886,6 @@ namespace WOTBO
             this.PanelHead.BackColor = System.Drawing.Color.Transparent;
             this.PanelHead.Controls.Add(this.logo);
             this.PanelHead.Controls.Add(this.LabelHead);
-            this.PanelHead.Controls.Add(this.ButtonClose);
             this.PanelHead.Font = new System.Drawing.Font("Tahoma", 8.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
             this.PanelHead.Location = new System.Drawing.Point(0, 0);
             this.PanelHead.Name = "PanelHead";
@@ -1920,9 +1919,9 @@ namespace WOTBO
             // 
             // ButtonClose
             // 
-            this.ButtonClose.Location = new System.Drawing.Point(357, 0);
+            this.ButtonClose.Location = new System.Drawing.Point(355, 0);
             this.ButtonClose.Name = "ButtonClose";
-            this.ButtonClose.Size = new System.Drawing.Size(33, 33);
+            this.ButtonClose.Size = new System.Drawing.Size(40, 36);
             this.ButtonClose.TabIndex = 0;
             this.ButtonClose.TabStop = false;
             // 
@@ -2774,6 +2773,7 @@ namespace WOTBO
             this.Controls.Add(this.panel_cleanup);
             this.Controls.Add(this.PanelHead);
             this.Controls.Add(this.PanelMain);
+            this.Controls.Add(this.ButtonClose);
             this.DoubleBuffered = true;
             this.Font = new System.Drawing.Font("Tahoma", 8.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(204)));
             this.FormBorderStyle = System.Windows.Forms.FormBorderStyle.None;
