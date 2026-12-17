@@ -1630,7 +1630,7 @@ namespace WOTBO
             this.label_activate.AutoSize = true;
             this.label_activate.Cursor = WOTBO.UI.SystemCursors.Hand;
             this.label_activate.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(223)))), ((int)(((byte)(231)))));
-            this.label_activate.Location = new System.Drawing.Point(20, 485);
+            this.label_activate.Location = new System.Drawing.Point(20, 465);
             this.label_activate.Name = "label_activate";
             this.label_activate.Size = new System.Drawing.Size(126, 13);
             this.label_activate.TabIndex = 23;

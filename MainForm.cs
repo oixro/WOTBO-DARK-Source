@@ -347,7 +347,7 @@ namespace WOTBO
 
             BackColor = LogTheme.WindowBackColor;
             ForeColor = LogTheme.TextColor;
-            LabelHead.Font = LogTheme.TitleFont();
+            LabelHead.Font = LogTheme.SmallBoldFont();
             LabelHead.ForeColor = Color.White;
             label_ver.Text = version;
             // AutoSize растягивает подпись вправо, поэтому после смены текста
