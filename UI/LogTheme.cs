@@ -72,7 +72,7 @@ namespace WOTBO.UI
 
             button.FlatStyle = FlatStyle.Flat;
             button.UseVisualStyleBackColor = false;
-            button.Cursor = Cursors.Hand;
+            button.Cursor = SystemCursors.Hand;
             button.ForeColor = ActionTextColor;
             button.BackColor = primary ? ActionBackColor : SecondaryBackColor;
             button.FlatAppearance.BorderSize = 1;

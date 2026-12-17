@@ -47,7 +47,7 @@ namespace WOTBO.UI
             BackColor = Color.Transparent;
             FlatStyle = FlatStyle.Flat;
             UseVisualStyleBackColor = false;
-            Cursor = Cursors.Hand;
+            Cursor = SystemCursors.Hand;
         }
 
         protected override void OnEnabledChanged(EventArgs e)
@@ -59,7 +59,7 @@ namespace WOTBO.UI
                 _pressed = false;
             }
 
-            Cursor = Enabled ? Cursors.Hand : Cursors.Default;
+            Cursor = Enabled ? SystemCursors.Hand : Cursors.Default;
             Invalidate();
         }
 

@@ -544,7 +544,7 @@ namespace WOTBO.UI
             {
                 _hoverIndex = index;
                 _scrollbarHover = overScrollbar;
-                Cursor = overScrollbar ? Cursors.Hand : Cursors.Default;
+                Cursor = overScrollbar ? SystemCursors.Hand : Cursors.Default;
                 Invalidate();
             }
         }

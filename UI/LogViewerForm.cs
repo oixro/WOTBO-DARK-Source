@@ -360,7 +360,7 @@ namespace WOTBO.UI
                 FlatStyle = FlatStyle.Flat,
                 Font = _chipFont,
                 Text = prefix,
-                Cursor = Cursors.Hand,
+                Cursor = SystemCursors.Hand,
                 TabStop = true,
                 UseVisualStyleBackColor = false,
             };
@@ -390,7 +390,7 @@ namespace WOTBO.UI
                 Font = compact ? _actionFont : _smallFont,
                 ForeColor = Color.FromArgb(230, 238, 246),
                 BackColor = ActionBackColor,
-                Cursor = Cursors.Hand,
+                Cursor = SystemCursors.Hand,
                 TabStop = true,
                 UseVisualStyleBackColor = false,
             };
@@ -1045,7 +1045,7 @@ namespace WOTBO.UI
                     | ControlStyles.Selectable,
                     true);
                 BackColor = Color.Transparent;
-                Cursor = Cursors.Hand;
+                Cursor = SystemCursors.Hand;
                 TabStop = true;
             }
 

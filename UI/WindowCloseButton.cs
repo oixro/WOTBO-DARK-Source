@@ -24,7 +24,7 @@ namespace WOTBO.UI
                 | ControlStyles.Selectable,
                 true);
             BackColor = Color.Transparent;
-            Cursor = Cursors.Hand;
+            Cursor = SystemCursors.Hand;
             TabStop = true;
         }
 
@@ -49,7 +49,7 @@ namespace WOTBO.UI
             base.OnEnabledChanged(e);
             _hover = false;
             _pressed = false;
-            Cursor = Enabled ? Cursors.Hand : Cursors.Default;
+            Cursor = Enabled ? SystemCursors.Hand : Cursors.Default;
             Invalidate();
         }
 
