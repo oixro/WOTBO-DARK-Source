@@ -81,6 +81,8 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="App\AppIcon.cs" />
+    <Compile Include="App\CommandLineHelp.cs" />
+    <Compile Include="App\ConsoleOutput.cs" />
     <Compile Include="App\EmbeddedPayload.cs" />
     <Compile Include="App\AppPaths.cs" />
     <Compile Include="App\AppServices.cs" />

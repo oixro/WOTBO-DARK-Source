@@ -15,6 +15,12 @@ namespace WOTBO
         private static void Main()
         {
             string[] commandLine = Environment.GetCommandLineArgs();
+            if (CommandLineHelp.IsHelpRequested(commandLine))
+            {
+                ConsoleOutput.Write(CommandLineHelp.GetText());
+                return;
+            }
+
             if (LogViewerArguments.IsViewer(commandLine))
             {
                 LogViewerProcess.Run(LogViewerArguments.GetLogFilePath(commandLine, AppPaths.LogFilePath));

@@ -5,6 +5,7 @@ using System.IO.Compression;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
+using WOTBO.App;
 using WOTBO.App.Logging;
 using WOTBO.Services.Defender;
 using WOTBO.Services.Logging;
@@ -73,6 +74,8 @@ internal static class Program
         Run("defender progress translates restore steps", DefenderProgressTranslatesRestoreSteps);
         Run("defender progress ignores exec noise", DefenderProgressIgnoresExecNoise);
         Run("checkbox glyph scales with ui scale", CheckBoxGlyphScalesWithUiScale);
+        Run("command line help detects -? and aliases", CommandLineHelpDetectsHelp);
+        Run("command line help lists available commands", CommandLineHelpListsCommands);
 
         Console.WriteLine();
         Console.WriteLine("Passed: " + _passed + ", failed: " + _failed);
@@ -898,6 +901,46 @@ internal static class Program
             AssertTrue(string.IsNullOrEmpty(check.Error), "cache hides transient api error");
         }
         finally { Cleanup(cache); }
+    }
+
+    private static void CommandLineHelpDetectsHelp()
+    {
+        AssertTrue(
+            CommandLineHelp.IsHelpRequested(new[] { "WOTBO.exe", "-?" }),
+            "-? detected");
+        AssertTrue(
+            CommandLineHelp.IsHelpRequested(new[] { "WOTBO.exe", "/?" }),
+            "/? detected");
+        AssertTrue(
+            CommandLineHelp.IsHelpRequested(new[] { "WOTBO.exe", "--help" }),
+            "--help detected");
+        AssertTrue(
+            !CommandLineHelp.IsHelpRequested(new[] { "WOTBO.exe", "--fix-explorer" }),
+            "other switch ignored");
+        AssertTrue(!CommandLineHelp.IsHelpRequested(null), "null args ignored");
+    }
+
+    private static void CommandLineHelpListsCommands()
+    {
+        string text = CommandLineHelp.GetText();
+        string[] commands =
+        {
+            "-?",
+            "--log-viewer",
+            "--export-screenshots",
+            "--fix-explorer",
+            "--reset-all",
+            "--defender-result",
+            "--defender-safe-progress",
+            "--defender-service",
+            "--tweak-test",
+            "--program-test",
+        };
+
+        foreach (string command in commands)
+        {
+            AssertTrue(text.Contains(command), "help lists " + command);
+        }
     }
 
     private static void LogViewerArgsBuildQuotedPath()
