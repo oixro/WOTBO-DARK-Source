@@ -551,7 +551,7 @@ namespace WOTBO.UI
                             MessageBoxIcon.Warning);
                     }
 
-                    InvokeAfterRollbackSafely();
+                    Log.Warn("Tweak:" + _id, "откат не выполнен — действие после отката пропущено");
                     return;
                 }
 

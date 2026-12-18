@@ -1,12 +1,12 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Reflection;
 using System.Runtime.Serialization.Json;
 using System.Text;
 using Microsoft.Win32;
+using WOTBO.App;
 using WOTBO.App.Logging;
 using WOTBO.Services.Registry;
 
@@ -577,51 +577,11 @@ namespace WOTBO.Services.State
         /// <summary>
         /// Импорт ветки из бэкапа. Обычный reg.exe не справится с ключами
         /// TrustedInstaller, поэтому при ошибке доступа повторяем импорт через
-        /// su.exe. Если и это не удалось — бэкап остаётся для повтора.
+        /// su.exe по секциям. Если и это не удалось — бэкап остаётся для повтора.
         /// </summary>
         private void ImportRegFile(string path)
         {
-            var psi = new ProcessStartInfo
-            {
-                FileName = "reg.exe",
-                Arguments = "import \"" + path + "\"",
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-            };
-
-            string output;
-            int exitCode;
-
-            using (Process process = Process.Start(psi))
-            {
-                string stdout = process.StandardOutput.ReadToEnd();
-                string stderr = process.StandardError.ReadToEnd();
-                process.WaitForExit();
-                exitCode = process.ExitCode;
-                output = (stdout + stderr).Trim();
-            }
-
-            if (exitCode == 0)
-            {
-                return;
-            }
-
-            _log.Warn(
-                LogCategory,
-                "reg.exe import завершился с кодом " + exitCode + " для " + path
-                + (string.IsNullOrEmpty(output) ? string.Empty : ": " + output)
-                + "; повторяю через su.exe");
-
-            if (RegistryElevation.TryImportFile(_log, path, "восстановление ветки из бэкапа"))
-            {
-                return;
-            }
-
-            throw new InvalidOperationException(
-                "reg.exe завершился с кодом " + exitCode + " для " + path
-                + (string.IsNullOrEmpty(output) ? string.Empty : ": " + output));
+            RegistryRegFile.Import(AppServices.Processes, _log, LogCategory, path);
         }
 
         private bool RestoreFile(FileBackupEntry file)
