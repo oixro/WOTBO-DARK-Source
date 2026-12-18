@@ -113,10 +113,7 @@ namespace WOTBO.Services.State
         /// </summary>
         public bool IsApplied(string tweakId)
         {
-            string path = BackupKeyPath(tweakId);
-            object applied = _registry.GetValue(RegistryHive.CurrentUser, path, "applied");
-            int appliedNumber;
-            if (RegistryValueConvert.TryToInt32(applied, out appliedNumber) && appliedNumber == 1)
+            if (HasAppliedFlag(tweakId))
             {
                 return true;
             }
@@ -140,6 +137,43 @@ namespace WOTBO.Services.State
             return false;
         }
 
+        private bool HasAppliedFlag(string tweakId)
+        {
+            object applied = _registry.GetValue(RegistryHive.CurrentUser, BackupKeyPath(tweakId), "applied");
+            int appliedNumber;
+            return RegistryValueConvert.TryToInt32(applied, out appliedNumber) && appliedNumber == 1;
+        }
+
+        /// <summary>
+        /// Состояние совпало с системой при Detect, WOTBO твик не применял:
+        /// откат не предлагаем и значения пользователя не трогаем.
+        /// </summary>
+        public bool IsExternalMatch(string tweakId)
+        {
+            object value = _registry.GetValue(
+                RegistryHive.CurrentUser,
+                BackupKeyPath(tweakId),
+                RegistryPaths.External);
+            int number;
+            return RegistryValueConvert.TryToInt32(value, out number) && number == 1;
+        }
+
+        private void MarkExternalMatch(string tweakId)
+        {
+            string path = BackupKeyPath(tweakId);
+            _registry.WriteValue(RegistryHive.CurrentUser, path, "applied", 1);
+            _registry.WriteValue(
+                RegistryHive.CurrentUser,
+                path,
+                "appliedAt",
+                DateTime.Now.ToString("o", CultureInfo.InvariantCulture));
+            _registry.WriteValue(RegistryHive.CurrentUser, path, "version", AppVersion());
+            _registry.WriteValue(RegistryHive.CurrentUser, path, RegistryPaths.External, 1);
+            _log.Info(LogCategory, $"{tweakId}: значение уже совпадает с системой (без применения WOTBO)");
+            DeleteLegacyFlag(tweakId);
+            NotifyChanged(tweakId);
+        }
+
         /// <summary>
         /// Привести сохранённое состояние к фактическому результату Detect.
         /// </summary>
@@ -147,8 +181,18 @@ namespace WOTBO.Services.State
         {
             if (applied && !IsApplied(tweakId))
             {
-                // Сохраняем существующий бэкап: MarkApplied(null) его не затирает.
-                MarkApplied(tweakId, null);
+                if (!string.Equals(tweakId, "ui.bluefolders", StringComparison.OrdinalIgnoreCase))
+                {
+                    // Значение уже было в Windows до WOTBO: не создаём
+                    // фиктивный пустой бэкап и не показываем опасный откат.
+                    MarkExternalMatch(tweakId);
+                }
+                else
+                {
+                    // У «Синих папок» откат опирается на файловый _bak, а не
+                    // на data-бэкап: стрелка должна остаться доступной.
+                    MarkApplied(tweakId, null);
+                }
             }
             else if (!applied && (IsApplied(tweakId) || HasBackup(tweakId)))
             {
@@ -204,12 +248,28 @@ namespace WOTBO.Services.State
         public void MigrateLegacyFlags()
         {
             var migrated = new List<string>();
-            foreach (string tweakId in LegacyFlags.Keys)
+            foreach (KeyValuePair<string, LegacyFlag> pair in LegacyFlags)
             {
-                if (IsApplied(tweakId))
+                string tweakId = pair.Key;
+                LegacyFlag legacy = pair.Value;
+                RegistryValueSnapshot old = _registry.ReadValue(RegistryHive.CurrentUser, RootPath, legacy.Name);
+                int legacyNumber;
+                bool legacyApplied = old.Exists
+                    && (legacy.ExistsOnly
+                        || (RegistryValueConvert.TryToInt32(old.Data, out legacyNumber) && legacyNumber == 1));
+                if (!legacyApplied)
                 {
-                    migrated.Add(tweakId);
+                    continue;
                 }
+
+                if (HasAppliedFlag(tweakId))
+                {
+                    DeleteLegacyFlag(tweakId);
+                    continue;
+                }
+
+                MarkApplied(tweakId, null);
+                migrated.Add(tweakId);
             }
 
             if (migrated.Count > 0)
@@ -267,6 +327,7 @@ namespace WOTBO.Services.State
             _registry.WriteValue(RegistryHive.CurrentUser, path, "applied", 1);
             _registry.WriteValue(RegistryHive.CurrentUser, path, "appliedAt", appliedAt);
             _registry.WriteValue(RegistryHive.CurrentUser, path, "version", AppVersion());
+            _registry.DeleteValue(RegistryHive.CurrentUser, path, RegistryPaths.External);
 
             if (backup != null && backup.HasData)
             {
@@ -319,6 +380,7 @@ namespace WOTBO.Services.State
         /// </summary>
         public bool Restore(string tweakId)
         {
+            _registry.DeleteValue(RegistryHive.CurrentUser, BackupKeyPath(tweakId), RegistryPaths.External);
             TweakBackup backup = LoadBackup(tweakId);
             if (backup == null || !backup.HasData)
             {
@@ -490,6 +552,7 @@ namespace WOTBO.Services.State
 
         public void Remove(string tweakId)
         {
+            _registry.DeleteValue(RegistryHive.CurrentUser, BackupKeyPath(tweakId), RegistryPaths.External);
             _registry.DeleteKey(RegistryHive.CurrentUser, BackupKeyPath(tweakId));
             DeleteLegacyFlag(tweakId);
             DeleteBackupDirectory(tweakId);

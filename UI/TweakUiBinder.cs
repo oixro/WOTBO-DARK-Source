@@ -384,7 +384,13 @@ namespace WOTBO.UI
                 _checkBox.Checked = false;
             }
 
-            if (_showRollbackOnDetect)
+            bool external = AppServices.Tweaks.IsExternalMatch(_id);
+            if (external)
+            {
+                Log.Debug("Tweak:" + _id, "значение уже совпадает с Windows — откат не показывается");
+                if (_rollback != null) _rollback.Visible = false;
+            }
+            else if (_showRollbackOnDetect)
             {
                 if (_rollback != null) _rollback.Visible = true;
             }

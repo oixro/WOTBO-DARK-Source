@@ -313,7 +313,18 @@ namespace WOTBO.Services.State
                     {
                         entry.Existed = true;
                         entry.ExportPath = file;
-                        entry.Shape = CaptureShape(hive, normalizedPath);
+                        try
+                        {
+                            entry.Shape = CaptureShape(hive, normalizedPath);
+                        }
+                        catch (Exception shapeError)
+                        {
+                            entry.Shape = null;
+                            Log.Warn(
+                                LogCategory,
+                                $"не удалось снять форму ветки {key}; .reg-экспорт сохранён: {shapeError.Message}");
+                        }
+
                         _exports.Add(entry);
                         Log.Debug(LogCategory, $"ветка сохранена в бэкап: {key} -> {file}");
                         return true;
@@ -323,7 +334,17 @@ namespace WOTBO.Services.State
                 entry.Existed = KeyExists(hive, normalizedPath);
                 if (entry.Existed)
                 {
-                    entry.Shape = CaptureShape(hive, normalizedPath);
+                    try
+                    {
+                        entry.Shape = CaptureShape(hive, normalizedPath);
+                    }
+                    catch (Exception shapeError)
+                    {
+                        entry.Shape = null;
+                        Log.Warn(
+                            LogCategory,
+                            $"не удалось снять форму ветки {key}: {shapeError.Message}");
+                    }
                 }
 
                 _exports.Add(entry);

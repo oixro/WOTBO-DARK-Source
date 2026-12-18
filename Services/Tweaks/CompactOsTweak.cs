@@ -25,12 +25,15 @@ namespace WOTBO.Services.Tweaks
                 // без этого русский текст приходил мусором и разбор не срабатывал.
                 Encoding oem = Encoding.GetEncoding(CultureInfo.CurrentCulture.TextInfo.OEMCodePage);
 
-                string output = context.Processes
-                    .ReadOutputAsync("cmd.exe", "/c compact /CompactOS:query", 20000, oem)
+                var result = context.Processes
+                    .RunAsyncQuiet("cmd.exe", "/c compact /CompactOS:query", 20000, oem)
                     .GetAwaiter()
                     .GetResult();
+                string output = result.Text;
 
-                context.Log.Debug("Tweak:extra.compactos", "query: " + (output ?? string.Empty).Trim());
+                context.Log.Debug(
+                    "Tweak:extra.compactos",
+                    "query exit=" + result.ExitCode + ": " + (output ?? string.Empty).Trim());
 
                 bool? compressed = ParseState(output);
                 if (compressed.HasValue)

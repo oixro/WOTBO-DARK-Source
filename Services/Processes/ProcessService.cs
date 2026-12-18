@@ -332,12 +332,22 @@ namespace WOTBO.Services.Processes
         /// </param>
         public Task<string> ReadOutputAsync(string fileName, string arguments, int timeoutMs, System.Text.Encoding encoding)
         {
-            return Task.Run(() => RunProcess(fileName, arguments, timeoutMs, encoding).Text);
+            return Task.Run(() => RunProcess(fileName, arguments, timeoutMs, encoding, true).Text);
         }
 
         public Task<ProcessOutput> RunAsync(string fileName, string arguments, int timeoutMs, System.Text.Encoding encoding)
         {
-            return Task.Run(() => RunProcess(fileName, arguments, timeoutMs, encoding));
+            return Task.Run(() => RunProcess(fileName, arguments, timeoutMs, encoding, true));
+        }
+
+        public Task<ProcessOutput> RunAsyncQuiet(string fileName, string arguments, int timeoutMs, System.Text.Encoding encoding)
+        {
+            return Task.Run(() => RunProcess(fileName, arguments, timeoutMs, encoding, false));
+        }
+
+        public Task<string> ReadOutputQuietAsync(string fileName, string arguments, int timeoutMs)
+        {
+            return Task.Run(() => RunProcess(fileName, arguments, timeoutMs, null, false).Text);
         }
 
         /// <summary>
@@ -350,7 +360,8 @@ namespace WOTBO.Services.Processes
             string fileName,
             string arguments,
             int timeoutMs,
-            Encoding encoding)
+            Encoding encoding,
+            bool warnOnNonZero = true)
         {
             var watch = Stopwatch.StartNew();
             _log.Debug(
@@ -455,13 +466,21 @@ namespace WOTBO.Services.Processes
                             "[RUN] exit=0 за " + watch.ElapsedMilliseconds + " мс, "
                             + (text.Length + err.Length) + " символов: " + fileName);
                     }
-                    else
+                    else if (warnOnNonZero || !exited)
                     {
                         _log.Warn(
                             Category,
                             "[RUN] exit=" + code + " за " + watch.ElapsedMilliseconds + " мс, "
                             + (text.Length + err.Length) + " символов: " + fileName
                             + " " + arguments + (exited ? string.Empty : " (таймаут)"));
+                    }
+                    else
+                    {
+                        _log.Debug(
+                            Category,
+                            "[RUN] exit=" + code + " за " + watch.ElapsedMilliseconds + " мс, "
+                            + (text.Length + err.Length) + " символов: " + fileName
+                            + " " + arguments);
                     }
 
                     return new ProcessOutput(text + err, code);

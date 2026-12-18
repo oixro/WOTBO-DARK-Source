@@ -66,5 +66,14 @@ namespace WOTBO.Services.Processes
         /// «команда отработала» от «команда молча отказалась».
         /// </summary>
         Task<ProcessOutput> RunAsync(string fileName, string arguments, int timeoutMs, System.Text.Encoding encoding);
+
+        /// <summary>
+        /// Как <see cref="RunAsync"/>, но ожидаемые ненулевые коды выхода
+        /// (например, compact /CompactOS:query = 102) пишутся только в DEBUG.
+        /// </summary>
+        Task<ProcessOutput> RunAsyncQuiet(string fileName, string arguments, int timeoutMs, System.Text.Encoding encoding);
+
+        /// <summary>Как <see cref="ReadOutputAsync"/>, но без WARN на ненулевой выход.</summary>
+        Task<string> ReadOutputQuietAsync(string fileName, string arguments, int timeoutMs);
     }
 }

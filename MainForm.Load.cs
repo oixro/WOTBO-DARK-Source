@@ -236,8 +236,6 @@ namespace WOTBO
                 }
                 long simpleMs = watch.ElapsedMilliseconds;
 
-                AppServices.Startup.MigrateState();
-
                 #region temp
                 var workspace = AppServices.Workspace;
                 await Task.Run(delegate

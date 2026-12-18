@@ -10,6 +10,7 @@ using WOTBO.App.Logging;
 using WOTBO.Services.Defender;
 using WOTBO.Services.Logging;
 using WOTBO.Services.Network;
+using WOTBO.Services.Processes;
 using WOTBO.Services.Privileges;
 using WOTBO.Services.Registry;
 using WOTBO.Services.Tweaks;
@@ -76,6 +77,7 @@ internal static class Program
         Run("bluefolders old windows uses system32", BlueFoldersOldWindows);
         Run("single instance excludes current and log viewer", SingleInstanceFiltersProcesses);
         Run("two loggers do not interleave lines", TwoLoggersDoNotInterleaveLines);
+        Run("quiet process run does not warn on nonzero exit", QuietProcessRunDoesNotWarn);
         Run("registry value convert accepts integers and numeric strings", RegistryValueConvertAcceptsNumbers);
         Run("registry value convert rejects invalid values", RegistryValueConvertRejectsInvalid);
         Run("update script writes utf8 bom", UpdateScriptWritesUtf8Bom);
@@ -1450,6 +1452,44 @@ internal static class Program
         {
             Cleanup(path);
         }
+    }
+
+    private static void QuietProcessRunDoesNotWarn()
+    {
+        string file = Environment.OSVersion.Platform == PlatformID.Win32NT ? "cmd.exe" : "/bin/sh";
+        string arguments = Environment.OSVersion.Platform == PlatformID.Win32NT ? "/c exit 7" : "-c \"exit 7\"";
+
+        var normalLog = new CountingLogger();
+        var normal = new ProcessService(normalLog);
+        ProcessOutput normalResult = normal.RunAsync(file, arguments, 5000, Encoding.UTF8).GetAwaiter().GetResult();
+        AssertEqual(7, normalResult.ExitCode, "normal exit code");
+        AssertTrue(normalLog.Warns > 0, "normal nonzero exit warns");
+
+        var quietLog = new CountingLogger();
+        var quiet = new ProcessService(quietLog);
+        ProcessOutput quietResult = quiet.RunAsyncQuiet(file, arguments, 5000, Encoding.UTF8).GetAwaiter().GetResult();
+        AssertEqual(7, quietResult.ExitCode, "quiet exit code");
+        AssertEqual(0, quietLog.Warns, "quiet nonzero exit has no WARN");
+        AssertEqual(0, quietLog.Errors, "quiet nonzero exit has no ERROR");
+
+        string output = quiet.ReadOutputQuietAsync(file, arguments, 5000).GetAwaiter().GetResult();
+        AssertEqual(0, quietLog.Warns, "quiet read has no WARN");
+        AssertTrue(output != null, "quiet read returns text");
+    }
+
+    private sealed class CountingLogger : IAppLogger
+    {
+        public int Warns;
+        public int Errors;
+        public string FilePath { get { return string.Empty; } }
+        public LogLevel MinimumLevel { get; set; }
+        public void Write(string message) { }
+        public void Write(LogLevel level, string category, string message) { }
+        public void Trace(string category, string message) { }
+        public void Debug(string category, string message) { }
+        public void Info(string category, string message) { }
+        public void Warn(string category, string message) { Warns++; }
+        public void Error(string category, string message, Exception exception = null) { Errors++; }
     }
 
     private static void Cleanup(string path)

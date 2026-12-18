@@ -87,5 +87,6 @@ namespace WOTBO.Services.Registry
         public const string AllowHeadlessExecution = "AllowHeadlessExecution";
         public const string EnableAutoEnhanceDuringPlayback = "EnableAutoEnhanceDuringPlayback";
         public const string DirectXUserGlobalSettings = "DirectXUserGlobalSettings";
+        public const string External = "external";
     }
 }

@@ -142,6 +142,12 @@ namespace WOTBO.Services.Tweaks
 
         public override void Rollback(TweakContext context)
         {
+            // Значение уже было в Windows до WOTBO — не удаляем его.
+            if (context.Store.IsExternalMatch(Id))
+            {
+                return;
+            }
+
             // При наличии бэкапа точные прежние значения вернёт TweakScope.
             // Для старых установок без бэкапа удаляем записанные значения —
             // Windows вернётся к своим значениям по умолчанию.

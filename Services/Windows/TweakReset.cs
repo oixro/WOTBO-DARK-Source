@@ -43,7 +43,8 @@ namespace WOTBO.Services.Windows
             {
                 try
                 {
-                    if (!AppServices.Tweaks.IsApplied(tweak.Id))
+                    if (!AppServices.Tweaks.IsApplied(tweak.Id)
+                        || AppServices.Tweaks.IsExternalMatch(tweak.Id))
                     {
                         continue;
                     }

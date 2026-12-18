@@ -217,7 +217,7 @@ namespace WOTBO.Services.Hardware
             // ConfigureAwait(false) — чтобы не зависеть от UI-контекста:
             // раньше Detect вызывал этот метод через GetResult() в UI-потоке
             // и на этом самом await получался дедлок.
-            string state = (await _process.ReadOutputAsync(tool, string.Empty, ToolTimeoutMs).ConfigureAwait(false)).Trim();
+            string state = (await _process.ReadOutputQuietAsync(tool, string.Empty, ToolTimeoutMs).ConfigureAwait(false)).Trim();
             return state == "0";
         }
 

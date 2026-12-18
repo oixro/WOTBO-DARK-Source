@@ -17,6 +17,9 @@
     <Compile Include="../../Services/Privileges/SuperUserFile.cs" Link="Services/Privileges/SuperUserFile.cs" />
     <Compile Include="../../Services/Tweaks/BlueFoldersRecovery.cs" Link="Services/Tweaks/BlueFoldersRecovery.cs" />
     <Compile Include="../../App/InstanceGuard.cs" Link="App/InstanceGuard.cs" />
+    <Compile Include="../../Services/Processes/ProcessOutput.cs" Link="Services/Processes/ProcessOutput.cs" />
+    <Compile Include="../../Services/Processes/IProcessService.cs" Link="Services/Processes/IProcessService.cs" />
+    <Compile Include="../../Services/Processes/ProcessService.cs" Link="Services/Processes/ProcessService.cs" />
     <Compile Include="../../App/SingleInstanceCoordinator.cs" Link="App/SingleInstanceCoordinator.cs" />
     <Compile Include="../../Services/Network/BetaUpdateService.cs" Link="Services/Network/BetaUpdateService.cs" />
     <Compile Include="../../Services/Network/UpdateInstallScript.cs" Link="Services/Network/UpdateInstallScript.cs" />
