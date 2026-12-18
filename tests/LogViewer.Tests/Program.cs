@@ -1,10 +1,11 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
+using Microsoft.Win32;
 using WOTBO.App;
 using WOTBO.App.Logging;
 using WOTBO.Services.Defender;
@@ -94,6 +95,15 @@ internal static class Program
         Run("checkbox glyph scales with ui scale", CheckBoxGlyphScalesWithUiScale);
         Run("command line help detects -? and aliases", CommandLineHelpDetectsHelp);
         Run("command line help lists available commands", CommandLineHelpListsCommands);
+        Run("registry value codec encodes dword little endian", RegistryValueCodecEncodesDword);
+        Run("registry value codec encodes qword little endian", RegistryValueCodecEncodesQword);
+        Run("registry value codec encodes strings", RegistryValueCodecEncodesStrings);
+        Run("registry value codec encodes multi string", RegistryValueCodecEncodesMultiString);
+        Run("reg file parser parses sections and values", RegFileParserParsesSectionsAndValues);
+        Run("reg file parser parses utf16 bom and continuation", RegFileParserParsesUtf16AndContinuation);
+        Run("reg file parser preserves hex types", RegFileParserPreservesHexTypes);
+        Run("reg file parser rejects malformed line with number", RegFileParserRejectsMalformedWithLine);
+        Run("reg file parser classifies current user keys", RegFileParserClassifiesCurrentUserKeys);
 
         Console.WriteLine();
         Console.WriteLine("Passed: " + _passed + ", failed: " + _failed);
@@ -1518,6 +1528,150 @@ internal static class Program
         AssertTrue(command.Contains("if not exist"), "renames back only after delete");
         AssertTrue(command.Contains("ren \"" + backup + "\""), "restores backup");
         AssertTrue(command.IndexOf("del /f /q", StringComparison.Ordinal) < command.IndexOf("ren \"" + backup, StringComparison.Ordinal), "delete before rename");
+    }
+
+    private static void RegistryValueCodecEncodesDword()
+    {
+        AssertEqual(4u, RegistryValueCodec.TypeFromKind(RegistryValueKind.DWord), "dword type");
+        AssertTrue(new byte[] { 0x04, 0x03, 0x02, 0x01 }.SequenceEqual(
+            RegistryValueCodec.Encode(RegistryValueKind.DWord, 0x01020304)), "dword bytes");
+    }
+
+    private static void RegistryValueCodecEncodesQword()
+    {
+        AssertEqual(11u, RegistryValueCodec.TypeFromKind(RegistryValueKind.QWord), "qword type");
+        AssertTrue(new byte[] { 8, 7, 6, 5, 4, 3, 2, 1 }.SequenceEqual(
+            RegistryValueCodec.Encode(RegistryValueKind.QWord, 0x0102030405060708L)), "qword bytes");
+    }
+
+    private static void RegistryValueCodecEncodesStrings()
+    {
+        AssertEqual(1u, RegistryValueCodec.TypeFromKind(RegistryValueKind.String), "sz type");
+        AssertEqual(2u, RegistryValueCodec.TypeFromKind(RegistryValueKind.ExpandString), "expand type");
+        AssertEqual(0u, RegistryValueCodec.TypeFromKind(RegistryValueKind.Unknown), "unknown type");
+        AssertTrue(new byte[] { 0x41, 0, 0, 0 }.SequenceEqual(RegistryValueCodec.EncodeString("A")), "string bytes");
+        AssertTrue(RegistryValueCodec.Encode(RegistryValueKind.ExpandString, "%A%").SequenceEqual(
+            RegistryValueCodec.EncodeString("%A%")), "expand bytes");
+        AssertTrue(RegistryValueCodec.Encode(RegistryValueKind.String, null).SequenceEqual(
+            new byte[] { 0, 0 }), "null string");
+        AssertTrue(RegistryValueCodec.Encode(RegistryValueKind.Binary, new byte[] { 1, 2 }).SequenceEqual(
+            new byte[] { 1, 2 }), "binary bytes");
+    }
+
+    private static void RegistryValueCodecEncodesMultiString()
+    {
+        byte[] expected = new byte[] { 0x41, 0, 0, 0, 0x42, 0, 0, 0, 0, 0 };
+        AssertEqual(7u, RegistryValueCodec.TypeFromKind(RegistryValueKind.MultiString), "multi type");
+        AssertTrue(expected.SequenceEqual(
+            RegistryValueCodec.Encode(RegistryValueKind.MultiString, new[] { "A", "B" })), "multi bytes");
+        AssertTrue(RegistryValueCodec.Encode(RegistryValueKind.MultiString, new string[0]).SequenceEqual(
+            new byte[] { 0, 0 }), "empty multi bytes");
+    }
+
+    private static void RegFileParserParsesSectionsAndValues()
+    {
+        string text =
+            "Windows Registry Editor Version 5.00\r\n" +
+            "\r\n" +
+            "; comment\r\n" +
+            "[HKEY_LOCAL_MACHINE\\Software\\Test]\r\n" +
+            "@=\"def\"\r\n" +
+            "\"Na\\\"me\"=\"a\\\"b\\\\c\"\r\n" +
+            "\"Dw\"=dword:0000002a\r\n" +
+            "\"Bin\"=hex:01,02,ff\r\n" +
+            "\"Gone\"=-\r\n" +
+            "[HKEY_LOCAL_MACHINE\\Software\\Empty]\r\n" +
+            "[-HKEY_CURRENT_USER\\Old]\r\n";
+        RegFileDocument doc = RegFileParser.Parse(text, "test.reg");
+        AssertEqual(3, doc.Sections.Count, "sections");
+        RegSection test = doc.Sections[0];
+        AssertEqual(@"HKEY_LOCAL_MACHINE\Software\Test", test.KeyPath, "key path");
+        AssertTrue(!test.Delete, "not delete section");
+        AssertEqual(5, test.Values.Count, "values");
+        AssertEqual("", test.Values[0].Name, "default name");
+        AssertTrue(RegistryValueCodec.EncodeString("def").SequenceEqual(test.Values[0].Data), "default data");
+        AssertEqual("Na\"me", test.Values[1].Name, "escaped name");
+        AssertTrue(RegistryValueCodec.EncodeString("a\"b\\c").SequenceEqual(test.Values[1].Data), "escaped string");
+        AssertEqual(4u, test.Values[2].Type, "dword type");
+        AssertTrue(new byte[] { 0x2a, 0, 0, 0 }.SequenceEqual(test.Values[2].Data), "dword data");
+        AssertEqual(3u, test.Values[3].Type, "binary type");
+        AssertTrue(new byte[] { 1, 2, 0xff }.SequenceEqual(test.Values[3].Data), "binary data");
+        AssertTrue(test.Values[4].Delete, "delete value");
+        AssertEqual(0, doc.Sections[1].Values.Count, "empty section");
+        AssertTrue(doc.Sections[2].Delete, "delete section");
+        AssertEqual(@"HKEY_CURRENT_USER\Old", doc.Sections[2].KeyPath, "delete key path");
+    }
+
+    private static void RegFileParserParsesUtf16AndContinuation()
+    {
+        string text =
+            "REGEDIT4\r\n\r\n" +
+            "[HKEY_CURRENT_USER\\Software\\Bom]\r\n" +
+            "\"Long\"=hex:01,02,\\\r\n" +
+            "  03,04\r\n";
+        byte[] preamble = new UnicodeEncoding(false, true).GetPreamble();
+        byte[] body = Encoding.Unicode.GetBytes(text);
+        byte[] bytes = new byte[preamble.Length + body.Length];
+        Buffer.BlockCopy(preamble, 0, bytes, 0, preamble.Length);
+        Buffer.BlockCopy(body, 0, bytes, preamble.Length, body.Length);
+        RegFileDocument doc = RegFileParser.Parse(bytes, "utf16.reg");
+        AssertEqual(1, doc.Sections.Count, "sections");
+        AssertEqual(1, doc.Sections[0].Values.Count, "values");
+        AssertTrue(new byte[] { 1, 2, 3, 4 }.SequenceEqual(doc.Sections[0].Values[0].Data), "continued data");
+    }
+
+    private static void RegFileParserPreservesHexTypes()
+    {
+        string text =
+            "Windows Registry Editor Version 5.00\r\n" +
+            "[HKLM\\Software\\Types]\r\n" +
+            "\"Expand\"=hex(2):25,00,41,00,25,00,00,00\r\n" +
+            "\"Multi\"=hex(7):41,00,00,00,42,00,00,00,00,00\r\n" +
+            "\"Qword\"=hex(b):08,07,06,05,04,03,02,01\r\n" +
+            "\"Big\"=hex(4):01,02,03,04\r\n" +
+            "\"Res\"=hex(a):01,02\r\n";
+        RegFileDocument doc = RegFileParser.Parse(text);
+        RegSection section = doc.Sections[0];
+        AssertEqual(@"HKEY_LOCAL_MACHINE\Software\Types", section.KeyPath, "normalized root");
+        AssertEqual(2u, section.Values[0].Type, "expand type");
+        AssertEqual(7u, section.Values[1].Type, "multi type");
+        AssertEqual(11u, section.Values[2].Type, "qword type");
+        AssertEqual(4u, section.Values[3].Type, "big dword type");
+        AssertEqual(10u, section.Values[4].Type, "resource type");
+        AssertTrue(new byte[] { 1, 2, 3, 4 }.SequenceEqual(section.Values[3].Data), "big dword raw bytes");
+    }
+
+    private static void RegFileParserRejectsMalformedWithLine()
+    {
+        string text =
+            "Windows Registry Editor Version 5.00\r\n" +
+            "\r\n" +
+            "[HKEY_CURRENT_USER\\X]\r\n" +
+            "\"Bad\"=wat\r\n";
+        bool threw = false;
+        int line = 0;
+        try
+        {
+            RegFileParser.Parse(text, "bad.reg");
+        }
+        catch (RegFileParseException ex)
+        {
+            threw = true;
+            line = ex.LineNumber;
+        }
+
+        AssertTrue(threw, "malformed threw");
+        AssertEqual(4, line, "line number");
+    }
+
+    private static void RegFileParserClassifiesCurrentUserKeys()
+    {
+        AssertEqual(@"HKEY_LOCAL_MACHINE\A", RegFileParser.NormalizeRoot(@"HKLM\A"), "hklm normalize");
+        AssertEqual(@"HKEY_CURRENT_USER\A", RegFileParser.NormalizeRoot(@"HKCU\A"), "hkcu normalize");
+        AssertTrue(RegFileParser.IsCurrentUserKey(@"HKCU\A"), "hkcu");
+        AssertTrue(RegFileParser.IsCurrentUserKey(@"HKEY_CURRENT_USER\A"), "hkcu long");
+        AssertTrue(!RegFileParser.IsCurrentUserKey(@"HKLM\A"), "hklm not current user");
+        AssertTrue(!RegFileParser.IsCurrentUserKey(@"HKEY_CLASSES_ROOT\A"), "hkcr not current user");
     }
 
     private static void Cleanup(string path)

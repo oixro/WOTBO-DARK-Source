@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net11.0</TargetFramework>
@@ -26,6 +26,8 @@
     <Compile Include="../../Services/Network/INetworkService.cs" Link="Services/Network/INetworkService.cs" />
     <Compile Include="../../Services/Defender/DefenderProgressText.cs" Link="Services/Defender/DefenderProgressText.cs" />
     <Compile Include="../../Services/Registry/RegistryValueConvert.cs" Link="Services/Registry/RegistryValueConvert.cs" />
+    <Compile Include="../../Services/Registry/RegistryValueCodec.cs" Link="Services/Registry/RegistryValueCodec.cs" />
+    <Compile Include="../../Services/Registry/RegFileParser.cs" Link="Services/Registry/RegFileParser.cs" />
     <Compile Include="../../Services/Logging/LogEntry.cs" Link="Services/Logging/LogEntry.cs" />
     <Compile Include="../../Services/Logging/LogStore.cs" Link="Services/Logging/LogStore.cs" />
     <Compile Include="../../Services/Logging/LogFilter.cs" Link="Services/Logging/LogFilter.cs" />
