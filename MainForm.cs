@@ -697,12 +697,12 @@ namespace WOTBO
             }
 
             // В режиме съёмки скриншотов анимация только мешает.
-            // Списочные вкладки не анимируем построчно: у CheckedListBox
-            // один контрол, а не строки-чекбоксы.
+            // «Автозагрузка» запускает показ сама, когда список загружен;
+            // «Приложения» и «Очистка» — тоже, если список ещё не готов.
             if (!ScreenshotMode
-                && NewPanel != panel_apps
-                && NewPanel != panel_cleanup
-                && NewPanel != panel_startup)
+                && NewPanel != panel_startup
+                && !(NewPanel == panel_apps && appsBusy)
+                && !(NewPanel == panel_cleanup && cleanupBusy))
             {
                 panelReveal.Play(NewPanel);
             }

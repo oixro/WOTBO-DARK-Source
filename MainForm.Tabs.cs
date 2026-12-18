@@ -497,6 +497,7 @@ namespace WOTBO
             appsStatus.Text = string.Empty;
             appsLoading.Visible = true;
             appsLoading.BringToFront();
+            bool readyToReveal = false;
 
             try
             {
@@ -519,6 +520,8 @@ namespace WOTBO
                     appsStatus.Text = "Приложений: " + packages.Count + ", загружаем иконки…";
                     LoadAppIconsAsync(packages, iconVersion);
                 }
+
+                readyToReveal = true;
             }
             catch (Exception exception)
             {
@@ -532,6 +535,11 @@ namespace WOTBO
                 appsBusy = false;
                 appsRefresh.Enabled = true;
                 UpdateAppsButtons();
+
+                if (readyToReveal && panel_apps.Visible && !ScreenshotMode)
+                {
+                    panelReveal.Play(panel_apps);
+                }
             }
         }
 
@@ -703,6 +711,7 @@ namespace WOTBO
             cleanupSelectAll.Enabled = false;
             ClearRows(cleanupContent);
             cleanupStatus.Text = "Считаем размеры…";
+            bool readyToReveal = false;
 
             try
             {
@@ -738,6 +747,7 @@ namespace WOTBO
 
                 long total = items.Sum(item => item.Size);
                 cleanupStatus.Text = "Всего можно освободить: " + CleanupService.FormatSize(total);
+                readyToReveal = true;
             }
             catch (Exception exception)
             {
@@ -750,6 +760,10 @@ namespace WOTBO
                 cleanupRefresh.Enabled = true;
                 UpdateCleanupButtons();
 
+                if (readyToReveal && panel_cleanup.Visible && !ScreenshotMode)
+                {
+                    panelReveal.Play(panel_cleanup);
+                }
             }
         }
 

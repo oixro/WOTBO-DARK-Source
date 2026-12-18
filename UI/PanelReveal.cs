@@ -19,6 +19,10 @@ namespace WOTBO.UI
     /// нужной альфой. Фон панели (градиент) при этом остаётся живым, никакие
     /// контролы не пересоздаются, очередь сообщений не блокируется — кадры
     /// идут по таймеру, а перерисовываются только строки, которые меняются.
+    ///
+    /// Вложенный <see cref="ScrollPanel"/> раскрывается построчно: строки
+    /// списочных вкладок («Приложения», «Очистка», «Автозагрузка») анимируются
+    /// так же, как обычные чекбоксы, а не одним блоком.
     /// </summary>
     public sealed class PanelReveal : IDisposable
     {
@@ -37,6 +41,8 @@ namespace WOTBO.UI
         private Panel _panel;
         private Bitmap _snapshot;
         private Row[] _rows;
+        private Control[] _hidden;
+        private Panel[] _scrollLocks;
         private PaintEventHandler _paint;
         private int _totalMs;
         private int _slide;
@@ -64,19 +70,64 @@ namespace WOTBO.UI
             if (Enabled != null && !Enabled()) return;
             if (!panel.Visible || panel.Width <= 0 || panel.Height <= 0) return;
 
-            var children = new List<Control>();
+            var items = new List<Item>();
+            var hidden = new List<Control>();
+            var scrollLocks = new List<Panel> { panel };
+
             foreach (Control control in panel.Controls)
             {
-                if (control.Visible && !IsChrome(control))
+                if (!control.Visible || IsChrome(control))
                 {
-                    children.Add(control);
+                    continue;
                 }
+
+                hidden.Add(control);
+
+                var scroll = control as ScrollPanel;
+                if (scroll != null)
+                {
+                    if (!scrollLocks.Contains(scroll))
+                    {
+                        scrollLocks.Add(scroll);
+                    }
+
+                    var nested = new List<Item>();
+                    foreach (Control child in scroll.Controls)
+                    {
+                        if (!child.Visible || IsChrome(child))
+                        {
+                            continue;
+                        }
+
+                        Point location = PositionInPanel(child, panel);
+                        Rectangle clip = ClipFor(child, panel);
+                        Rectangle visible = Rectangle.Intersect(
+                            new Rectangle(location, child.Size),
+                            clip);
+
+                        if (clip.Width <= 0 || clip.Height <= 0
+                            || visible.Width <= 0 || visible.Height <= 0)
+                        {
+                            continue;
+                        }
+
+                        nested.Add(new Item(child, location, clip));
+                    }
+
+                    if (nested.Count > 0)
+                    {
+                        items.AddRange(nested);
+                        continue;
+                    }
+                }
+
+                items.Add(new Item(control, PositionInPanel(control, panel), panel.ClientRectangle));
             }
 
-            if (children.Count == 0) return;
+            if (items.Count == 0) return;
 
-            children.Sort(CompareControls);
-            List<Row> rows = Group(children);
+            items.Sort(CompareItems);
+            List<Row> rows = Group(items);
             if (rows.Count == 0) return;
 
             var watch = Stopwatch.StartNew();
@@ -85,6 +136,8 @@ namespace WOTBO.UI
 
             _rows = rows.ToArray();
             _snapshot = snapshot;
+            _hidden = hidden.ToArray();
+            _scrollLocks = scrollLocks.ToArray();
 
             int stagger = _rows.Length > 1
                 ? Math.Min(MaxStaggerMs, Math.Max(6, StaggerBudgetMs / (_rows.Length - 1)))
@@ -103,9 +156,13 @@ namespace WOTBO.UI
             // без кадра с полным содержимым.
             _paint = OnPaint;
             panel.Paint += _paint;
-            PanelScroller.Lock(panel);
 
-            foreach (Control control in children)
+            foreach (Panel scrollPanel in _scrollLocks)
+            {
+                PanelScroller.Lock(scrollPanel);
+            }
+
+            foreach (Control control in _hidden)
             {
                 control.Visible = false;
             }
@@ -130,12 +187,13 @@ namespace WOTBO.UI
             _totalMs = 0;
 
             Panel panel = _panel;
-            Row[] rows = _rows;
+            Control[] hidden = _hidden;
+            Panel[] scrollLocks = _scrollLocks;
 
             _panel = null;
             _rows = null;
-
-            PanelScroller.Unlock(panel);
+            _hidden = null;
+            _scrollLocks = null;
 
             if (panel != null && !panel.IsDisposed)
             {
@@ -146,23 +204,38 @@ namespace WOTBO.UI
 
                 _paint = null;
 
-                if (rows != null)
+                if (hidden != null)
                 {
-                    foreach (Row row in rows)
+                    foreach (Control control in hidden)
                     {
-                        foreach (Control control in row.Controls)
+                        if (!control.IsDisposed)
                         {
-                            if (!control.IsDisposed)
-                            {
-                                control.Visible = true;
-                            }
+                            control.Visible = true;
                         }
                     }
+                }
+            }
+
+            if (scrollLocks != null)
+            {
+                foreach (Panel scrollPanel in scrollLocks)
+                {
+                    PanelScroller.Unlock(scrollPanel);
                 }
 
                 // Полосу прокрутки пересчитываем после возврата строк:
                 // пока они были скрыты, высота содержимого считалась нулевой.
-                PanelScroller.Refresh(panel);
+                foreach (Panel scrollPanel in scrollLocks)
+                {
+                    if (scrollPanel != null && !scrollPanel.IsDisposed)
+                    {
+                        PanelScroller.Refresh(scrollPanel);
+                    }
+                }
+            }
+
+            if (panel != null && !panel.IsDisposed)
+            {
                 panel.Invalidate();
             }
 
@@ -227,27 +300,61 @@ namespace WOTBO.UI
             thumb.Visible = false;
         }
 
-        private static int CompareControls(Control left, Control right)
+        /// <summary>Положение контрола относительно панели (включая вложенные ScrollPanel).</summary>
+        private static Point PositionInPanel(Control control, Panel panel)
         {
-            int byTop = left.Top.CompareTo(right.Top);
-            return byTop != 0 ? byTop : left.Left.CompareTo(right.Left);
+            Point point = control.Location;
+            Control parent = control.Parent;
+
+            while (parent != null && parent != panel)
+            {
+                point.Offset(parent.Location);
+                parent = parent.Parent;
+            }
+
+            return point;
+        }
+
+        /// <summary>Видимая область контрола: панель и все родительские контейнеры.</summary>
+        private static Rectangle ClipFor(Control control, Panel panel)
+        {
+            Rectangle clip = panel.ClientRectangle;
+            Control parent = control.Parent;
+
+            while (parent != null && parent != panel)
+            {
+                Point offset = PositionInPanel(parent, panel);
+                clip = Rectangle.Intersect(
+                    clip,
+                    new Rectangle(offset, parent.ClientSize));
+                parent = parent.Parent;
+            }
+
+            return clip;
+        }
+
+        private static int CompareItems(Item left, Item right)
+        {
+            int byTop = left.Bounds.Top.CompareTo(right.Bounds.Top);
+            return byTop != 0 ? byTop : left.Bounds.Left.CompareTo(right.Bounds.Left);
         }
 
         /// <summary>Контролы с одинаковым Top — одна строка (твик + его стрелка отката).</summary>
-        private static List<Row> Group(List<Control> sorted)
+        private static List<Row> Group(List<Item> sorted)
         {
             var rows = new List<Row>();
-            var current = new List<Control>();
+            var current = new List<Item>();
 
-            foreach (Control control in sorted)
+            foreach (Item item in sorted)
             {
-                if (current.Count > 0 && Math.Abs(control.Top - current[0].Top) > RowTolerance)
+                if (current.Count > 0
+                    && Math.Abs(item.Bounds.Top - current[0].Bounds.Top) > RowTolerance)
                 {
                     rows.Add(new Row(current.ToArray()));
-                    current = new List<Control>();
+                    current = new List<Item>();
                 }
 
-                current.Add(control);
+                current.Add(item);
             }
 
             if (current.Count > 0)
@@ -333,14 +440,30 @@ namespace WOTBO.UI
             }
         }
 
-        private sealed class Row
+        private sealed class Item
         {
-            public Row(Control[] controls)
+            public Item(Control control, Point location, Rectangle clip)
             {
-                Controls = controls;
+                Control = control;
+                Bounds = new Rectangle(location, control.Size);
+                Clip = clip;
             }
 
-            public Control[] Controls { get; private set; }
+            public Control Control { get; private set; }
+
+            public Rectangle Bounds { get; private set; }
+
+            public Rectangle Clip { get; private set; }
+        }
+
+        private sealed class Row
+        {
+            public Row(Item[] items)
+            {
+                Items = items;
+            }
+
+            public Item[] Items { get; private set; }
 
             public int Delay { get; set; }
 
@@ -348,15 +471,18 @@ namespace WOTBO.UI
             public Rectangle Bounds(Panel panel)
             {
                 Rectangle bounds = Rectangle.Empty;
+                Rectangle clip = panel.ClientRectangle;
 
-                foreach (Control control in Controls)
+                foreach (Item item in Items)
                 {
-                    bounds = bounds.IsEmpty ? control.Bounds : Rectangle.Union(bounds, control.Bounds);
+                    bounds = bounds.IsEmpty ? item.Bounds : Rectangle.Union(bounds, item.Bounds);
+                    clip = Rectangle.Intersect(clip, item.Clip);
                 }
 
                 if (bounds.IsEmpty) return bounds;
 
                 bounds.Inflate(1, 1);
+                bounds = Rectangle.Intersect(bounds, clip);
                 return Rectangle.Intersect(bounds, panel.ClientRectangle);
             }
 
