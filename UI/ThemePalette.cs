@@ -415,6 +415,66 @@ namespace WOTBO.UI
             Color ink = brightness > 0.44
                 ? WithBlack(raw, 1.0 - 0.44 / brightness)
                 : raw;
+            Color tint = ink;
+
+            palette.WindowBackColor = Blend(tint, palette.WindowBackColor, 0.045);
+            palette.HeaderTopColor = Blend(tint, palette.HeaderTopColor, 0.03);
+            palette.HeaderBottomColor = Blend(tint, palette.HeaderBottomColor, 0.07);
+            palette.HeaderBorderColor = Blend(tint, palette.HeaderBorderColor, 0.10);
+            palette.HeaderTextColor = Blend(tint, palette.HeaderTextColor, 0.10);
+            palette.HeadingColor = Blend(tint, palette.HeadingColor, 0.10);
+            palette.TextColor = Blend(tint, palette.TextColor, 0.10);
+            palette.MutedColor = Blend(tint, palette.MutedColor, 0.14);
+            palette.InputBackColor = Blend(tint, palette.InputBackColor, 0.025);
+            palette.FieldBorderColor = Blend(tint, palette.FieldBorderColor, 0.12);
+
+            palette.SecondaryBackColor = Blend(tint, palette.SecondaryBackColor, 0.03);
+            palette.SecondaryHoverColor = Blend(tint, palette.SecondaryHoverColor, 0.06);
+            palette.SecondaryPressedColor = Blend(tint, palette.SecondaryPressedColor, 0.09);
+            palette.SecondaryBorderColor = Blend(tint, palette.SecondaryBorderColor, 0.12);
+            palette.SecondaryTextColor = Blend(tint, palette.SecondaryTextColor, 0.10);
+
+            palette.NavInactiveColor = Blend(tint, palette.NavInactiveColor, 0.12);
+            palette.CloseIconColor = Blend(tint, palette.CloseIconColor, 0.15);
+            palette.CloseDisabledIconColor = Blend(tint, palette.CloseDisabledIconColor, 0.12);
+
+            palette.CheckUncheckedTop = Blend(tint, palette.CheckUncheckedTop, 0.025);
+            palette.CheckUncheckedBottom = Blend(tint, palette.CheckUncheckedBottom, 0.06);
+            palette.CheckUncheckedBorder = Blend(tint, palette.CheckUncheckedBorder, 0.14);
+            palette.CheckUncheckedDisabledTop = Blend(tint, palette.CheckUncheckedDisabledTop, 0.03);
+            palette.CheckUncheckedDisabledBottom = Blend(tint, palette.CheckUncheckedDisabledBottom, 0.04);
+            palette.CheckUncheckedDisabledBorder = Blend(tint, palette.CheckUncheckedDisabledBorder, 0.08);
+            palette.CheckDisabledText = Blend(tint, palette.CheckDisabledText, 0.12);
+
+            palette.ArrowIconColor = Blend(tint, palette.ArrowIconColor, 0.12);
+            palette.ArrowDisabledColor = Blend(tint, palette.ArrowDisabledColor, 0.10);
+            palette.ScrollThumbColor = Blend(tint, palette.ScrollThumbColor, 0.12);
+            palette.ScrollThumbHoverColor = Blend(tint, palette.ScrollThumbHoverColor, 0.14);
+            palette.ScrollTrackColor = Blend(tint, palette.ScrollTrackColor, 0.06);
+            palette.TrackLineColor = Blend(tint, palette.TrackLineColor, 0.12);
+            palette.TrackThumbFill = Blend(tint, palette.TrackThumbFill, 0.03);
+            palette.TrackThumbBorder = Blend(tint, palette.TrackThumbBorder, 0.14);
+
+            palette.TipBackColor = Blend(tint, palette.TipBackColor, 0.03);
+            palette.TipTextColor = Blend(tint, palette.TipTextColor, 0.10);
+            palette.TipBorderColor = Blend(tint, palette.TipBorderColor, 0.12);
+
+            palette.LogBackgroundColor = Blend(tint, palette.LogBackgroundColor, 0.02);
+            palette.LogHeaderLineColor = Blend(tint, palette.LogHeaderLineColor, 0.12);
+            palette.LogTimeColor = Blend(tint, palette.LogTimeColor, 0.12);
+            palette.LogCategoryColor = Blend(tint, palette.LogCategoryColor, 0.14);
+            palette.LogHoverColor = Blend(tint, palette.LogHoverColor, 0.06);
+            palette.LogChipBackColor = Blend(tint, palette.LogChipBackColor, 0.05);
+            palette.LogChipBorderColor = Blend(tint, palette.LogChipBorderColor, 0.12);
+            palette.LogSearchBackColor = Blend(tint, palette.LogSearchBackColor, 0.025);
+            palette.LogChipAllColor = Blend(tint, palette.LogChipAllColor, 0.10);
+            palette.LogLevelDebugColor = Blend(tint, palette.LogLevelDebugColor, 0.12);
+            palette.LogLevelTraceColor = Blend(tint, palette.LogLevelTraceColor, 0.12);
+            palette.LogPlainLevelColor = Blend(tint, palette.LogPlainLevelColor, 0.12);
+            palette.LogMessagePlainColor = Blend(tint, palette.LogMessagePlainColor, 0.10);
+            palette.LogMessageDebugColor = Blend(tint, palette.LogMessageDebugColor, 0.12);
+            palette.LogMessageTraceColor = Blend(tint, palette.LogMessageTraceColor, 0.12);
+            palette.LogHeaderTextColor = palette.MutedColor;
 
             palette.InfoColor = ink;
             palette.LinkHoverColor = WithBlack(ink, 0.18);
@@ -470,6 +530,71 @@ namespace WOTBO.UI
             Color bright = brightness < 0.68
                 ? WithWhite(raw, (0.68 - brightness) / Math.Max(0.01, 1.0 - brightness))
                 : raw;
+            Color tint = raw;
+            Color softText = Blend(bright, Color.White, 0.10);
+
+            palette.WindowBackColor = Blend(tint, palette.WindowBackColor, 0.12);
+            palette.HeaderTopColor = Blend(tint, palette.HeaderTopColor, 0.22);
+            palette.HeaderBottomColor = Blend(tint, palette.HeaderBottomColor, 0.22);
+            palette.HeaderBorderColor = Blend(tint, palette.HeaderBorderColor, 0.16);
+            palette.HeaderTextColor = softText;
+            palette.HeadingColor = softText;
+            palette.TextColor = Blend(bright, palette.TextColor, 0.12);
+            palette.MutedColor = Blend(bright, palette.MutedColor, 0.14);
+            palette.InputBackColor = Blend(tint, palette.InputBackColor, 0.12);
+            palette.FieldBorderColor = Blend(tint, palette.FieldBorderColor, 0.20);
+
+            palette.SecondaryBackColor = Blend(tint, palette.SecondaryBackColor, 0.14);
+            palette.SecondaryHoverColor = Blend(tint, palette.SecondaryHoverColor, 0.18);
+            palette.SecondaryPressedColor = Blend(tint, palette.SecondaryPressedColor, 0.12);
+            palette.SecondaryBorderColor = Blend(tint, palette.SecondaryBorderColor, 0.20);
+            palette.SecondaryTextColor = Blend(bright, palette.SecondaryTextColor, 0.12);
+
+            palette.NavActiveColor = softText;
+            palette.NavHoverColor = softText;
+            palette.LinkHoverColor = softText;
+            palette.CloseIconColor = Blend(bright, palette.CloseIconColor, 0.12);
+            palette.CloseDisabledIconColor = Blend(bright, palette.CloseDisabledIconColor, 0.10);
+            palette.HeaderButtonHoverBack = Color.FromArgb(30, bright.R, bright.G, bright.B);
+            palette.HeaderButtonHoverIcon = softText;
+
+            palette.CheckUncheckedTop = Blend(tint, palette.CheckUncheckedTop, 0.18);
+            palette.CheckUncheckedBottom = Blend(tint, palette.CheckUncheckedBottom, 0.14);
+            palette.CheckUncheckedHoverTop = Blend(tint, palette.CheckUncheckedHoverTop, 0.22);
+            palette.CheckUncheckedHoverBottom = Blend(tint, palette.CheckUncheckedHoverBottom, 0.16);
+            palette.CheckUncheckedBorder = Blend(tint, palette.CheckUncheckedBorder, 0.22);
+            palette.CheckUncheckedDisabledTop = Blend(tint, palette.CheckUncheckedDisabledTop, 0.12);
+            palette.CheckUncheckedDisabledBottom = Blend(tint, palette.CheckUncheckedDisabledBottom, 0.10);
+            palette.CheckUncheckedDisabledBorder = Blend(tint, palette.CheckUncheckedDisabledBorder, 0.16);
+            palette.CheckDisabledText = Blend(bright, palette.CheckDisabledText, 0.12);
+
+            palette.ArrowIconColor = Blend(bright, palette.ArrowIconColor, 0.10);
+            palette.ArrowDisabledColor = Blend(bright, palette.ArrowDisabledColor, 0.10);
+            palette.ScrollThumbColor = Blend(tint, palette.ScrollThumbColor, 0.25);
+            palette.ScrollThumbHoverColor = Blend(tint, palette.ScrollThumbHoverColor, 0.25);
+            palette.ScrollTrackColor = Blend(tint, palette.ScrollTrackColor, 0.14);
+            palette.TrackLineColor = Blend(tint, palette.TrackLineColor, 0.20);
+            palette.TrackThumbFill = Blend(bright, palette.TrackThumbFill, 0.08);
+
+            palette.TipBackColor = Blend(tint, palette.TipBackColor, 0.16);
+            palette.TipTextColor = Blend(bright, palette.TipTextColor, 0.10);
+            palette.TipBorderColor = Blend(bright, palette.TipBorderColor, 0.25);
+
+            palette.LogBackgroundColor = Blend(tint, palette.LogBackgroundColor, 0.10);
+            palette.LogHeaderLineColor = Blend(tint, palette.LogHeaderLineColor, 0.18);
+            palette.LogTimeColor = Blend(bright, palette.LogTimeColor, 0.12);
+            palette.LogCategoryColor = Blend(bright, palette.LogCategoryColor, 0.12);
+            palette.LogHoverColor = Blend(tint, palette.LogHoverColor, 0.14);
+            palette.LogChipBackColor = Blend(tint, palette.LogChipBackColor, 0.14);
+            palette.LogChipBorderColor = Blend(tint, palette.LogChipBorderColor, 0.20);
+            palette.LogChipAllColor = Blend(bright, palette.LogChipAllColor, 0.12);
+            palette.LogLevelDebugColor = Blend(bright, palette.LogLevelDebugColor, 0.12);
+            palette.LogLevelTraceColor = Blend(bright, palette.LogLevelTraceColor, 0.12);
+            palette.LogPlainLevelColor = Blend(bright, palette.LogPlainLevelColor, 0.12);
+            palette.LogMessagePlainColor = Blend(bright, palette.LogMessagePlainColor, 0.12);
+            palette.LogMessageDebugColor = Blend(bright, palette.LogMessageDebugColor, 0.12);
+            palette.LogMessageTraceColor = Blend(bright, palette.LogMessageTraceColor, 0.12);
+            palette.LogHeaderTextColor = palette.MutedColor;
 
             palette.InfoColor = bright;
 
