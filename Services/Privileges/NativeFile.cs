@@ -200,7 +200,8 @@ namespace WOTBO.Services.Privileges
             {
                 logger.Error(
                     category,
-                    "не удалось скопировать " + source + " -> " + target + ": " + exception.Message,
+                    "не удалось скопировать " + source + " -> " + target + ": "
+                    + Win32ErrorText.Describe(exception),
                     exception);
                 throw;
             }
@@ -223,7 +224,7 @@ namespace WOTBO.Services.Privileges
                 logger.Error(
                     category,
                     "[TI] не удалось скопировать " + target + " за " + watch.ElapsedMilliseconds
-                    + " мс: " + exception.Message,
+                    + " мс: " + Win32ErrorText.Describe(exception),
                     exception);
                 throw;
             }

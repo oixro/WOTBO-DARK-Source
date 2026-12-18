@@ -140,7 +140,8 @@ namespace WOTBO.Services.Registry
             {
                 log.Error(
                     Category,
-                    "[TI] " + operation + ": ошибка за " + watch.ElapsedMilliseconds + " мс: " + exception.Message,
+                    "[TI] " + operation + ": ошибка за " + watch.ElapsedMilliseconds + " мс: "
+                    + Win32ErrorText.Describe(exception),
                     exception);
                 return false;
             }

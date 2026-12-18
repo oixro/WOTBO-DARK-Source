@@ -28,6 +28,11 @@
     <Compile Include="../../Services/Registry/RegistryValueConvert.cs" Link="Services/Registry/RegistryValueConvert.cs" />
     <Compile Include="../../Services/Registry/RegistryValueCodec.cs" Link="Services/Registry/RegistryValueCodec.cs" />
     <Compile Include="../../Services/Registry/RegFileParser.cs" Link="Services/Registry/RegFileParser.cs" />
+    <Compile Include="../../Services/Privileges/Win32ErrorText.cs" Link="Services/Privileges/Win32ErrorText.cs" />
+    <Compile Include="../../Services/Privileges/NativeFile.cs" Link="Services/Privileges/NativeFile.cs" />
+    <Compile Include="../../Services/Privileges/TrustedInstaller.cs" Link="Services/Privileges/TrustedInstaller.cs" />
+    <Compile Include="../../Services/Registry/NativeRegistry.cs" Link="Services/Registry/NativeRegistry.cs" />
+    <Compile Include="../../Services/Registry/RegFileImporter.cs" Link="Services/Registry/RegFileImporter.cs" />
     <Compile Include="../../Services/Logging/LogEntry.cs" Link="Services/Logging/LogEntry.cs" />
     <Compile Include="../../Services/Logging/LogStore.cs" Link="Services/Logging/LogStore.cs" />
     <Compile Include="../../Services/Logging/LogFilter.cs" Link="Services/Logging/LogFilter.cs" />

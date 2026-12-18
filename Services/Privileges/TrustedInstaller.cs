@@ -8,6 +8,32 @@ using WOTBO.App.Logging;
 
 namespace WOTBO.Services.Privileges
 {
+    public enum TrustedInstallerServiceAction
+    {
+        Wait,
+        Start,
+        Running,
+    }
+
+    /// <summary>
+    /// Чистое решение по состоянию службы TrustedInstaller: STOPPED нужно
+    /// запускать, RUNNING — готово, промежуточные состояния (включая
+    /// STOP_PENDING после автоматической остановки) — ждать, не вызывая
+    /// StartService поверх остановки (иначе SCM вернёт 1061).
+    /// </summary>
+    public static class TrustedInstallerServiceLogic
+    {
+        public static TrustedInstallerServiceAction Next(uint serviceState)
+        {
+            switch (serviceState)
+            {
+                case 1: return TrustedInstallerServiceAction.Start; // SERVICE_STOPPED
+                case 4: return TrustedInstallerServiceAction.Running; // SERVICE_RUNNING
+                default: return TrustedInstallerServiceAction.Wait;
+            }
+        }
+    }
+
     public sealed class TrustedInstallerException : Exception
     {
         public TrustedInstallerException(string step, string message, int win32Error, Exception inner = null)
@@ -107,6 +133,7 @@ namespace WOTBO.Services.Privileges
         private const uint SE_PRIVILEGE_ENABLED = 0x00000002;
         private const int ERROR_SUCCESS = 0;
         private const int ERROR_SERVICE_ALREADY_RUNNING = 1056;
+        private const int ERROR_SERVICE_CANNOT_ACCEPT_CTRL = 1061;
 
         private const uint SC_MANAGER_CONNECT = 0x0001;
         private const uint SERVICE_QUERY_STATUS = 0x0004;
@@ -362,80 +389,99 @@ namespace WOTBO.Services.Privileges
                     Marshal.GetLastWin32Error());
             }
 
-            if (status.dwCurrentState != SERVICE_RUNNING)
-            {
-                if (status.dwCurrentState == SERVICE_STOPPED || status.dwCurrentState == SERVICE_STOP_PENDING)
-                {
-                    if (!StartServiceW(service, 0, IntPtr.Zero))
-                    {
-                        int startError = Marshal.GetLastWin32Error();
-                        if (startError != ERROR_SERVICE_ALREADY_RUNNING)
-                        {
-                            throw new TrustedInstallerException(
-                                "запуск службы TrustedInstaller", "StartService не выполнен", startError);
-                        }
-                    }
-                }
-
-                uint lastState = status.dwCurrentState;
-                bool running = false;
-                while (watch.ElapsedMilliseconds < ServiceStartTimeoutMs)
-                {
-                    Thread.Sleep(ServicePollMs);
-                    if (!QueryServiceStatusEx(
-                        service,
-                        SC_STATUS_PROCESS_INFO,
-                        out status,
-                        (uint)Marshal.SizeOf(typeof(SERVICE_STATUS_PROCESS)),
-                        out bytesNeeded))
-                    {
-                        throw new TrustedInstallerException(
-                            "ожидание службы TrustedInstaller",
-                            "QueryServiceStatusEx не выполнен",
-                            Marshal.GetLastWin32Error());
-                    }
-
-                    if (status.dwCurrentState != lastState)
-                    {
-                        log.Debug(
-                            Category,
-                            "служба TrustedInstaller: состояние " + lastState + " -> " + status.dwCurrentState);
-                        lastState = status.dwCurrentState;
-                    }
-
-                    if (status.dwCurrentState == SERVICE_RUNNING)
-                    {
-                        running = true;
-                        break;
-                    }
-
-                    if (status.dwCurrentState == SERVICE_STOPPED)
-                    {
-                        throw new TrustedInstallerException(
-                            "запуск службы TrustedInstaller", "служба остановилась во время запуска", 0);
-                    }
-                }
-
-                if (!running)
-                {
-                    throw new TrustedInstallerException(
-                        "запуск службы TrustedInstaller",
-                        "служба не перешла в RUNNING за " + ServiceStartTimeoutMs + " мс",
-                        0);
-                }
-
-                log.Info(
-                    Category,
-                    "служба TrustedInstaller запущена (PID " + status.dwProcessId + ", за "
-                    + watch.ElapsedMilliseconds + " мс)");
-            }
-            else
+            if (status.dwCurrentState == SERVICE_RUNNING)
             {
                 log.Debug(
                     Category,
                     "служба TrustedInstaller уже запущена (PID " + status.dwProcessId + ")");
+                return EnsureServiceProcessId(status);
             }
 
+            uint state = status.dwCurrentState;
+            uint lastState = state;
+            bool startRequested = false;
+
+            while (watch.ElapsedMilliseconds < ServiceStartTimeoutMs)
+            {
+                TrustedInstallerServiceAction action = TrustedInstallerServiceLogic.Next(state);
+                if (action == TrustedInstallerServiceAction.Running)
+                {
+                    log.Info(
+                        Category,
+                        "служба TrustedInstaller запущена (PID " + status.dwProcessId + ", за "
+                        + watch.ElapsedMilliseconds + " мс)");
+                    return EnsureServiceProcessId(status);
+                }
+
+                if (action == TrustedInstallerServiceAction.Start)
+                {
+                    if (state == SERVICE_STOPPED && startRequested)
+                    {
+                        throw new TrustedInstallerException(
+                            "запуск службы TrustedInstaller", "служба остановилась во время запуска", 0);
+                    }
+
+                    if (!startRequested)
+                    {
+                        if (!StartServiceW(service, 0, IntPtr.Zero))
+                        {
+                            int startError = Marshal.GetLastWin32Error();
+                            if (startError == ERROR_SERVICE_ALREADY_RUNNING)
+                            {
+                                startRequested = true;
+                            }
+                            else if (startError == ERROR_SERVICE_CANNOT_ACCEPT_CTRL)
+                            {
+                                log.Debug(
+                                    Category,
+                                    "служба TrustedInstaller ещё останавливается (код 1061), жду завершения");
+                            }
+                            else
+                            {
+                                throw new TrustedInstallerException(
+                                    "запуск службы TrustedInstaller", "StartService не выполнен", startError);
+                            }
+                        }
+                        else
+                        {
+                            startRequested = true;
+                            log.Debug(Category, "запуск службы TrustedInstaller...");
+                        }
+                    }
+                }
+
+                Thread.Sleep(ServicePollMs);
+                if (!QueryServiceStatusEx(
+                    service,
+                    SC_STATUS_PROCESS_INFO,
+                    out status,
+                    (uint)Marshal.SizeOf(typeof(SERVICE_STATUS_PROCESS)),
+                    out bytesNeeded))
+                {
+                    throw new TrustedInstallerException(
+                        "ожидание службы TrustedInstaller",
+                        "QueryServiceStatusEx не выполнен",
+                        Marshal.GetLastWin32Error());
+                }
+
+                state = status.dwCurrentState;
+                if (state != lastState)
+                {
+                    log.Debug(
+                        Category,
+                        "служба TrustedInstaller: состояние " + lastState + " -> " + state);
+                    lastState = state;
+                }
+            }
+
+            throw new TrustedInstallerException(
+                "запуск службы TrustedInstaller",
+                "служба не перешла в RUNNING за " + ServiceStartTimeoutMs + " мс (состояние " + state + ")",
+                0);
+        }
+
+        private static uint EnsureServiceProcessId(SERVICE_STATUS_PROCESS status)
+        {
             if (status.dwProcessId == 0)
             {
                 throw new TrustedInstallerException(

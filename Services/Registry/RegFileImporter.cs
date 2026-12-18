@@ -88,8 +88,7 @@ namespace WOTBO.Services.Registry
                     continue;
                 }
 
-                bool currentUser = hive == RegistryHive.CurrentUser;
-                bool machine = !currentUser;
+                bool machine = RegFileParser.IsMachineKey(section.KeyPath);
                 string failure;
                 bool ok = ApplySection(
                     section,
@@ -151,9 +150,10 @@ namespace WOTBO.Services.Registry
                 }
                 catch (Exception exception)
                 {
-                    failure = section.KeyPath + ": ошибка TrustedInstaller: " + exception.Message;
-                    log.Error(category, "не удалось импортировать секцию " + section.KeyPath
-                        + " через TrustedInstaller: " + exception.Message, exception);
+                    failure = "[TI] " + section.KeyPath + ": ошибка TrustedInstaller: "
+                        + Win32ErrorText.Describe(exception);
+                    log.Error(category, "[TI] не удалось импортировать секцию " + section.KeyPath
+                        + " через TrustedInstaller: " + Win32ErrorText.Describe(exception), exception);
                     return false;
                 }
             }
@@ -177,9 +177,10 @@ namespace WOTBO.Services.Registry
                     }
                     catch (Exception exception)
                     {
-                        failure = section.KeyPath + ": ошибка TrustedInstaller: " + exception.Message;
-                        log.Error(category, "не удалось импортировать секцию " + section.KeyPath
-                            + " через TrustedInstaller: " + exception.Message, exception);
+                        failure = "[TI] " + section.KeyPath + ": ошибка TrustedInstaller: "
+                            + Win32ErrorText.Describe(exception);
+                        log.Error(category, "[TI] не удалось импортировать секцию " + section.KeyPath
+                            + " через TrustedInstaller: " + Win32ErrorText.Describe(exception), exception);
                         return false;
                     }
                 }
@@ -199,11 +200,15 @@ namespace WOTBO.Services.Registry
                 return true;
             }
 
+            string errorPrefix = elevatedUsed ? "[TI] " : string.Empty;
             var parts = new List<string>();
             foreach (OperationError error in errors)
             {
-                string message = "не удалось выполнить " + error.Operation + " " + error.Target
-                    + ": " + error.Message;
+                string message = errorPrefix + Win32ErrorText.Format(
+                    "не удалось выполнить " + error.Operation,
+                    error.Target,
+                    error.ErrorCode,
+                    error.Message);
                 log.Error(category, message, null);
                 parts.Add(message);
             }

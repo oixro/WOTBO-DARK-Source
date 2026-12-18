@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -11,6 +12,7 @@ using WOTBO.App.Logging;
 using WOTBO.Services.Defender;
 using WOTBO.Services.Logging;
 using WOTBO.Services.Network;
+using WOTBO.Services.Privileges;
 using WOTBO.Services.Processes;
 using WOTBO.Services.Registry;
 using WOTBO.Services.Tweaks;
@@ -97,6 +99,9 @@ internal static class Program
         Run("reg file parser preserves hex types", RegFileParserPreservesHexTypes);
         Run("reg file parser rejects malformed line with number", RegFileParserRejectsMalformedWithLine);
         Run("reg file parser classifies current user keys", RegFileParserClassifiesCurrentUserKeys);
+        Run("reg file parser classifies mixed machine and user sections", RegFileParserClassifiesMixedSections);
+        Run("win32 error text includes code and target", Win32ErrorTextIncludesCode);
+        Run("trusted installer service states map to actions", TrustedInstallerServiceStatesMap);
 
         Console.WriteLine();
         Console.WriteLine("Passed: " + _passed + ", failed: " + _failed);
@@ -1568,6 +1573,52 @@ internal static class Program
         AssertTrue(RegFileParser.IsCurrentUserKey(@"HKEY_CURRENT_USER\A"), "hkcu long");
         AssertTrue(!RegFileParser.IsCurrentUserKey(@"HKLM\A"), "hklm not current user");
         AssertTrue(!RegFileParser.IsCurrentUserKey(@"HKEY_CLASSES_ROOT\A"), "hkcr not current user");
+    }
+
+    private static void RegFileParserClassifiesMixedSections()
+    {
+        string text =
+            "Windows Registry Editor Version 5.00\r\n" +
+            "[HKEY_CURRENT_USER\\Software\\Mixed]\r\n" +
+            "\"User\"=\"1\"\r\n" +
+            "[HKEY_LOCAL_MACHINE\\Software\\Mixed]\r\n" +
+            "\"Machine\"=\"1\"\r\n" +
+            "[HKEY_CLASSES_ROOT\\\\Mixed]\r\n" +
+            "\"Class\"=\"1\"\r\n";
+        RegFileDocument doc = RegFileParser.Parse(text);
+        AssertEqual(3, doc.Sections.Count, "sections");
+        AssertTrue(RegFileParser.IsCurrentUserKey(doc.Sections[0].KeyPath), "hkcu current user");
+        AssertTrue(!RegFileParser.IsMachineKey(doc.Sections[0].KeyPath), "hkcu not machine");
+        AssertTrue(!RegFileParser.IsCurrentUserKey(doc.Sections[1].KeyPath), "hklm not current user");
+        AssertTrue(RegFileParser.IsMachineKey(doc.Sections[1].KeyPath), "hklm machine");
+        AssertTrue(RegFileParser.IsMachineKey(doc.Sections[2].KeyPath), "hkcr machine");
+        RegistryHive hive;
+        string subKey;
+        AssertTrue(!NativeRegistry.TryParseFullPath(doc.Sections[0].KeyPath, out hive, out subKey)
+            || hive == RegistryHive.CurrentUser, "parsed hkcu hive");
+        AssertTrue(NativeRegistry.TryParseFullPath(doc.Sections[1].KeyPath, out hive, out subKey)
+            && hive == RegistryHive.LocalMachine
+            && subKey == @"Software\Mixed", "parsed hklm hive");
+        AssertTrue(!NativeRegistry.TryParseFullPath(@"HKEY_FAKE\X", out hive, out subKey), "unknown root rejected");
+    }
+
+    private static void Win32ErrorTextIncludesCode()
+    {
+        AssertEqual(
+            "запись HKLM\\X (код 5: Отказано в доступе.)",
+            Win32ErrorText.Format("запись", @"HKLM\X", 5, "Отказано в доступе."),
+            "formatted error");
+        string described = Win32ErrorText.Describe(new Win32Exception(5));
+        AssertTrue(described.IndexOf("код 5", StringComparison.Ordinal) >= 0, "describe code");
+        AssertEqual("plain failure", Win32ErrorText.Describe(new InvalidOperationException("plain failure")), "describe plain");
+    }
+
+    private static void TrustedInstallerServiceStatesMap()
+    {
+        AssertEqual(TrustedInstallerServiceAction.Start, TrustedInstallerServiceLogic.Next(1), "stopped -> start");
+        AssertEqual(TrustedInstallerServiceAction.Wait, TrustedInstallerServiceLogic.Next(3), "stop pending -> wait");
+        AssertEqual(TrustedInstallerServiceAction.Wait, TrustedInstallerServiceLogic.Next(2), "start pending -> wait");
+        AssertEqual(TrustedInstallerServiceAction.Running, TrustedInstallerServiceLogic.Next(4), "running -> running");
     }
 
     private static void Cleanup(string path)

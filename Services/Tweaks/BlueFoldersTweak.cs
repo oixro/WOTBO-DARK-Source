@@ -513,7 +513,7 @@ namespace WOTBO.Services.Tweaks
                     context.Log.Error(
                         LogName,
                         "[TI] замена " + Path.GetFileName(target) + " — ошибка за "
-                        + swapWatch.ElapsedMilliseconds + " мс: " + exception.Message,
+                        + swapWatch.ElapsedMilliseconds + " мс: " + Win32ErrorText.Describe(exception),
                         exception);
                     throw;
                 }
@@ -578,7 +578,7 @@ namespace WOTBO.Services.Tweaks
                 context.Log.Error(
                     LogName,
                     "[TI] " + operation + " — ошибка за " + watch.ElapsedMilliseconds + " мс: "
-                    + exception.Message,
+                    + Win32ErrorText.Describe(exception),
                     exception);
                 throw;
             }
@@ -616,7 +616,8 @@ namespace WOTBO.Services.Tweaks
             }
             catch (Exception exception)
             {
-                context.Log.Warn(LogName, "не удалось удалить временный файл " + staged + ": " + exception.Message);
+                context.Log.Warn(LogName, "не удалось удалить временный файл " + staged + ": "
+                    + Win32ErrorText.Describe(exception));
             }
         }
 
@@ -662,11 +663,11 @@ namespace WOTBO.Services.Tweaks
                 context.Log.Error(
                     LogName,
                     "[TI] восстановление " + Path.GetFileName(target) + " — ошибка за "
-                    + watch.ElapsedMilliseconds + " мс: " + exception.Message,
+                    + watch.ElapsedMilliseconds + " мс: " + Win32ErrorText.Describe(exception),
                     exception);
                 throw new TweakApplyException(
                     "Оригинал остался в _bak: " + backup + ". Не удалось вернуть " + Path.GetFileName(target) +
-                    ": " + exception.Message,
+                    ": " + Win32ErrorText.Describe(exception),
                     exception);
             }
 
@@ -868,7 +869,7 @@ namespace WOTBO.Services.Tweaks
                     }
                     catch (Exception exception)
                     {
-                        context.Log.Debug(LogName, "иконка " + target + ": " + exception.Message);
+                        context.Log.Debug(LogName, "иконка " + target + ": " + Win32ErrorText.Describe(exception));
                     }
                 }
 

@@ -198,10 +198,23 @@ namespace WOTBO.Services.Registry
 
         public static bool IsCurrentUserKey(string keyPath)
         {
+            return string.Equals(GetRoot(keyPath), "HKEY_CURRENT_USER", StringComparison.OrdinalIgnoreCase);
+        }
+
+        public static bool IsMachineKey(string keyPath)
+        {
+            string root = GetRoot(keyPath);
+            return string.Equals(root, "HKEY_LOCAL_MACHINE", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(root, "HKEY_CLASSES_ROOT", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(root, "HKEY_USERS", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(root, "HKEY_CURRENT_CONFIG", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static string GetRoot(string keyPath)
+        {
             string normalized = NormalizeRoot(keyPath);
             int slash = normalized.IndexOf('\\');
-            string root = slash < 0 ? normalized : normalized.Substring(0, slash);
-            return string.Equals(root, "HKEY_CURRENT_USER", StringComparison.OrdinalIgnoreCase);
+            return slash < 0 ? normalized : normalized.Substring(0, slash);
         }
 
         private static RegValueOperation ParseValue(string line, int lineNumber, string sourceName)

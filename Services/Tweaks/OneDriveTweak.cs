@@ -137,7 +137,7 @@ namespace WOTBO.Services.Tweaks
                     context.Log.Error(
                         LogName,
                         "[TI] не удалось удалить " + setup + " за " + watch.ElapsedMilliseconds
-                        + " мс: " + exception.Message,
+                        + " мс: " + Win32ErrorText.Describe(exception),
                         exception);
                 }
             }
