@@ -334,7 +334,7 @@ namespace WOTBO
             this.checkBox_mtiititit.Name = "checkBox_mtiititit";
             this.checkBox_mtiititit.Size = new System.Drawing.Size(189, 17);
             this.checkBox_mtiititit.TabIndex = 6;
-            this.checkBox_mtiititit.Text = "Отключить защиты Spectre/Meltdown";
+            this.checkBox_mtiititit.Text = "Отключить защиту CPU от Spectre/Meltdown";
             this.toolTip1.SetToolTip(this.checkBox_mtiititit, resources.GetString("checkBox_mtiititit.ToolTip"));
             this.checkBox_mtiititit.UseVisualStyleBackColor = false;
             this.checkBox_mtiititit.CheckedChanged += new System.EventHandler(this.CheckBox_CheckedChanged);
@@ -362,7 +362,7 @@ namespace WOTBO
             this.checkBox_mpo.Name = "checkBox_mpo";
             this.checkBox_mpo.Size = new System.Drawing.Size(214, 17);
             this.checkBox_mpo.TabIndex = 3;
-            this.checkBox_mpo.Text = "Отключить MPO (Multi-Plane)";
+            this.checkBox_mpo.Text = "Отключить MPO (многослойные окна)";
             this.toolTip1.SetToolTip(this.checkBox_mpo, resources.GetString("checkBox_mpo.ToolTip"));
             this.checkBox_mpo.UseVisualStyleBackColor = false;
             this.checkBox_mpo.CheckedChanged += new System.EventHandler(this.CheckBox_CheckedChanged);
@@ -420,7 +420,7 @@ namespace WOTBO
             this.checkBox_dism.Size = new System.Drawing.Size(201, 17);
             this.checkBox_dism.TabIndex = 1;
             this.checkBox_dism.Tag = "dism";
-            this.checkBox_dism.Text = "Отключить резервное хранилище";
+            this.checkBox_dism.Text = "Отключить резерв Windows (Reserved Storage)";
             this.toolTip1.SetToolTip(this.checkBox_dism, "Отключить зарезервированное место под обновления Windows\r\n(Занимает примерно 7 ГБ" +
         ")");
             this.checkBox_dism.UseVisualStyleBackColor = false;
@@ -557,7 +557,7 @@ namespace WOTBO
             this.checkBox_compactos.Size = new System.Drawing.Size(102, 17);
             this.checkBox_compactos.TabIndex = 9;
             this.checkBox_compactos.Tag = "";
-            this.checkBox_compactos.Text = "Сжать систему (CompactOS)";
+            this.checkBox_compactos.Text = "Сжать системные файлы (CompactOS)";
             this.toolTip1.SetToolTip(this.checkBox_compactos, "Сжимает системные файлы Windows для экономии места");
             this.checkBox_compactos.UseVisualStyleBackColor = false;
             this.checkBox_compactos.CheckedChanged += new System.EventHandler(this.CheckBox_CheckedChanged);
@@ -829,7 +829,7 @@ namespace WOTBO
             this.checkBox_hdcp.Size = new System.Drawing.Size(115, 17);
             this.checkBox_hdcp.TabIndex = 2;
             this.checkBox_hdcp.Tag = "";
-            this.checkBox_hdcp.Text = "Отключить HDCP";
+            this.checkBox_hdcp.Text = "Отключить защиту видео (HDCP)";
             this.toolTip1.SetToolTip(this.checkBox_hdcp, "Отключает технологию защиты медиаконтента, предназначенную для предотвращения нез" +
         "аконного копирования видеосигнала.");
             this.checkBox_hdcp.UseVisualStyleBackColor = false;
@@ -889,7 +889,7 @@ namespace WOTBO
             this.checkBox_pro_11.Size = new System.Drawing.Size(199, 17);
             this.checkBox_pro_11.TabIndex = 21;
             this.checkBox_pro_11.Tag = "";
-            this.checkBox_pro_11.Text = "Квант времени CPU";
+            this.checkBox_pro_11.Text = "Приоритет активной программы (CPU)";
             this.toolTip1.SetToolTip(this.checkBox_pro_11, "Параметр позволяющей настраивать количество времени, \r\nвыделяемых фоновым и актив" +
         "ным процессам.");
             this.checkBox_pro_11.UseVisualStyleBackColor = true;
@@ -904,7 +904,7 @@ namespace WOTBO
             this.checkBox_CSRSS.Size = new System.Drawing.Size(190, 17);
             this.checkBox_CSRSS.TabIndex = 19;
             this.checkBox_CSRSS.Tag = "";
-            this.checkBox_CSRSS.Text = "Повысить приоритет csrss.exe";
+            this.checkBox_CSRSS.Text = "Повысить приоритет подсистемы окон";
             this.toolTip1.SetToolTip(this.checkBox_CSRSS, "Задает высокий приоритет компоненту Windows, который управляет большинством графи" +
         "ческих инструкций в системе.");
             this.checkBox_CSRSS.UseVisualStyleBackColor = true;
@@ -947,7 +947,7 @@ namespace WOTBO
             this.checkBox_dwm.Size = new System.Drawing.Size(172, 17);
             this.checkBox_dwm.TabIndex = 3;
             this.checkBox_dwm.Tag = "";
-            this.checkBox_dwm.Text = "Понизить приоритет dwm.exe";
+            this.checkBox_dwm.Text = "Понизить приоритет анимации окон (DWM)";
             this.toolTip1.SetToolTip(this.checkBox_dwm, resources.GetString("checkBox_dwm.ToolTip"));
             this.checkBox_dwm.UseVisualStyleBackColor = true;
             this.checkBox_dwm.CheckedChanged += new System.EventHandler(this.CheckBox_CheckedChanged);
@@ -962,7 +962,7 @@ namespace WOTBO
             this.checkBox_tolerate.Size = new System.Drawing.Size(221, 17);
             this.checkBox_tolerate.TabIndex = 11;
             this.checkBox_tolerate.Tag = "";
-            this.checkBox_tolerate.Text = "Настроить допуск DPC/ISR";
+            this.checkBox_tolerate.Text = "Ускорить обработку прерываний (DPC/ISR)";
             this.toolTip1.SetToolTip(this.checkBox_tolerate, "Эти настройки реестра предназначены для улучшения обработки системой DPC, ISR \r\nз" +
         "а счет снижения терпимости к высоким задержкам.\r\nЧто приводит к улучшению отзывч" +
         "ивости мыши и системы в целом.");
@@ -979,7 +979,7 @@ namespace WOTBO
             this.checkBox_dwninput.Size = new System.Drawing.Size(142, 17);
             this.checkBox_dwninput.TabIndex = 11;
             this.checkBox_dwninput.Tag = "";
-            this.checkBox_dwninput.Text = "Отключить ввод через DWM";
+            this.checkBox_dwninput.Text = "Ввод мыши и клавиатуры напрямую";
             this.toolTip1.SetToolTip(this.checkBox_dwninput, "Вносит настройки в диспетчере окон Windows (DWM)\r\nПоложительно влияет на движения" +
         " мыши, делая их более отзывчивыми.\r\n");
             this.checkBox_dwninput.UseVisualStyleBackColor = false;
@@ -2214,7 +2214,7 @@ namespace WOTBO
             this.checkBox_mmcss.Size = new System.Drawing.Size(220, 17);
             this.checkBox_mmcss.TabIndex = 41;
             this.checkBox_mmcss.Tag = "";
-            this.checkBox_mmcss.Text = "Приоритет мультимедиа (MMCSS)";
+            this.checkBox_mmcss.Text = "Приоритет звука и видео (MMCSS)";
             this.toolTip1.SetToolTip(this.checkBox_mmcss, "Мультимедиа-потоки получают приоритет (SystemResponsiveness=0), сетевое ограничение снимается (NetworkThrottlingIndex).");
             this.checkBox_mmcss.UseVisualStyleBackColor = true;
             this.checkBox_mmcss.CheckedChanged += new System.EventHandler(this.CheckBox_CheckedChanged);
@@ -2348,7 +2348,7 @@ namespace WOTBO
             this.checkBox_nagle.Size = new System.Drawing.Size(220, 17);
             this.checkBox_nagle.TabIndex = 50;
             this.checkBox_nagle.Tag = "";
-            this.checkBox_nagle.Text = "Отключить алгоритм Nagle";
+            this.checkBox_nagle.Text = "Отключить задержку отправки пакетов (Nagle)";
             this.toolTip1.SetToolTip(this.checkBox_nagle, "TcpAckFrequency и TCPNoDelay для всех активных адаптеров. На слабых каналах может снизить скорость.");
             this.checkBox_nagle.UseVisualStyleBackColor = true;
             this.checkBox_nagle.CheckedChanged += new System.EventHandler(this.CheckBox_CheckedChanged);
@@ -2548,7 +2548,7 @@ namespace WOTBO
             this.checkBox_nvecc.Size = new System.Drawing.Size(220, 17);
             this.checkBox_nvecc.TabIndex = 54;
             this.checkBox_nvecc.Tag = "";
-            this.checkBox_nvecc.Text = "ECC и скрабберы NVIDIA";
+            this.checkBox_nvecc.Text = "Отключить ECC памяти NVIDIA";
             this.toolTip1.SetToolTip(this.checkBox_nvecc, "Отключает ECC, коррекцию ошибок и фоновые скрабберы памяти. Имеет смысл для карт с ECC (Quadro / RTX Pro); на GeForce почти без эффекта.");
             this.checkBox_nvecc.UseVisualStyleBackColor = true;
             this.checkBox_nvecc.CheckedChanged += new System.EventHandler(this.CheckBox_CheckedChanged);
@@ -2623,7 +2623,7 @@ namespace WOTBO
             this.checkBox_ipilatency.Size = new System.Drawing.Size(220, 17);
             this.checkBox_ipilatency.TabIndex = 58;
             this.checkBox_ipilatency.Tag = "";
-            this.checkBox_ipilatency.Text = "Отключить задержку IPI";
+            this.checkBox_ipilatency.Text = "Ускорить обмен между ядрами CPU (IPI)";
             this.toolTip1.SetToolTip(this.checkBox_ipilatency, "IpiLastClockOwnerDisable — убирает лишнюю задержку при обработке прерываний таймера.");
             this.checkBox_ipilatency.UseVisualStyleBackColor = true;
             this.checkBox_ipilatency.CheckedChanged += new System.EventHandler(this.CheckBox_CheckedChanged);
@@ -2648,7 +2648,7 @@ namespace WOTBO
             this.checkBox_sleepstudy.Size = new System.Drawing.Size(220, 17);
             this.checkBox_sleepstudy.TabIndex = 60;
             this.checkBox_sleepstudy.Tag = "";
-            this.checkBox_sleepstudy.Text = "Отключить SleepStudy";
+            this.checkBox_sleepstudy.Text = "Отключить статистику сна (SleepStudy)";
             this.toolTip1.SetToolTip(this.checkBox_sleepstudy, "Отключает сбор статистики сна (SleepStudy) и фоновое сканирование простоя.");
             this.checkBox_sleepstudy.UseVisualStyleBackColor = true;
             this.checkBox_sleepstudy.CheckedChanged += new System.EventHandler(this.CheckBox_CheckedChanged);
@@ -2673,7 +2673,7 @@ namespace WOTBO
             this.checkBox_vbs.Size = new System.Drawing.Size(220, 17);
             this.checkBox_vbs.TabIndex = 62;
             this.checkBox_vbs.Tag = "";
-            this.checkBox_vbs.Text = "Отключить VBS/HVCI и гипервизор";
+            this.checkBox_vbs.Text = "Отключить виртуализацию безопасности (VBS)";
             this.toolTip1.SetToolTip(this.checkBox_vbs, "VBS/HVCI и запуск гипервизора: может снизить накладные расходы, но отключает Hyper-V, WSL2, Docker, Windows Sandbox, эмуляторы Android и ослабляет защиту ядра. Совместимость с античитами проверьте отдельно. Нужна перезагрузка.");
             this.checkBox_vbs.UseVisualStyleBackColor = true;
             this.checkBox_vbs.CheckedChanged += new System.EventHandler(this.CheckBox_CheckedChanged);
