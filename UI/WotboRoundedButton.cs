@@ -18,6 +18,9 @@ namespace WOTBO.UI
         private bool _hover;
         private bool _pressed;
 
+        /// <summary>true — основная (акцентная) кнопка, false — второстепенная.</summary>
+        public bool Primary { get; set; } = true;
+
         public WotboRoundedButton()
         {
             SetStyle(
@@ -95,14 +98,20 @@ namespace WOTBO.UI
             }
 
             ThemePalette palette = AppTheme.Palette;
-            Color baseTop = LogTheme.Blend(palette.ActionTextColor, palette.ActionBackColor, 0.06f);
-            Color hoverTop = LogTheme.Blend(palette.ActionTextColor, palette.ActionHoverColor, 0.06f);
-            Color pressedBottom = LogTheme.Blend(palette.ActionBackColor, palette.ActionPressedColor, 0.35f);
-            Color hoverBorder = LogTheme.Blend(palette.ActionTextColor, palette.ActionBorderColor, 0.12f);
-            Color pressedBorder = LogTheme.Blend(palette.ActionBorderColor, palette.ActionPressedColor, 0.55f);
-            Color disabledTop = LogTheme.Blend(palette.ActionBackColor, palette.WindowBackColor, 0.55f);
-            Color disabledBottom = LogTheme.Blend(palette.ActionBackColor, palette.WindowBackColor, 0.45f);
-            Color disabledBorder = LogTheme.Blend(palette.ActionBorderColor, palette.WindowBackColor, 0.5f);
+            Color normalBack = Primary ? palette.ActionBackColor : palette.SecondaryBackColor;
+            Color normalHover = Primary ? palette.ActionHoverColor : palette.SecondaryHoverColor;
+            Color normalPressed = Primary ? palette.ActionPressedColor : palette.SecondaryPressedColor;
+            Color normalBorder = Primary ? palette.ActionBorderColor : palette.SecondaryBorderColor;
+            Color normalText = Primary ? palette.ActionTextColor : palette.SecondaryTextColor;
+
+            Color baseTop = LogTheme.Blend(normalText, normalBack, 0.06f);
+            Color hoverTop = LogTheme.Blend(normalText, normalHover, 0.06f);
+            Color pressedBottom = LogTheme.Blend(normalBack, normalPressed, 0.35f);
+            Color hoverBorder = LogTheme.Blend(normalText, normalBorder, 0.12f);
+            Color pressedBorder = LogTheme.Blend(normalBorder, normalPressed, 0.55f);
+            Color disabledTop = LogTheme.Blend(normalBack, palette.WindowBackColor, 0.55f);
+            Color disabledBottom = LogTheme.Blend(normalBack, palette.WindowBackColor, 0.45f);
+            Color disabledBorder = LogTheme.Blend(normalBorder, palette.WindowBackColor, 0.5f);
 
             Color top;
             Color bottom;
@@ -117,24 +126,24 @@ namespace WOTBO.UI
             }
             else if (_pressed)
             {
-                top = palette.ActionPressedColor;
+                top = normalPressed;
                 bottom = pressedBottom;
                 border = pressedBorder;
-                text = palette.ActionTextColor;
+                text = normalText;
             }
             else if (_hover)
             {
                 top = hoverTop;
-                bottom = palette.ActionHoverColor;
+                bottom = normalHover;
                 border = hoverBorder;
-                text = palette.ActionTextColor;
+                text = normalText;
             }
             else
             {
                 top = baseTop;
-                bottom = palette.ActionBackColor;
-                border = palette.ActionBorderColor;
-                text = palette.ActionTextColor;
+                bottom = normalBack;
+                border = normalBorder;
+                text = normalText;
             }
 
             float stroke = Math.Max(1f, scale);

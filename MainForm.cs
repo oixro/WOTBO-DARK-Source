@@ -338,6 +338,9 @@ namespace WOTBO
             toolTip1.AutoPopDelay = 20000;
             toolTip1.InitialDelay = 650;
             toolTip1.ReshowDelay = 250;
+            toolTip1.SetToolTip(
+                label_msimode,
+                "Открыть MSI_util_v3 и подсказку по настройке режима MSI");
 
             // Пользовательский масштаб интерфейса из настроек. Дизайнерские
             // контролы и шрифты масштабируются один раз здесь, до расчёта

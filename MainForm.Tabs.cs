@@ -234,15 +234,15 @@ namespace WOTBO
 
         private Button CreateFlatButton(Panel panel, string text, int left, int top, int width, bool primary = false)
         {
-            var button = new Button
+            var button = new WotboRoundedButton
             {
                 Anchor = AnchorStyles.Bottom | AnchorStyles.Left,
                 Location = new Point(left, top),
+                Primary = primary,
                 Size = new Size(Dpi.Px(width), Dpi.Px(23)),
                 TabStop = false,
                 Text = text,
             };
-            LogTheme.StyleActionButton(button, primary);
             return button;
         }
 

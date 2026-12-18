@@ -331,9 +331,6 @@
     <Compile Include="MsiModeForm.cs">
       <SubType>Form</SubType>
     </Compile>
-    <Compile Include="MsiModeForm.Designer.cs">
-      <DependentUpon>MsiModeForm.cs</DependentUpon>
-    </Compile>
     <Compile Include="ShadowForm.cs">
       <SubType>Form</SubType>
     </Compile>
@@ -348,14 +345,8 @@
     <Compile Include="Win32PriorityForm.cs">
       <SubType>Form</SubType>
     </Compile>
-    <Compile Include="Win32PriorityForm.Designer.cs">
-      <DependentUpon>Win32PriorityForm.cs</DependentUpon>
-    </Compile>
     <EmbeddedResource Include="MainForm.resx">
       <DependentUpon>MainForm.cs</DependentUpon>
-    </EmbeddedResource>
-    <EmbeddedResource Include="MsiModeForm.resx">
-      <DependentUpon>MsiModeForm.cs</DependentUpon>
     </EmbeddedResource>
     <EmbeddedResource Include="ShadowForm.resx">
       <DependentUpon>ShadowForm.cs</DependentUpon>
@@ -364,9 +355,6 @@
       <Generator>ResXFileCodeGenerator</Generator>
       <SubType>Designer</SubType>
       <LastGenOutput>Resources.Designer.cs</LastGenOutput>
-    </EmbeddedResource>
-    <EmbeddedResource Include="Win32PriorityForm.resx">
-      <DependentUpon>Win32PriorityForm.cs</DependentUpon>
     </EmbeddedResource>
     <None Include="app.manifest" />
     <None Include="Properties\Settings.settings">
