@@ -139,8 +139,8 @@ namespace WOTBO
         private NavIndicator navIndicator;
         private Label _activeNavLabel;
 
-        private static readonly Color NavActiveColor = Color.White;
-        private static readonly Color NavInactiveColor = LogTheme.TextColor;
+        private static Color NavActiveColor { get { return LogTheme.NavActiveColor; } }
+        private static Color NavInactiveColor { get { return LogTheme.NavInactiveColor; } }
 
         /// <summary>
         /// Подсветка текущего раздела: активный пункт белый, под ним

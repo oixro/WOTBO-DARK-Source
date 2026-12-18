@@ -21,9 +21,6 @@ namespace WOTBO.UI
         private const float ActiveAlpha = 1f;
         private const int HoldMs = 520;
 
-        private static readonly Color ThumbColor = Color.FromArgb(68, 84, 100);
-        private static readonly Color ThumbHoverColor = Color.FromArgb(94, 116, 137);
-
         private readonly Timer _timer;
         private readonly Stopwatch _clock = new Stopwatch();
         private readonly Stopwatch _holdClock = new Stopwatch();
@@ -176,7 +173,8 @@ namespace WOTBO.UI
             int alpha = (int)Math.Round(255 * Math.Min(1f, _alpha));
             var bounds = new Rectangle(0, 0, Width - 1, Height - 1);
             float radius = Math.Min(Width, Height) / 2f;
-            Color color = _hover ? ThumbHoverColor : ThumbColor;
+            ThemePalette palette = AppTheme.Palette;
+            Color color = _hover ? palette.ScrollThumbHoverColor : palette.ScrollThumbColor;
 
             using (GraphicsPath path = Rounded(bounds, radius))
             using (var brush = new SolidBrush(Color.FromArgb(alpha, color)))

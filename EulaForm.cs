@@ -29,18 +29,20 @@ namespace WOTBO
 
         private void Theme()
         {
-            BackColor = Color.FromArgb(35, 44, 55);
+            BackColor = LogTheme.WindowBackColor;
+            ForeColor = LogTheme.TextColor;
 
             // Шапка занимает ровно 36 px — как у главного окна.
-            float split = ClientSize.Height > 0 ? 36f / ClientSize.Height : 0.106f;
-            FormPainter.Apply(this, Color.FromArgb(44, 57, 67), Color.FromArgb(35, 44, 55), split);
+            FormPainter.HeaderHeight = Dpi.Scale(this, 36);
+            FormPainter.ApplyThemed(this);
 
             Font = Dpi.CreateFont("Tahoma", 8.25f, FontStyle.Regular, GraphicsUnit.Point);
             label1.Font = Font;
             label1.BackColor = Color.Transparent;
-            label1.ForeColor = Color.White;
+            label1.ForeColor = LogTheme.TextColor;
 
-            LabelHead.Font = Font;
+            LabelHead.Font = LogTheme.SmallBoldFont();
+            LabelHead.ForeColor = LogTheme.HeaderTextColor;
             LabelHead.BackColor = Color.Transparent;
 
             if (Icon != null)
@@ -60,14 +62,7 @@ namespace WOTBO
 
         private static void StyleButton(Button button)
         {
-            button.FlatStyle = FlatStyle.Flat;
-            button.FlatAppearance.BorderSize = 1;
-            button.FlatAppearance.BorderColor = Color.FromArgb(120, 137, 150);
-            button.FlatAppearance.MouseOverBackColor = Color.FromArgb(39, 52, 59);
-            button.FlatAppearance.MouseDownBackColor = Color.FromArgb(33, 46, 52);
-            button.BackColor = Color.FromArgb(44, 57, 67);
-            button.ForeColor = Color.White;
-            button.UseVisualStyleBackColor = false;
+            LogTheme.StyleActionButton(button, false);
         }
 
         int k = 0;

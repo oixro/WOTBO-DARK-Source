@@ -15,23 +15,6 @@ namespace WOTBO.UI
     {
         private const float CornerRadiusDip = 4f;
 
-        private static readonly Color BaseTopColor =
-            LogTheme.Blend(LogTheme.ActionTextColor, LogTheme.ActionBackColor, 0.06f);
-        private static readonly Color HoverTopColor =
-            LogTheme.Blend(LogTheme.ActionTextColor, LogTheme.ActionHoverColor, 0.06f);
-        private static readonly Color PressedBottomColor =
-            LogTheme.Blend(LogTheme.ActionBackColor, LogTheme.ActionPressedColor, 0.35f);
-        private static readonly Color HoverBorderColor =
-            LogTheme.Blend(LogTheme.ActionTextColor, LogTheme.ActionBorderColor, 0.12f);
-        private static readonly Color PressedBorderColor =
-            LogTheme.Blend(LogTheme.ActionBorderColor, LogTheme.ActionPressedColor, 0.55f);
-        private static readonly Color DisabledTopColor =
-            LogTheme.Blend(LogTheme.ActionBackColor, LogTheme.WindowBackColor, 0.55f);
-        private static readonly Color DisabledBottomColor =
-            LogTheme.Blend(LogTheme.ActionBackColor, LogTheme.WindowBackColor, 0.45f);
-        private static readonly Color DisabledBorderColor =
-            LogTheme.Blend(LogTheme.ActionBorderColor, LogTheme.WindowBackColor, 0.5f);
-
         private bool _hover;
         private bool _pressed;
 
@@ -111,37 +94,47 @@ namespace WOTBO.UI
                 scale = 1f;
             }
 
+            ThemePalette palette = AppTheme.Palette;
+            Color baseTop = LogTheme.Blend(palette.ActionTextColor, palette.ActionBackColor, 0.06f);
+            Color hoverTop = LogTheme.Blend(palette.ActionTextColor, palette.ActionHoverColor, 0.06f);
+            Color pressedBottom = LogTheme.Blend(palette.ActionBackColor, palette.ActionPressedColor, 0.35f);
+            Color hoverBorder = LogTheme.Blend(palette.ActionTextColor, palette.ActionBorderColor, 0.12f);
+            Color pressedBorder = LogTheme.Blend(palette.ActionBorderColor, palette.ActionPressedColor, 0.55f);
+            Color disabledTop = LogTheme.Blend(palette.ActionBackColor, palette.WindowBackColor, 0.55f);
+            Color disabledBottom = LogTheme.Blend(palette.ActionBackColor, palette.WindowBackColor, 0.45f);
+            Color disabledBorder = LogTheme.Blend(palette.ActionBorderColor, palette.WindowBackColor, 0.5f);
+
             Color top;
             Color bottom;
             Color border;
             Color text;
             if (!Enabled)
             {
-                top = DisabledTopColor;
-                bottom = DisabledBottomColor;
-                border = DisabledBorderColor;
-                text = LogTheme.MutedColor;
+                top = disabledTop;
+                bottom = disabledBottom;
+                border = disabledBorder;
+                text = palette.MutedColor;
             }
             else if (_pressed)
             {
-                top = LogTheme.ActionPressedColor;
-                bottom = PressedBottomColor;
-                border = PressedBorderColor;
-                text = LogTheme.ActionTextColor;
+                top = palette.ActionPressedColor;
+                bottom = pressedBottom;
+                border = pressedBorder;
+                text = palette.ActionTextColor;
             }
             else if (_hover)
             {
-                top = HoverTopColor;
-                bottom = LogTheme.ActionHoverColor;
-                border = HoverBorderColor;
-                text = LogTheme.ActionTextColor;
+                top = hoverTop;
+                bottom = palette.ActionHoverColor;
+                border = hoverBorder;
+                text = palette.ActionTextColor;
             }
             else
             {
-                top = BaseTopColor;
-                bottom = LogTheme.ActionBackColor;
-                border = LogTheme.ActionBorderColor;
-                text = LogTheme.ActionTextColor;
+                top = baseTop;
+                bottom = palette.ActionBackColor;
+                border = palette.ActionBorderColor;
+                text = palette.ActionTextColor;
             }
 
             float stroke = Math.Max(1f, scale);

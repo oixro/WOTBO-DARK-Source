@@ -47,7 +47,7 @@ namespace WOTBO.UI
             {
                 AutoSize = false,
                 BackColor = Color.Transparent,
-                ForeColor = Color.White,
+                ForeColor = LogTheme.HeaderTextColor,
                 Font = LogTheme.TitleFont(),
                 Text = title ?? string.Empty,
                 TextAlign = ContentAlignment.MiddleLeft,

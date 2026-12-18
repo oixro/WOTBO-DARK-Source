@@ -123,6 +123,26 @@ namespace WOTBO.App
         }
 
         /// <summary>
+        /// Светлая тема интерфейса «Дневной». По умолчанию выключена —
+        /// тёмная тема, как раньше.
+        /// </summary>
+        public static bool LightTheme
+        {
+            get
+            {
+                return ReadBool(WOTBO.Services.Registry.RegistryPaths.LightTheme, false);
+            }
+            set
+            {
+                AppServices.Registry.WriteValue(
+                    RegistryHive.CurrentUser,
+                    RootPath,
+                    WOTBO.Services.Registry.RegistryPaths.LightTheme,
+                    value ? 1 : 0);
+            }
+        }
+
+        /// <summary>
         /// Пользователь переключился на beta-канал (обновление из master).
         /// По умолчанию выключено.
         /// </summary>

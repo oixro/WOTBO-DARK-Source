@@ -1,0 +1,366 @@
+using System.Drawing;
+
+namespace WOTBO.UI
+{
+    /// <summary>
+    /// Палитра интерфейса WOTBO. Два готовых набора — тёмный (как было)
+    /// и светлый «Дневной»; переключаются без перезапуска через <see cref="AppTheme"/>.
+    /// </summary>
+    internal sealed class ThemePalette
+    {
+        // --- базовые цвета окон ---
+        public Color WindowBackColor { get; set; }
+        public Color HeaderTopColor { get; set; }
+        public Color HeaderBottomColor { get; set; }
+        public Color HeaderBorderColor { get; set; }
+        public Color HeaderTextColor { get; set; }
+        public Color HeadingColor { get; set; }
+        public Color TextColor { get; set; }
+        public Color MutedColor { get; set; }
+        public Color SuccessColor { get; set; }
+        public Color WarnColor { get; set; }
+        public Color ErrorColor { get; set; }
+        public Color ErrorTextColor { get; set; }
+        public Color InfoColor { get; set; }
+        public Color LinkHoverColor { get; set; }
+        public Color InputBackColor { get; set; }
+        public Color FieldBorderColor { get; set; }
+
+        // --- кнопки ---
+        public Color ActionBackColor { get; set; }
+        public Color ActionHoverColor { get; set; }
+        public Color ActionPressedColor { get; set; }
+        public Color ActionBorderColor { get; set; }
+        public Color ActionTextColor { get; set; }
+        public Color SecondaryBackColor { get; set; }
+        public Color SecondaryHoverColor { get; set; }
+        public Color SecondaryPressedColor { get; set; }
+        public Color SecondaryBorderColor { get; set; }
+        public Color SecondaryTextColor { get; set; }
+        public Color ToggleBackColor { get; set; }
+        public Color ToggleHoverColor { get; set; }
+        public Color TogglePressedColor { get; set; }
+        public Color ToggleBorderColor { get; set; }
+        public Color ToggleTextColor { get; set; }
+
+        // --- навигация ---
+        public Color NavActiveColor { get; set; }
+        public Color NavInactiveColor { get; set; }
+        public Color NavHoverColor { get; set; }
+
+        // --- кнопки шапки ---
+        public Color CloseIconColor { get; set; }
+        public Color CloseDisabledIconColor { get; set; }
+        public Color CloseHoverColor { get; set; }
+        public Color ClosePressedColor { get; set; }
+        public Color HeaderButtonHoverBack { get; set; }
+        public Color HeaderButtonHoverIcon { get; set; }
+
+        // --- чекбоксы ---
+        public Color CheckUncheckedTop { get; set; }
+        public Color CheckUncheckedBottom { get; set; }
+        public Color CheckUncheckedHoverTop { get; set; }
+        public Color CheckUncheckedHoverBottom { get; set; }
+        public Color CheckUncheckedBorder { get; set; }
+        public Color CheckUncheckedDisabledTop { get; set; }
+        public Color CheckUncheckedDisabledBottom { get; set; }
+        public Color CheckUncheckedDisabledBorder { get; set; }
+        public Color CheckCheckedTop { get; set; }
+        public Color CheckCheckedBottom { get; set; }
+        public Color CheckCheckedHoverTop { get; set; }
+        public Color CheckCheckedHoverBottom { get; set; }
+        public Color CheckCheckedDisabledTop { get; set; }
+        public Color CheckCheckedDisabledBottom { get; set; }
+        public Color CheckCheckedDisabledBorder { get; set; }
+        public Color CheckCheckedDisabledTick { get; set; }
+        public Color CheckAccent { get; set; }
+        public Color CheckDisabledText { get; set; }
+
+        // --- стрелка отката ---
+        public Color ArrowIconColor { get; set; }
+        public Color ArrowAccentColor { get; set; }
+        public Color ArrowDisabledColor { get; set; }
+        public Color ArrowHoverBackColor { get; set; }
+        public int ArrowHoverAlpha { get; set; }
+
+        // --- полосы прокрутки ---
+        public Color ScrollThumbColor { get; set; }
+        public Color ScrollThumbHoverColor { get; set; }
+        public Color ScrollTrackColor { get; set; }
+
+        // --- ползунок ---
+        public Color TrackLineColor { get; set; }
+        public Color TrackActiveColor { get; set; }
+        public Color TrackThumbFill { get; set; }
+        public Color TrackThumbBorder { get; set; }
+        public Color TrackFocusColor { get; set; }
+
+        // --- подсказки ---
+        public Color TipBackColor { get; set; }
+        public Color TipTextColor { get; set; }
+        public Color TipBorderColor { get; set; }
+
+        // --- журнал ---
+        public Color LogBackgroundColor { get; set; }
+        public Color LogHeaderTextColor { get; set; }
+        public Color LogHeaderLineColor { get; set; }
+        public Color LogTimeColor { get; set; }
+        public Color LogCategoryColor { get; set; }
+        public Color LogSelectedColor { get; set; }
+        public Color LogHoverColor { get; set; }
+        public Color LogChipBackColor { get; set; }
+        public Color LogChipActiveBackColor { get; set; }
+        public Color LogChipBorderColor { get; set; }
+        public Color LogChipHoverColor { get; set; }
+        public Color LogSearchBackColor { get; set; }
+        public Color LogLatestBackColor { get; set; }
+        public Color LogLatestBorderColor { get; set; }
+        public Color LogChipAllColor { get; set; }
+        public Color LogLevelErrorColor { get; set; }
+        public Color LogLevelWarnColor { get; set; }
+        public Color LogLevelInfoColor { get; set; }
+        public Color LogLevelDebugColor { get; set; }
+        public Color LogLevelTraceColor { get; set; }
+        public Color LogPlainLevelColor { get; set; }
+        public Color LogMessagePlainColor { get; set; }
+        public Color LogMessageErrorColor { get; set; }
+        public Color LogMessageWarnColor { get; set; }
+        public Color LogMessageInfoColor { get; set; }
+        public Color LogMessageDebugColor { get; set; }
+        public Color LogMessageTraceColor { get; set; }
+
+        public static ThemePalette CreateDark()
+        {
+            return new ThemePalette
+            {
+                WindowBackColor = Color.FromArgb(24, 30, 36),
+                HeaderTopColor = Color.FromArgb(44, 57, 67),
+                HeaderBottomColor = Color.FromArgb(35, 44, 55),
+                HeaderBorderColor = Color.FromArgb(17, 22, 28),
+                HeaderTextColor = Color.White,
+                HeadingColor = Color.White,
+                TextColor = Color.FromArgb(215, 223, 231),
+                MutedColor = Color.FromArgb(125, 139, 152),
+                SuccessColor = Color.FromArgb(123, 200, 147),
+                WarnColor = Color.FromArgb(240, 180, 90),
+                ErrorColor = Color.FromArgb(255, 120, 120),
+                ErrorTextColor = Color.FromArgb(235, 158, 158),
+                InfoColor = Color.FromArgb(121, 192, 255),
+                LinkHoverColor = Color.White,
+                InputBackColor = Color.FromArgb(16, 21, 26),
+                FieldBorderColor = Color.FromArgb(48, 59, 70),
+
+                ActionBackColor = Color.FromArgb(42, 59, 77),
+                ActionHoverColor = Color.FromArgb(52, 73, 94),
+                ActionPressedColor = Color.FromArgb(33, 47, 62),
+                ActionBorderColor = Color.FromArgb(62, 86, 110),
+                ActionTextColor = Color.FromArgb(230, 238, 246),
+                SecondaryBackColor = Color.FromArgb(35, 44, 55),
+                SecondaryHoverColor = Color.FromArgb(44, 57, 67),
+                SecondaryPressedColor = Color.FromArgb(30, 38, 46),
+                SecondaryBorderColor = Color.FromArgb(48, 59, 70),
+                SecondaryTextColor = Color.FromArgb(230, 238, 246),
+                ToggleBackColor = Color.FromArgb(52, 78, 104),
+                ToggleHoverColor = Color.FromArgb(64, 95, 126),
+                TogglePressedColor = Color.FromArgb(44, 67, 89),
+                ToggleBorderColor = Color.FromArgb(91, 127, 160),
+                ToggleTextColor = Color.White,
+
+                NavActiveColor = Color.White,
+                NavInactiveColor = Color.FromArgb(215, 223, 231),
+                NavHoverColor = Color.White,
+
+                CloseIconColor = Color.FromArgb(205, 215, 225),
+                CloseDisabledIconColor = Color.FromArgb(95, 108, 120),
+                CloseHoverColor = Color.FromArgb(180, 70, 70),
+                ClosePressedColor = Color.FromArgb(150, 52, 52),
+                HeaderButtonHoverBack = Color.FromArgb(26, 255, 255, 255),
+                HeaderButtonHoverIcon = Color.White,
+
+                CheckUncheckedTop = Color.FromArgb(46, 60, 73),
+                CheckUncheckedBottom = Color.FromArgb(29, 38, 48),
+                CheckUncheckedHoverTop = Color.FromArgb(53, 71, 88),
+                CheckUncheckedHoverBottom = Color.FromArgb(34, 45, 56),
+                CheckUncheckedBorder = Color.FromArgb(78, 99, 119),
+                CheckUncheckedDisabledTop = Color.FromArgb(36, 46, 56),
+                CheckUncheckedDisabledBottom = Color.FromArgb(27, 35, 43),
+                CheckUncheckedDisabledBorder = Color.FromArgb(53, 65, 77),
+                CheckCheckedTop = Color.FromArgb(76, 147, 207),
+                CheckCheckedBottom = Color.FromArgb(44, 99, 150),
+                CheckCheckedHoverTop = Color.FromArgb(90, 162, 221),
+                CheckCheckedHoverBottom = Color.FromArgb(50, 114, 169),
+                CheckCheckedDisabledTop = Color.FromArgb(69, 85, 102),
+                CheckCheckedDisabledBottom = Color.FromArgb(52, 63, 75),
+                CheckCheckedDisabledBorder = Color.FromArgb(77, 93, 110),
+                CheckCheckedDisabledTick = Color.FromArgb(139, 153, 167),
+                CheckAccent = Color.FromArgb(121, 192, 255),
+                CheckDisabledText = Color.FromArgb(125, 139, 152),
+
+                ArrowIconColor = Color.FromArgb(219, 228, 236),
+                ArrowAccentColor = Color.FromArgb(121, 192, 255),
+                ArrowDisabledColor = Color.FromArgb(219, 228, 236),
+                ArrowHoverBackColor = Color.FromArgb(121, 192, 255),
+                ArrowHoverAlpha = 36,
+
+                ScrollThumbColor = Color.FromArgb(68, 84, 100),
+                ScrollThumbHoverColor = Color.FromArgb(94, 116, 137),
+                ScrollTrackColor = Color.FromArgb(24, 30, 37),
+
+                TrackLineColor = Color.FromArgb(66, 82, 98),
+                TrackActiveColor = Color.FromArgb(91, 127, 160),
+                TrackThumbFill = Color.FromArgb(230, 238, 246),
+                TrackThumbBorder = Color.FromArgb(91, 127, 160),
+                TrackFocusColor = Color.FromArgb(121, 192, 255),
+
+                TipBackColor = Color.FromArgb(24, 32, 42),
+                TipTextColor = Color.FromArgb(230, 237, 245),
+                TipBorderColor = Color.FromArgb(91, 127, 160),
+
+                LogBackgroundColor = Color.FromArgb(16, 20, 25),
+                LogHeaderTextColor = Color.FromArgb(125, 139, 152),
+                LogHeaderLineColor = Color.FromArgb(43, 54, 65),
+                LogTimeColor = Color.FromArgb(112, 126, 140),
+                LogCategoryColor = Color.FromArgb(166, 179, 191),
+                LogSelectedColor = Color.FromArgb(43, 62, 82),
+                LogHoverColor = Color.FromArgb(27, 35, 44),
+                LogChipBackColor = Color.FromArgb(30, 38, 46),
+                LogChipActiveBackColor = Color.FromArgb(43, 62, 82),
+                LogChipBorderColor = Color.FromArgb(48, 59, 70),
+                LogChipHoverColor = Color.FromArgb(37, 48, 60),
+                LogSearchBackColor = Color.FromArgb(16, 21, 26),
+                LogLatestBackColor = Color.FromArgb(52, 78, 104),
+                LogLatestBorderColor = Color.FromArgb(91, 127, 160),
+                LogChipAllColor = Color.FromArgb(215, 223, 231),
+                LogLevelErrorColor = Color.FromArgb(255, 111, 111),
+                LogLevelWarnColor = Color.FromArgb(240, 180, 90),
+                LogLevelInfoColor = Color.FromArgb(121, 192, 255),
+                LogLevelDebugColor = Color.FromArgb(150, 162, 174),
+                LogLevelTraceColor = Color.FromArgb(120, 132, 144),
+                LogPlainLevelColor = Color.FromArgb(165, 174, 183),
+                LogMessagePlainColor = Color.FromArgb(200, 205, 210),
+                LogMessageErrorColor = Color.FromArgb(255, 155, 155),
+                LogMessageWarnColor = Color.FromArgb(244, 201, 134),
+                LogMessageInfoColor = Color.FromArgb(185, 221, 248),
+                LogMessageDebugColor = Color.FromArgb(170, 180, 190),
+                LogMessageTraceColor = Color.FromArgb(126, 137, 148),
+            };
+        }
+
+        public static ThemePalette CreateLight()
+        {
+            return new ThemePalette
+            {
+                WindowBackColor = Color.FromArgb(247, 248, 250),
+                HeaderTopColor = Color.FromArgb(255, 255, 255),
+                HeaderBottomColor = Color.FromArgb(237, 240, 243),
+                HeaderBorderColor = Color.FromArgb(207, 215, 223),
+                HeaderTextColor = Color.FromArgb(27, 37, 48),
+                HeadingColor = Color.FromArgb(27, 37, 48),
+                TextColor = Color.FromArgb(30, 41, 53),
+                MutedColor = Color.FromArgb(102, 117, 133),
+                SuccessColor = Color.FromArgb(26, 127, 55),
+                WarnColor = Color.FromArgb(154, 103, 0),
+                ErrorColor = Color.FromArgb(207, 34, 46),
+                ErrorTextColor = Color.FromArgb(180, 35, 24),
+                InfoColor = Color.FromArgb(0, 103, 192),
+                LinkHoverColor = Color.FromArgb(0, 87, 156),
+                InputBackColor = Color.FromArgb(255, 255, 255),
+                FieldBorderColor = Color.FromArgb(195, 204, 213),
+
+                ActionBackColor = Color.FromArgb(0, 103, 192),
+                ActionHoverColor = Color.FromArgb(11, 114, 200),
+                ActionPressedColor = Color.FromArgb(0, 86, 159),
+                ActionBorderColor = Color.FromArgb(0, 87, 156),
+                ActionTextColor = Color.White,
+                SecondaryBackColor = Color.FromArgb(255, 255, 255),
+                SecondaryHoverColor = Color.FromArgb(238, 244, 250),
+                SecondaryPressedColor = Color.FromArgb(225, 234, 243),
+                SecondaryBorderColor = Color.FromArgb(195, 204, 213),
+                SecondaryTextColor = Color.FromArgb(30, 41, 53),
+                ToggleBackColor = Color.FromArgb(207, 230, 249),
+                ToggleHoverColor = Color.FromArgb(191, 220, 245),
+                TogglePressedColor = Color.FromArgb(179, 212, 242),
+                ToggleBorderColor = Color.FromArgb(0, 103, 192),
+                ToggleTextColor = Color.FromArgb(0, 87, 156),
+
+                NavActiveColor = Color.FromArgb(0, 103, 192),
+                NavInactiveColor = Color.FromArgb(41, 55, 68),
+                NavHoverColor = Color.FromArgb(0, 103, 192),
+
+                CloseIconColor = Color.FromArgb(61, 75, 89),
+                CloseDisabledIconColor = Color.FromArgb(151, 163, 175),
+                CloseHoverColor = Color.FromArgb(196, 43, 28),
+                ClosePressedColor = Color.FromArgb(164, 38, 26),
+                HeaderButtonHoverBack = Color.FromArgb(18, 0, 103, 192),
+                HeaderButtonHoverIcon = Color.FromArgb(0, 103, 192),
+
+                CheckUncheckedTop = Color.FromArgb(255, 255, 255),
+                CheckUncheckedBottom = Color.FromArgb(238, 241, 244),
+                CheckUncheckedHoverTop = Color.FromArgb(255, 255, 255),
+                CheckUncheckedHoverBottom = Color.FromArgb(234, 243, 252),
+                CheckUncheckedBorder = Color.FromArgb(147, 163, 179),
+                CheckUncheckedDisabledTop = Color.FromArgb(241, 244, 247),
+                CheckUncheckedDisabledBottom = Color.FromArgb(232, 236, 240),
+                CheckUncheckedDisabledBorder = Color.FromArgb(190, 200, 210),
+                CheckCheckedTop = Color.FromArgb(62, 160, 238),
+                CheckCheckedBottom = Color.FromArgb(0, 103, 192),
+                CheckCheckedHoverTop = Color.FromArgb(74, 170, 245),
+                CheckCheckedHoverBottom = Color.FromArgb(11, 114, 200),
+                CheckCheckedDisabledTop = Color.FromArgb(159, 187, 214),
+                CheckCheckedDisabledBottom = Color.FromArgb(126, 157, 186),
+                CheckCheckedDisabledBorder = Color.FromArgb(140, 168, 196),
+                CheckCheckedDisabledTick = Color.FromArgb(237, 243, 249),
+                CheckAccent = Color.FromArgb(0, 103, 192),
+                CheckDisabledText = Color.FromArgb(138, 150, 163),
+
+                ArrowIconColor = Color.FromArgb(77, 93, 109),
+                ArrowAccentColor = Color.FromArgb(0, 103, 192),
+                ArrowDisabledColor = Color.FromArgb(150, 162, 175),
+                ArrowHoverBackColor = Color.FromArgb(0, 103, 192),
+                ArrowHoverAlpha = 30,
+
+                ScrollThumbColor = Color.FromArgb(194, 203, 213),
+                ScrollThumbHoverColor = Color.FromArgb(147, 163, 179),
+                ScrollTrackColor = Color.FromArgb(232, 236, 240),
+
+                TrackLineColor = Color.FromArgb(195, 204, 213),
+                TrackActiveColor = Color.FromArgb(0, 103, 192),
+                TrackThumbFill = Color.FromArgb(255, 255, 255),
+                TrackThumbBorder = Color.FromArgb(147, 163, 179),
+                TrackFocusColor = Color.FromArgb(0, 103, 192),
+
+                TipBackColor = Color.FromArgb(255, 255, 255),
+                TipTextColor = Color.FromArgb(30, 41, 53),
+                TipBorderColor = Color.FromArgb(195, 204, 213),
+
+                LogBackgroundColor = Color.FromArgb(255, 255, 255),
+                LogHeaderTextColor = Color.FromArgb(102, 117, 133),
+                LogHeaderLineColor = Color.FromArgb(211, 218, 225),
+                LogTimeColor = Color.FromArgb(125, 139, 152),
+                LogCategoryColor = Color.FromArgb(102, 117, 133),
+                LogSelectedColor = Color.FromArgb(214, 232, 248),
+                LogHoverColor = Color.FromArgb(240, 244, 248),
+                LogChipBackColor = Color.FromArgb(238, 242, 246),
+                LogChipActiveBackColor = Color.FromArgb(214, 232, 248),
+                LogChipBorderColor = Color.FromArgb(195, 204, 213),
+                LogChipHoverColor = Color.FromArgb(227, 237, 247),
+                LogSearchBackColor = Color.FromArgb(255, 255, 255),
+                LogLatestBackColor = Color.FromArgb(214, 232, 248),
+                LogLatestBorderColor = Color.FromArgb(0, 103, 192),
+                LogChipAllColor = Color.FromArgb(30, 41, 53),
+                LogLevelErrorColor = Color.FromArgb(207, 34, 46),
+                LogLevelWarnColor = Color.FromArgb(154, 103, 0),
+                LogLevelInfoColor = Color.FromArgb(0, 103, 192),
+                LogLevelDebugColor = Color.FromArgb(102, 117, 133),
+                LogLevelTraceColor = Color.FromArgb(138, 152, 168),
+                LogPlainLevelColor = Color.FromArgb(102, 117, 133),
+                LogMessagePlainColor = Color.FromArgb(30, 41, 53),
+                LogMessageErrorColor = Color.FromArgb(180, 35, 24),
+                LogMessageWarnColor = Color.FromArgb(138, 90, 0),
+                LogMessageInfoColor = Color.FromArgb(0, 87, 156),
+                LogMessageDebugColor = Color.FromArgb(77, 93, 109),
+                LogMessageTraceColor = Color.FromArgb(102, 117, 133),
+            };
+        }
+    }
+}

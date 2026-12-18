@@ -119,7 +119,7 @@ namespace WOTBO.UI
             int thumbRadius = Dpi.Scale(this, 6);
             float thumbX = ValueToX(_value);
 
-            using (var backPen = new Pen(Color.FromArgb(66, 82, 98), lineWidth))
+            using (var backPen = new Pen(LogTheme.Palette.TrackLineColor, lineWidth))
             {
                 backPen.StartCap = LineCap.Round;
                 backPen.EndCap = LineCap.Round;
@@ -128,7 +128,7 @@ namespace WOTBO.UI
 
             if (thumbX > area.Left)
             {
-                using (var activePen = new Pen(Color.FromArgb(91, 127, 160), lineWidth))
+                using (var activePen = new Pen(LogTheme.Palette.TrackActiveColor, lineWidth))
                 {
                     activePen.StartCap = LineCap.Round;
                     activePen.EndCap = LineCap.Round;
@@ -142,8 +142,8 @@ namespace WOTBO.UI
                 thumbRadius * 2,
                 thumbRadius * 2);
 
-            using (var fill = new SolidBrush(Color.FromArgb(230, 238, 246)))
-            using (var border = new Pen(Color.FromArgb(91, 127, 160), Math.Max(1, Dpi.Scale(this, 1))))
+            using (var fill = new SolidBrush(LogTheme.Palette.TrackThumbFill))
+            using (var border = new Pen(LogTheme.Palette.TrackThumbBorder, Math.Max(1, Dpi.Scale(this, 1))))
             {
                 graphics.FillEllipse(fill, thumb);
                 graphics.DrawEllipse(border, thumb);
@@ -155,7 +155,7 @@ namespace WOTBO.UI
                     Rectangle.Round(thumb),
                     Dpi.Scale(this, 2),
                     Dpi.Scale(this, 2));
-                using (var focusPen = new Pen(Color.FromArgb(121, 192, 255), 1))
+                using (var focusPen = new Pen(LogTheme.Palette.TrackFocusColor, 1))
                 {
                     focusPen.DashStyle = DashStyle.Dot;
                     graphics.DrawEllipse(focusPen, focus);

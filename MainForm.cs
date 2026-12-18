@@ -57,6 +57,7 @@ namespace WOTBO
             new Dictionary<string, TweakUiBinder>(StringComparer.OrdinalIgnoreCase);
         private PcInfoView pcInfo;
         private const int CloseButtonWidth = 40;
+        private ThemeToggleButton themeToggleButton;
         private bool _layoutReady;
         private const int CloseFadeMs = 160;
         private volatile bool _closingAnimation;
@@ -349,7 +350,7 @@ namespace WOTBO
             BackColor = LogTheme.WindowBackColor;
             ForeColor = LogTheme.TextColor;
             LabelHead.Font = LogTheme.SmallBoldFont();
-            LabelHead.ForeColor = Color.White;
+            LabelHead.ForeColor = LogTheme.HeaderTextColor;
             label_ver.Text = version;
             // AutoSize растягивает подпись вправо, поэтому после смены текста
             // («2.34 beta», «2.34.1») её нужно снова прижать к правому краю.
@@ -377,6 +378,26 @@ namespace WOTBO
             #region плавное закрытие + окраска формы
             ButtonClose.Activated += delegate { Close(); };
             ButtonClose.BringToFront();
+
+            themeToggleButton = new ThemeToggleButton
+            {
+                Name = "ButtonTheme",
+                AccessibleName = "Переключить тему",
+            };
+            themeToggleButton.Activated += delegate { ToggleTheme(); };
+            Controls.Add(themeToggleButton);
+            themeToggleButton.BringToFront();
+            ButtonClose.BringToFront();
+            if (toolTip1 != null)
+            {
+                toolTip1.SetToolTip(
+                    themeToggleButton,
+                    AppTheme.IsLight ? "Включить тёмную тему" : "Включить светлую тему");
+            }
+
+            FormClosed += delegate { AppTheme.Changed -= OnAppThemeChanged; };
+            AppTheme.Changed += OnAppThemeChanged;
+
             FormPainter.HeaderHeight = Dpi.Scale(this, 36);
             FormPainter.ApplyThemed(this);
             Size = new Size(
@@ -415,14 +436,107 @@ namespace WOTBO
             #region label animations
             HoverAnimator.Attach(
                 new List<Control> { label_main, label_interface, label_gpu, label_dop, label_apps, label_cleanup, label_startup, label_progs, label_pc, label_settings, label_site },
-                NavInactiveColor,
-                Color.White,
+                () => LogTheme.NavInactiveColor,
+                () => LogTheme.NavHoverColor,
                 NavRestingColor);
             HoverAnimator.Attach(
                 new List<Control> { label_winver, label_ver },
-                LogTheme.MutedColor,
-                Color.White);
+                () => LogTheme.MutedColor,
+                () => LogTheme.TextColor);
             #endregion
+
+            ApplyTheme();
+        }
+
+        /// <summary>Создать/обновить кнопку темы и перекрасить главное окно.</summary>
+        private void ToggleTheme()
+        {
+            AppTheme.Toggle();
+            try
+            {
+                Log.Info("UI", AppTheme.IsLight ? "тема интерфейса: светлая" : "тема интерфейса: тёмная");
+            }
+            catch
+            {
+            }
+
+            LogViewerProcess.NotifyThemeChanged();
+        }
+
+        private void OnAppThemeChanged(object sender, EventArgs e)
+        {
+            if (IsDisposed)
+            {
+                return;
+            }
+
+            if (InvokeRequired)
+            {
+                try
+                {
+                    BeginInvoke(new Action(ApplyTheme));
+                }
+                catch
+                {
+                }
+
+                return;
+            }
+
+            ApplyTheme();
+        }
+
+        private void ApplyTheme()
+        {
+            if (IsDisposed)
+            {
+                return;
+            }
+
+            BackColor = LogTheme.WindowBackColor;
+            ForeColor = LogTheme.TextColor;
+            if (LabelHead != null) LabelHead.ForeColor = LogTheme.HeaderTextColor;
+            if (label_winver != null) label_winver.ForeColor = LogTheme.MutedColor;
+            if (label_ver != null) label_ver.ForeColor = LogTheme.MutedColor;
+
+            ThemeApplier.Apply(this);
+
+            if (_navLabels != null)
+            {
+                foreach (Label label in _navLabels)
+                {
+                    label.ForeColor = label == _activeNavLabel
+                        ? LogTheme.NavActiveColor
+                        : LogTheme.NavInactiveColor;
+                }
+            }
+
+            if (label_site != null) label_site.ForeColor = LogTheme.NavInactiveColor;
+            if (panel_settings != null)
+            {
+                foreach (Control control in panel_settings.Controls)
+                {
+                    var check = control as CheckBox;
+                    if (check != null) check.ForeColor = LogTheme.TextColor;
+                }
+            }
+
+            if (themeToggleButton != null)
+            {
+                themeToggleButton.Invalidate();
+                if (toolTip1 != null)
+                {
+                    toolTip1.SetToolTip(
+                        themeToggleButton,
+                        AppTheme.IsLight ? "Включить тёмную тему" : "Включить светлую тему");
+                }
+            }
+
+            if (ButtonClose != null) ButtonClose.Invalidate();
+            if (pcInfo != null) pcInfo.Relayout();
+
+            Invalidate(true);
+            Refresh();
         }
 
         #region my void's
@@ -680,6 +794,12 @@ namespace WOTBO
             int closeWidth = Dpi.Scale(this, CloseButtonWidth);
             ButtonClose.Size = new Size(closeWidth, headerHeight);
             ButtonClose.Location = new Point(Math.Max(0, ClientSize.Width - closeWidth), 0);
+            if (themeToggleButton != null)
+            {
+                themeToggleButton.Size = new Size(closeWidth, headerHeight);
+                themeToggleButton.Location = new Point(
+                    Math.Max(0, ClientSize.Width - closeWidth * 2), 0);
+            }
 
             CenterHeader();
 

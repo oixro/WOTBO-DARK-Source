@@ -18,6 +18,7 @@ namespace WOTBO.App
     {
         private const string MutexName = @"Global\WOTBO_LogViewer_SingleInstance";
         private const string ActivateEventName = @"Global\WOTBO_LogViewer_Activate";
+        private const string ThemeEventName = @"Global\WOTBO_ThemeChanged";
 
         /// <summary>Открыть журнал из основного WOTBO: поднять существующий или запустить новый процесс.</summary>
         public static void Launch(string logFilePath)
@@ -97,9 +98,11 @@ namespace WOTBO.App
             }
 
             EventWaitHandle activateEvent = null;
+            EventWaitHandle themeEvent = null;
             try
             {
                 activateEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ActivateEventName);
+                themeEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ThemeEventName);
             }
             catch
             {
@@ -112,7 +115,7 @@ namespace WOTBO.App
 
                 using (var form = new LogViewerForm(path))
                 {
-                    if (activateEvent == null)
+                    if (activateEvent == null || themeEvent == null)
                     {
                         Application.Run(form);
                     }
@@ -122,11 +125,11 @@ namespace WOTBO.App
                         {
                             var watcher = new Thread(delegate()
                             {
-                                WaitHandle[] handles = { activateEvent, stop };
+                                WaitHandle[] handles = { activateEvent, themeEvent, stop };
                                 while (true)
                                 {
                                     int index = WaitHandle.WaitAny(handles);
-                                    if (index != 0)
+                                    if (index == 2)
                                     {
                                         return;
                                     }
@@ -138,7 +141,14 @@ namespace WOTBO.App
                                             continue;
                                         }
 
-                                        form.BeginInvoke((Action)form.ActivateFromSignal);
+                                        if (index == 0)
+                                        {
+                                            form.BeginInvoke((Action)form.ActivateFromSignal);
+                                        }
+                                        else if (index == 1)
+                                        {
+                                            form.BeginInvoke((Action)form.ApplyTheme);
+                                        }
                                     }
                                     catch
                                     {
@@ -222,6 +232,21 @@ namespace WOTBO.App
                 using (EventWaitHandle activate = EventWaitHandle.OpenExisting(ActivateEventName))
                 {
                     activate.Set();
+                }
+            }
+            catch
+            {
+            }
+        }
+
+        /// <summary>Сообщить уже открытому окну журнала, что тема изменилась.</summary>
+        public static void NotifyThemeChanged()
+        {
+            try
+            {
+                using (EventWaitHandle theme = EventWaitHandle.OpenExisting(ThemeEventName))
+                {
+                    theme.Set();
                 }
             }
             catch

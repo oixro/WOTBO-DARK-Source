@@ -19,9 +19,9 @@ namespace WOTBO.UI
         /// <summary>Отступ от краёв панели (в пикселях 96 DPI).</summary>
         private const int SidePadding = 12;
 
-        private static readonly Color HeaderColor = Color.White;
-        private static readonly Color BodyColor = LogTheme.TextColor;
-        private static readonly Color LinkColor = LogTheme.InfoColor;
+        private static Color HeaderColor { get { return LogTheme.HeadingColor; } }
+        private static Color BodyColor { get { return LogTheme.TextColor; } }
+        private static Color LinkColor { get { return LogTheme.InfoColor; } }
 
         private readonly Panel _host;
         private readonly Action<string> _copy;
@@ -138,7 +138,7 @@ namespace WOTBO.UI
                 }
             };
 
-            HoverAnimator.Attach(new Control[] { link }, LinkColor, Color.White);
+            HoverAnimator.Attach(new Control[] { link }, () => LogTheme.InfoColor, () => LogTheme.LinkHoverColor);
 
             _host.Controls.Add(link);
             _items.Add(link);

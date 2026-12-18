@@ -1,6 +1,6 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
-using System.Drawing.Drawing2D;
 using System.Windows.Forms;
 
 namespace WOTBO.UI
@@ -8,34 +8,63 @@ namespace WOTBO.UI
     /// <summary>
     /// Единая палитра окон WOTBO: те же цвета, шрифты, плоские кнопки и
     /// оформление шапки используются и во вспомогательных окнах, и в
-    /// основном окне, чтобы интерфейс выглядел цельно.
+    /// основном окне, чтобы интерфейс выглядел цельно. Цвета читаются из
+    /// текущей темы (<see cref="AppTheme"/>) при каждой отрисовке.
     /// </summary>
     internal static class LogTheme
     {
-        public static readonly Color WindowBackColor = Color.FromArgb(24, 30, 36);
-        public static readonly Color HeaderTopColor = Color.FromArgb(44, 57, 67);
-        public static readonly Color HeaderBottomColor = Color.FromArgb(35, 44, 55);
-        public static readonly Color HeaderBorderColor = Color.FromArgb(17, 22, 28);
-        public static readonly Color TextColor = Color.FromArgb(215, 223, 231);
-        public static readonly Color MutedColor = Color.FromArgb(125, 139, 152);
-        public static readonly Color SuccessColor = Color.FromArgb(123, 200, 147);
-        public static readonly Color WarnColor = Color.FromArgb(240, 180, 90);
-        public static readonly Color ErrorColor = Color.FromArgb(255, 120, 120);
-        public static readonly Color ErrorTextColor = Color.FromArgb(235, 158, 158);
-        public static readonly Color InfoColor = Color.FromArgb(121, 192, 255);
-        public static readonly Color InputBackColor = Color.FromArgb(16, 21, 26);
-        public static readonly Color FieldBorderColor = Color.FromArgb(48, 59, 70);
+        private sealed class ButtonState
+        {
+            public bool Primary;
+            public bool Toggle;
+            public bool Selected;
+        }
 
-        public static readonly Color ActionBackColor = Color.FromArgb(42, 59, 77);
-        public static readonly Color ActionHoverColor = Color.FromArgb(52, 73, 94);
-        public static readonly Color ActionPressedColor = Color.FromArgb(33, 47, 62);
-        public static readonly Color ActionBorderColor = Color.FromArgb(62, 86, 110);
-        public static readonly Color ActionTextColor = Color.FromArgb(230, 238, 246);
+        private static readonly Dictionary<Button, ButtonState> ButtonStates =
+            new Dictionary<Button, ButtonState>();
 
-        public static readonly Color SecondaryBackColor = Color.FromArgb(35, 44, 55);
-        public static readonly Color SecondaryHoverColor = Color.FromArgb(44, 57, 67);
-        public static readonly Color SecondaryPressedColor = Color.FromArgb(30, 38, 46);
-        public static readonly Color SecondaryBorderColor = Color.FromArgb(48, 59, 70);
+        static LogTheme()
+        {
+            AppTheme.Changed += delegate { RefreshButtonStyles(); };
+        }
+
+        internal static ThemePalette Palette
+        {
+            get { return AppTheme.Palette; }
+        }
+
+        public static Color WindowBackColor { get { return Palette.WindowBackColor; } }
+        public static Color HeaderTopColor { get { return Palette.HeaderTopColor; } }
+        public static Color HeaderBottomColor { get { return Palette.HeaderBottomColor; } }
+        public static Color HeaderBorderColor { get { return Palette.HeaderBorderColor; } }
+        public static Color HeaderTextColor { get { return Palette.HeaderTextColor; } }
+        public static Color HeadingColor { get { return Palette.HeadingColor; } }
+        public static Color TextColor { get { return Palette.TextColor; } }
+        public static Color MutedColor { get { return Palette.MutedColor; } }
+        public static Color SuccessColor { get { return Palette.SuccessColor; } }
+        public static Color WarnColor { get { return Palette.WarnColor; } }
+        public static Color ErrorColor { get { return Palette.ErrorColor; } }
+        public static Color ErrorTextColor { get { return Palette.ErrorTextColor; } }
+        public static Color InfoColor { get { return Palette.InfoColor; } }
+        public static Color LinkHoverColor { get { return Palette.LinkHoverColor; } }
+        public static Color InputBackColor { get { return Palette.InputBackColor; } }
+        public static Color FieldBorderColor { get { return Palette.FieldBorderColor; } }
+
+        public static Color ActionBackColor { get { return Palette.ActionBackColor; } }
+        public static Color ActionHoverColor { get { return Palette.ActionHoverColor; } }
+        public static Color ActionPressedColor { get { return Palette.ActionPressedColor; } }
+        public static Color ActionBorderColor { get { return Palette.ActionBorderColor; } }
+        public static Color ActionTextColor { get { return Palette.ActionTextColor; } }
+
+        public static Color SecondaryBackColor { get { return Palette.SecondaryBackColor; } }
+        public static Color SecondaryHoverColor { get { return Palette.SecondaryHoverColor; } }
+        public static Color SecondaryPressedColor { get { return Palette.SecondaryPressedColor; } }
+        public static Color SecondaryBorderColor { get { return Palette.SecondaryBorderColor; } }
+        public static Color SecondaryTextColor { get { return Palette.SecondaryTextColor; } }
+
+        public static Color NavActiveColor { get { return Palette.NavActiveColor; } }
+        public static Color NavInactiveColor { get { return Palette.NavInactiveColor; } }
+        public static Color NavHoverColor { get { return Palette.NavHoverColor; } }
 
         public static Font TitleFont()
         {
@@ -62,6 +91,19 @@ namespace WOTBO.UI
             return Dpi.CreateFont("Tahoma", 8.25f, FontStyle.Bold, GraphicsUnit.Point);
         }
 
+        private static ButtonState GetButtonState(Button button)
+        {
+            ButtonState state;
+            if (!ButtonStates.TryGetValue(button, out state))
+            {
+                state = new ButtonState();
+                ButtonStates[button] = state;
+                button.Disposed += delegate { ButtonStates.Remove(button); };
+            }
+
+            return state;
+        }
+
         /// <summary>Оформление плоской кнопки в стиле вспомогательных окон.</summary>
         public static void StyleActionButton(Button button, bool primary)
         {
@@ -70,15 +112,11 @@ namespace WOTBO.UI
                 return;
             }
 
-            button.FlatStyle = FlatStyle.Flat;
-            button.UseVisualStyleBackColor = false;
-            button.Cursor = SystemCursors.Hand;
-            button.ForeColor = ActionTextColor;
-            button.BackColor = primary ? ActionBackColor : SecondaryBackColor;
-            button.FlatAppearance.BorderSize = 1;
-            button.FlatAppearance.BorderColor = primary ? ActionBorderColor : SecondaryBorderColor;
-            button.FlatAppearance.MouseOverBackColor = primary ? ActionHoverColor : SecondaryHoverColor;
-            button.FlatAppearance.MouseDownBackColor = primary ? ActionPressedColor : SecondaryPressedColor;
+            ButtonState state = GetButtonState(button);
+            state.Primary = primary;
+            state.Toggle = false;
+            state.Selected = false;
+            ApplyButtonStyle(button, state);
         }
 
         /// <summary>Кнопка-переключатель: выбранное состояние подсвечено.</summary>
@@ -89,15 +127,72 @@ namespace WOTBO.UI
                 return;
             }
 
-            StyleActionButton(button, false);
-            if (selected)
+            ButtonState state = GetButtonState(button);
+            state.Primary = false;
+            state.Toggle = true;
+            state.Selected = selected;
+            ApplyButtonStyle(button, state);
+        }
+
+        /// <summary>Перекрасить все кнопки, оформленные через LogTheme.</summary>
+        public static void RefreshButtonStyles()
+        {
+            if (ButtonStates.Count == 0)
             {
-                button.BackColor = Color.FromArgb(52, 78, 104);
-                button.ForeColor = Color.White;
-                button.FlatAppearance.BorderColor = Color.FromArgb(91, 127, 160);
-                button.FlatAppearance.MouseOverBackColor = Color.FromArgb(64, 95, 126);
-                button.FlatAppearance.MouseDownBackColor = Color.FromArgb(44, 67, 89);
+                return;
             }
+
+            var buttons = new List<Button>(ButtonStates.Keys);
+            foreach (Button button in buttons)
+            {
+                if (button == null || button.IsDisposed)
+                {
+                    if (button != null) ButtonStates.Remove(button);
+                    continue;
+                }
+
+                ApplyButtonStyle(button, ButtonStates[button]);
+            }
+        }
+
+        private static void ApplyButtonStyle(Button button, ButtonState state)
+        {
+            if (button == null || button.IsDisposed)
+            {
+                return;
+            }
+
+            button.FlatStyle = FlatStyle.Flat;
+            button.UseVisualStyleBackColor = false;
+            button.Cursor = SystemCursors.Hand;
+            button.FlatAppearance.BorderSize = 1;
+
+            if (state.Toggle && state.Selected)
+            {
+                button.BackColor = Palette.ToggleBackColor;
+                button.ForeColor = Palette.ToggleTextColor;
+                button.FlatAppearance.BorderColor = Palette.ToggleBorderColor;
+                button.FlatAppearance.MouseOverBackColor = Palette.ToggleHoverColor;
+                button.FlatAppearance.MouseDownBackColor = Palette.TogglePressedColor;
+            }
+            else if (state.Primary)
+            {
+                button.BackColor = Palette.ActionBackColor;
+                button.ForeColor = Palette.ActionTextColor;
+                button.FlatAppearance.BorderColor = Palette.ActionBorderColor;
+                button.FlatAppearance.MouseOverBackColor = Palette.ActionHoverColor;
+                button.FlatAppearance.MouseDownBackColor = Palette.ActionPressedColor;
+            }
+            else
+            {
+                button.BackColor = Palette.SecondaryBackColor;
+                button.ForeColor = Palette.SecondaryTextColor;
+                button.FlatAppearance.BorderColor = Palette.SecondaryBorderColor;
+                button.FlatAppearance.MouseOverBackColor = Palette.SecondaryHoverColor;
+                button.FlatAppearance.MouseDownBackColor = Palette.SecondaryPressedColor;
+            }
+
+            button.Invalidate();
         }
 
         public static Button CreateActionButton(string text, bool primary, bool compact)

@@ -182,8 +182,8 @@ namespace WOTBO.UI
                 ShowInTaskbar = false;
                 TopMost = true;
                 StartPosition = FormStartPosition.Manual;
-                BackColor = Color.FromArgb(24, 32, 42);
-                ForeColor = Color.FromArgb(230, 237, 245);
+                BackColor = AppTheme.Palette.TipBackColor;
+                ForeColor = AppTheme.Palette.TipTextColor;
                 Font = Dpi.CreateFont("Tahoma", 8.5f, FontStyle.Regular);
                 DoubleBuffered = true;
                 SetStyle(
@@ -211,6 +211,9 @@ namespace WOTBO.UI
 
             public void Prepare(string text, Point cursorPosition)
             {
+                ThemePalette palette = AppTheme.Palette;
+                BackColor = palette.TipBackColor;
+                ForeColor = palette.TipTextColor;
                 _text = text ?? string.Empty;
                 _padH = Dpi.Px(10);
                 _padV = Dpi.Px(8);
@@ -270,7 +273,7 @@ namespace WOTBO.UI
                 base.OnPaint(e);
 
                 Rectangle bounds = ClientRectangle;
-                using (var border = new Pen(Color.FromArgb(91, 127, 160), 1f))
+                using (var border = new Pen(AppTheme.Palette.TipBorderColor, 1f))
                 {
                     e.Graphics.DrawRectangle(border, 0, 0, bounds.Width - 1, bounds.Height - 1);
                 }

@@ -155,11 +155,12 @@ namespace WOTBO.UI
             base.OnPaint(e);
             Graphics g = e.Graphics;
 
+            ThemePalette palette = AppTheme.Palette;
             if (Enabled && (_hover || _pressed))
             {
                 Color hoverBack = _pressed
-                    ? Color.FromArgb(150, 52, 52)
-                    : Color.FromArgb(180, 70, 70);
+                    ? palette.ClosePressedColor
+                    : palette.CloseHoverColor;
                 using (var brush = new SolidBrush(hoverBack))
                 {
                     g.FillRectangle(brush, ClientRectangle);
@@ -170,7 +171,7 @@ namespace WOTBO.UI
             Color iconColor;
             if (!Enabled)
             {
-                iconColor = Color.FromArgb(95, 108, 120);
+                iconColor = palette.CloseDisabledIconColor;
             }
             else if (_hover || _pressed)
             {
@@ -178,7 +179,7 @@ namespace WOTBO.UI
             }
             else
             {
-                iconColor = Color.FromArgb(205, 215, 225);
+                iconColor = palette.CloseIconColor;
             }
 
             float s = Math.Min(Width, Height) / 36f;

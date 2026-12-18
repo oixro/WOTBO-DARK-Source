@@ -17,25 +17,6 @@ namespace WOTBO.UI
     /// </summary>
     public sealed class WotboCheckBox : CheckBox
     {
-        private static readonly Color UncheckedTop = Color.FromArgb(46, 60, 73);
-        private static readonly Color UncheckedBottom = Color.FromArgb(29, 38, 48);
-        private static readonly Color UncheckedHoverTop = Color.FromArgb(53, 71, 88);
-        private static readonly Color UncheckedHoverBottom = Color.FromArgb(34, 45, 56);
-        private static readonly Color UncheckedBorder = Color.FromArgb(78, 99, 119);
-        private static readonly Color UncheckedDisabledTop = Color.FromArgb(36, 46, 56);
-        private static readonly Color UncheckedDisabledBottom = Color.FromArgb(27, 35, 43);
-        private static readonly Color UncheckedDisabledBorder = Color.FromArgb(53, 65, 77);
-        private static readonly Color CheckedTop = Color.FromArgb(76, 147, 207);
-        private static readonly Color CheckedBottom = Color.FromArgb(44, 99, 150);
-        private static readonly Color CheckedHoverTop = Color.FromArgb(90, 162, 221);
-        private static readonly Color CheckedHoverBottom = Color.FromArgb(50, 114, 169);
-        private static readonly Color CheckedDisabledTop = Color.FromArgb(69, 85, 102);
-        private static readonly Color CheckedDisabledBottom = Color.FromArgb(52, 63, 75);
-        private static readonly Color CheckedDisabledBorder = Color.FromArgb(77, 93, 110);
-        private static readonly Color CheckedDisabledTick = Color.FromArgb(139, 153, 167);
-        private static readonly Color Accent = Color.FromArgb(121, 192, 255);
-        private static readonly Color DisabledText = Color.FromArgb(125, 139, 152);
-
         private const float HoverMs = 160f;
         private const float CheckMs = 130f;
         private const float UncheckMs = 110f;
@@ -208,7 +189,7 @@ namespace WOTBO.UI
             {
                 int width = Math.Max(0, Width - offset);
                 RectangleF textBounds = new RectangleF(offset, 0, width, Height);
-                Color color = Enabled ? ForeColor : DisabledText;
+                Color color = Enabled ? ForeColor : AppTheme.Palette.CheckDisabledText;
 
                 TextRenderingHint previousHint = graphics.TextRenderingHint;
                 graphics.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
@@ -256,6 +237,7 @@ namespace WOTBO.UI
             float hoverT = enabled ? UiMotion.Clamp01(_hoverAnim.Value) : 0f;
             float stroke = Math.Max(1f, 1f * scale);
             float radius = Math.Max(2f, size * 0.23f);
+            ThemePalette palette = AppTheme.Palette;
 
             Color top;
             Color bottom;
@@ -263,21 +245,21 @@ namespace WOTBO.UI
             Color highlight;
             if (!enabled)
             {
-                top = check ? CheckedDisabledTop : UncheckedDisabledTop;
-                bottom = check ? CheckedDisabledBottom : UncheckedDisabledBottom;
-                border = check ? CheckedDisabledBorder : UncheckedDisabledBorder;
+                top = check ? palette.CheckCheckedDisabledTop : palette.CheckUncheckedDisabledTop;
+                bottom = check ? palette.CheckCheckedDisabledBottom : palette.CheckUncheckedDisabledBottom;
+                border = check ? palette.CheckCheckedDisabledBorder : palette.CheckUncheckedDisabledBorder;
                 highlight = Color.Empty;
             }
             else
             {
-                Color baseTop = UiMotion.Mix(UncheckedTop, CheckedTop, checkT);
-                Color baseBottom = UiMotion.Mix(UncheckedBottom, CheckedBottom, checkT);
-                Color baseBorder = UiMotion.Mix(UncheckedBorder, Accent, checkT);
-                Color hoverTop = UiMotion.Mix(UncheckedHoverTop, CheckedHoverTop, checkT);
-                Color hoverBottom = UiMotion.Mix(UncheckedHoverBottom, CheckedHoverBottom, checkT);
+                Color baseTop = UiMotion.Mix(palette.CheckUncheckedTop, palette.CheckCheckedTop, checkT);
+                Color baseBottom = UiMotion.Mix(palette.CheckUncheckedBottom, palette.CheckCheckedBottom, checkT);
+                Color baseBorder = UiMotion.Mix(palette.CheckUncheckedBorder, palette.CheckAccent, checkT);
+                Color hoverTop = UiMotion.Mix(palette.CheckUncheckedHoverTop, palette.CheckCheckedHoverTop, checkT);
+                Color hoverBottom = UiMotion.Mix(palette.CheckUncheckedHoverBottom, palette.CheckCheckedHoverBottom, checkT);
                 top = UiMotion.Mix(baseTop, hoverTop, hoverT);
                 bottom = UiMotion.Mix(baseBottom, hoverBottom, hoverT);
-                border = UiMotion.Mix(baseBorder, Accent, hoverT);
+                border = UiMotion.Mix(baseBorder, palette.CheckAccent, hoverT);
                 int highlightAlpha = (int)Math.Round(20f + 51f * checkT);
                 highlight = Color.FromArgb(highlightAlpha, 255, 255, 255);
             }
@@ -330,7 +312,7 @@ namespace WOTBO.UI
             if (tickProgress > 0.001f)
             {
                 float width = Math.Max(1.5f, bounds.Width * 0.15f);
-                Color tickColor = enabled ? Color.White : CheckedDisabledTick;
+                Color tickColor = enabled ? Color.White : palette.CheckCheckedDisabledTick;
                 using (var pen = new Pen(tickColor, width))
                 {
                     pen.StartCap = LineCap.Round;

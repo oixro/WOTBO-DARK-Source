@@ -169,7 +169,7 @@ namespace WOTBO
                 AutoSize = true,
                 BackColor = Color.Transparent,
                 Font = new Font(Font, FontStyle.Bold),
-                ForeColor = Color.White,
+                ForeColor = LogTheme.HeadingColor,
                 Location = new Point(Dpi.Px(6), Dpi.Px(5)),
                 Text = title,
             };

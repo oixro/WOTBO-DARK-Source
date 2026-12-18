@@ -12,12 +12,19 @@ namespace WOTBO.UI
         private const int DurationMs = 50;
         private const int StepDelayMs = 15;
 
-        /// <param name="resting">
-        /// Цвет, к которому возвращаться после курсора. Нужен пунктам меню:
-        /// активный раздел остаётся белым, а не становится серым, как только
-        /// с него убрали курсор.
+        /// <param name="normal">
+        /// Цвет, к которому возвращаться после курсора (читается в момент
+        /// события, чтобы смена темы применялась без перепривязки).
         /// </param>
-        public static void Attach(IEnumerable<Control> controls, Color normal, Color hover, Func<Control, Color> resting = null)
+        /// <param name="resting">
+        /// Цвет покоя для пунктов меню: активный раздел остаётся своим
+        /// цветом, а не становится цветом неактивного пункта.
+        /// </param>
+        public static void Attach(
+            IEnumerable<Control> controls,
+            Func<Color> normal,
+            Func<Color> hover,
+            Func<Control, Color> resting = null)
         {
             if (controls == null) return;
 
@@ -27,10 +34,27 @@ namespace WOTBO.UI
 
                 Control target = control;
 
-                target.MouseHover += async (sender, args) => await FadeAsync(target, target.ForeColor, hover);
+                target.MouseHover += async (sender, args) =>
+                {
+                    Color to = hover != null ? hover() : target.ForeColor;
+                    await FadeAsync(target, target.ForeColor, to);
+                };
                 target.MouseLeave += async (sender, args) =>
                 {
-                    Color back = resting != null ? resting(target) : normal;
+                    Color back;
+                    if (resting != null)
+                    {
+                        back = resting(target);
+                    }
+                    else if (normal != null)
+                    {
+                        back = normal();
+                    }
+                    else
+                    {
+                        back = target.ForeColor;
+                    }
+
                     await FadeAsync(target, target.ForeColor, back);
                 };
             }
@@ -41,6 +65,11 @@ namespace WOTBO.UI
             int steps = DurationMs / 5;
             for (int i = 0; i <= steps; i++)
             {
+                if (control.IsDisposed)
+                {
+                    return;
+                }
+
                 int r = from.R + (to.R - from.R) * i / steps;
                 int g = from.G + (to.G - from.G) * i / steps;
                 int b = from.B + (to.B - from.B) * i / steps;

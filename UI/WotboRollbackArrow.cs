@@ -15,10 +15,6 @@ namespace WOTBO.UI
     /// </summary>
     public sealed class WotboRollbackArrow : PictureBox
     {
-        private static readonly Color IconColor = Color.FromArgb(219, 228, 236);
-        private static readonly Color Accent = Color.FromArgb(121, 192, 255);
-        private static readonly Color DisabledIcon = Color.FromArgb(219, 228, 236);
-
         private const float HoverMs = 160f;
         private const float PressDownMs = 90f;
         private const float PressUpMs = 160f;
@@ -189,17 +185,18 @@ namespace WOTBO.UI
 
             float centerX = Width / 2f;
             float centerY = Height / 2f;
+            ThemePalette palette = AppTheme.Palette;
 
             float backgroundScale = appearScale * rollScale * (0.7f + 0.3f * hover);
-            float backgroundAlpha = 36f * hover * appearOpacity * rollOpacity;
+            float backgroundAlpha = palette.ArrowHoverAlpha * hover * appearOpacity * rollOpacity;
             if (backgroundAlpha > 0.5f)
             {
                 float radius = size * 0.5f * backgroundScale;
                 using (var fill = new SolidBrush(Color.FromArgb(
                     (int)Math.Round(backgroundAlpha),
-                    121,
-                    192,
-                    255)))
+                    palette.ArrowHoverBackColor.R,
+                    palette.ArrowHoverBackColor.G,
+                    palette.ArrowHoverBackColor.B)))
                 {
                     graphics.FillEllipse(
                         fill,
@@ -210,7 +207,9 @@ namespace WOTBO.UI
                 }
             }
 
-            Color baseColor = enabled ? UiMotion.Mix(IconColor, Accent, hover) : DisabledIcon;
+            Color baseColor = enabled
+                ? UiMotion.Mix(palette.ArrowIconColor, palette.ArrowAccentColor, hover)
+                : palette.ArrowDisabledColor;
             int iconAlpha = (int)Math.Round((enabled || hiding ? 255f : 115f) * appearOpacity * rollOpacity);
             Color color = Color.FromArgb(iconAlpha, baseColor.R, baseColor.G, baseColor.B);
             float iconScale = appearScale * rollScale * (1f - 0.14f * press);

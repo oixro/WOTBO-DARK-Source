@@ -258,6 +258,10 @@
     <Compile Include="UI\WotboCheckBox.cs" />
     <Compile Include="UI\WotboRollbackArrow.cs" />
     <Compile Include="UI\WotboRoundedButton.cs" />
+    <Compile Include="UI\ThemePalette.cs" />
+    <Compile Include="UI\AppTheme.cs" />
+    <Compile Include="UI\ThemeApplier.cs" />
+    <Compile Include="UI\ThemeToggleButton.cs" />
     <Compile Include="UI\UiMotion.cs" />
     <Compile Include="UI\DefenderProgressForm.cs" />
     <Compile Include="UI\DefenderSafeModeProgressForm.cs" />

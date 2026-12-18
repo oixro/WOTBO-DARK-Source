@@ -64,7 +64,7 @@ namespace WOTBO
             {
                 AutoSize = true,
                 BackColor = Color.Transparent,
-                ForeColor = Color.White,
+                ForeColor = LogTheme.HeadingColor,
                 Font = new Font(Font, FontStyle.Bold),
                 Location = new Point(Dpi.Px(20), Dpi.Px(5)),
                 Name = "label_settings_title",

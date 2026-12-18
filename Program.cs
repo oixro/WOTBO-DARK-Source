@@ -21,6 +21,8 @@ namespace WOTBO
                 return;
             }
 
+            WOTBO.UI.AppTheme.Initialize();
+
             if (LogViewerArguments.IsViewer(commandLine))
             {
                 LogViewerProcess.Run(LogViewerArguments.GetLogFilePath(commandLine, AppPaths.LogFilePath));

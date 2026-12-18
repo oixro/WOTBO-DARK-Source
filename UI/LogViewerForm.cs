@@ -19,25 +19,26 @@ namespace WOTBO.UI
     /// </summary>
     public sealed class LogViewerForm : ShadowForm
     {
-        private static readonly Color WindowBackColor = Color.FromArgb(24, 30, 36);
-        private static readonly Color HeaderTopColor = Color.FromArgb(44, 57, 67);
-        private static readonly Color HeaderBottomColor = Color.FromArgb(35, 44, 55);
-        private static readonly Color HeaderBorderColor = Color.FromArgb(17, 22, 28);
-        private static readonly Color TextColor = Color.FromArgb(215, 223, 231);
-        private static readonly Color MutedColor = Color.FromArgb(125, 139, 152);
-        private static readonly Color SuccessColor = Color.FromArgb(123, 200, 147);
-        private static readonly Color WarnColor = Color.FromArgb(240, 180, 90);
-        private static readonly Color ErrorColor = Color.FromArgb(255, 120, 120);
-        private static readonly Color ChipBackColor = Color.FromArgb(30, 38, 46);
-        private static readonly Color ChipActiveBackColor = Color.FromArgb(43, 62, 82);
-        private static readonly Color ChipBorderColor = Color.FromArgb(48, 59, 70);
-        private static readonly Color ChipHoverColor = Color.FromArgb(37, 48, 60);
-        private static readonly Color SearchBackColor = Color.FromArgb(16, 21, 26);
-        private static readonly Color ActionBackColor = Color.FromArgb(42, 59, 77);
-        private static readonly Color ActionHoverColor = Color.FromArgb(52, 73, 94);
-        private static readonly Color ActionBorderColor = Color.FromArgb(62, 86, 110);
-        private static readonly Color LatestBackColor = Color.FromArgb(52, 78, 104);
-        private static readonly Color LatestBorderColor = Color.FromArgb(91, 127, 160);
+        private static Color WindowBackColor { get { return LogTheme.WindowBackColor; } }
+        private static Color HeaderTopColor { get { return LogTheme.HeaderTopColor; } }
+        private static Color HeaderBottomColor { get { return LogTheme.HeaderBottomColor; } }
+        private static Color HeaderBorderColor { get { return LogTheme.HeaderBorderColor; } }
+        private static Color HeaderTextColor { get { return LogTheme.HeaderTextColor; } }
+        private static Color TextColor { get { return LogTheme.TextColor; } }
+        private static Color MutedColor { get { return LogTheme.MutedColor; } }
+        private static Color SuccessColor { get { return LogTheme.SuccessColor; } }
+        private static Color WarnColor { get { return LogTheme.WarnColor; } }
+        private static Color ErrorColor { get { return LogTheme.ErrorColor; } }
+        private static Color ChipBackColor { get { return LogTheme.Palette.LogChipBackColor; } }
+        private static Color ChipActiveBackColor { get { return LogTheme.Palette.LogChipActiveBackColor; } }
+        private static Color ChipBorderColor { get { return LogTheme.Palette.LogChipBorderColor; } }
+        private static Color ChipHoverColor { get { return LogTheme.Palette.LogChipHoverColor; } }
+        private static Color SearchBackColor { get { return LogTheme.Palette.LogSearchBackColor; } }
+        private static Color ActionBackColor { get { return LogTheme.ActionBackColor; } }
+        private static Color ActionHoverColor { get { return LogTheme.ActionHoverColor; } }
+        private static Color ActionBorderColor { get { return LogTheme.ActionBorderColor; } }
+        private static Color LatestBackColor { get { return LogTheme.Palette.LogLatestBackColor; } }
+        private static Color LatestBorderColor { get { return LogTheme.Palette.LogLatestBorderColor; } }
 
         private const int WindowWidth = 920;
         private const int MinWindowWidth = 700;
@@ -134,7 +135,7 @@ namespace WOTBO.UI
                 AutoSize = true,
                 Text = "Журнал WOTBO",
                 Font = _titleFont,
-                ForeColor = Color.White,
+                ForeColor = HeaderTextColor,
                 BackColor = Color.Transparent,
                 Location = new Point(Dpi.Px(13), Dpi.Px(8)),
             };
@@ -162,12 +163,12 @@ namespace WOTBO.UI
             WindowDragBehavior.Attach(new List<Control> { _header, _title });
             Controls.Add(_header);
 
-            AddChip("Все", LogLevelFilter.None, true, Color.FromArgb(215, 223, 231));
-            AddChip("ERROR", LogLevelFilter.Error, false, Color.FromArgb(255, 111, 111));
-            AddChip("WARN", LogLevelFilter.Warn, false, Color.FromArgb(240, 180, 90));
-            AddChip("INFO", LogLevelFilter.Info, false, Color.FromArgb(121, 192, 255));
-            AddChip("DEBUG", LogLevelFilter.Debug, false, Color.FromArgb(150, 162, 174));
-            AddChip("TRACE", LogLevelFilter.Trace, false, Color.FromArgb(120, 132, 144));
+            AddChip("Все", LogLevelFilter.None, true, ChipColor(LogLevelFilter.None, true));
+            AddChip("ERROR", LogLevelFilter.Error, false, ChipColor(LogLevelFilter.Error, false));
+            AddChip("WARN", LogLevelFilter.Warn, false, ChipColor(LogLevelFilter.Warn, false));
+            AddChip("INFO", LogLevelFilter.Info, false, ChipColor(LogLevelFilter.Info, false));
+            AddChip("DEBUG", LogLevelFilter.Debug, false, ChipColor(LogLevelFilter.Debug, false));
+            AddChip("TRACE", LogLevelFilter.Trace, false, ChipColor(LogLevelFilter.Trace, false));
 
             _searchBox = new TextBox
             {
@@ -266,9 +267,7 @@ namespace WOTBO.UI
 
             _latestButton = CreateActionButton("К последним ↓", false);
             _latestButton.Font = _actionFont;
-            _latestButton.BackColor = LatestBackColor;
-            _latestButton.FlatAppearance.BorderColor = LatestBorderColor;
-            _latestButton.FlatAppearance.MouseOverBackColor = ActionHoverColor;
+            ApplyViewerButtonStyle(_latestButton, true);
             _latestButton.Visible = false;
             _latestButton.Click += delegate
             {
@@ -388,17 +387,54 @@ namespace WOTBO.UI
                 Text = text,
                 FlatStyle = FlatStyle.Flat,
                 Font = compact ? _actionFont : _smallFont,
-                ForeColor = Color.FromArgb(230, 238, 246),
-                BackColor = ActionBackColor,
                 Cursor = SystemCursors.Hand,
                 TabStop = true,
                 UseVisualStyleBackColor = false,
             };
-            button.FlatAppearance.BorderSize = 1;
-            button.FlatAppearance.BorderColor = ActionBorderColor;
-            button.FlatAppearance.MouseOverBackColor = ActionHoverColor;
-            button.FlatAppearance.MouseDownBackColor = Color.FromArgb(33, 47, 62);
+            ApplyViewerButtonStyle(button, false);
             return button;
+        }
+
+        private static void ApplyViewerButtonStyle(Button button, bool latest)
+        {
+            if (button == null || button.IsDisposed)
+            {
+                return;
+            }
+
+            ThemePalette palette = LogTheme.Palette;
+            button.FlatStyle = FlatStyle.Flat;
+            button.UseVisualStyleBackColor = false;
+            button.FlatAppearance.BorderSize = 1;
+            if (latest)
+            {
+                button.BackColor = palette.LogLatestBackColor;
+                button.ForeColor = palette.ToggleTextColor;
+                button.FlatAppearance.BorderColor = palette.LogLatestBorderColor;
+                button.FlatAppearance.MouseOverBackColor = palette.ToggleHoverColor;
+                button.FlatAppearance.MouseDownBackColor = palette.TogglePressedColor;
+            }
+            else
+            {
+                button.BackColor = palette.ActionBackColor;
+                button.ForeColor = palette.ActionTextColor;
+                button.FlatAppearance.BorderColor = palette.ActionBorderColor;
+                button.FlatAppearance.MouseOverBackColor = palette.ActionHoverColor;
+                button.FlatAppearance.MouseDownBackColor = palette.ActionPressedColor;
+            }
+
+            button.Invalidate();
+        }
+
+        private static Color ChipColor(LogLevelFilter mask, bool isAll)
+        {
+            ThemePalette palette = LogTheme.Palette;
+            if (isAll) return palette.LogChipAllColor;
+            if ((mask & LogLevelFilter.Error) != 0) return palette.LogLevelErrorColor;
+            if ((mask & LogLevelFilter.Warn) != 0) return palette.LogLevelWarnColor;
+            if ((mask & LogLevelFilter.Info) != 0) return palette.LogLevelInfoColor;
+            if ((mask & LogLevelFilter.Debug) != 0) return palette.LogLevelDebugColor;
+            return palette.LogLevelTraceColor;
         }
 
         private void OpenLogFolder()
@@ -627,6 +663,7 @@ namespace WOTBO.UI
             for (int i = 0; i < _chips.Count; i++)
             {
                 Chip chip = _chips[i];
+                chip.Color = ChipColor(chip.Mask, chip.IsAll);
                 bool active = chip.IsAll
                     ? _selectedLevels == LogLevelFilter.None
                     : (_selectedLevels & chip.Mask) != 0;
@@ -989,6 +1026,34 @@ namespace WOTBO.UI
                 (int)Math.Round(color.B * amount + background.B * (1f - amount)));
         }
 
+        /// <summary>Перекрасить окно журнала под текущую тему.</summary>
+        public void ApplyTheme()
+        {
+            if (IsDisposed)
+            {
+                return;
+            }
+
+            AppTheme.Reload();
+            BackColor = WindowBackColor;
+            ForeColor = TextColor;
+            if (_title != null) _title.ForeColor = HeaderTextColor;
+            if (_searchBox != null)
+            {
+                _searchBox.BackColor = SearchBackColor;
+                _searchBox.ForeColor = TextColor;
+            }
+
+            ApplyViewerButtonStyle(_openLogButton, false);
+            ApplyViewerButtonStyle(_copyButton, false);
+            ApplyViewerButtonStyle(_latestButton, true);
+            UpdateChipStyles();
+            if (_list != null) _list.ApplyTheme();
+            UpdateStatus();
+            if (_header != null) _header.Invalidate(true);
+            Invalidate(true);
+        }
+
         protected override void Dispose(bool disposing)
         {
             if (disposing)
@@ -1161,13 +1226,14 @@ namespace WOTBO.UI
                 base.OnPaint(e);
 
                 Graphics g = e.Graphics;
+                ThemePalette palette = LogTheme.Palette;
                 if (_hover || _pressed)
                 {
                     if (_icon == HeaderIcon.Close)
                     {
                         Color hoverBack = _pressed
-                            ? Color.FromArgb(150, 52, 52)
-                            : Color.FromArgb(180, 70, 70);
+                            ? palette.ClosePressedColor
+                            : palette.CloseHoverColor;
                         using (var brush = new SolidBrush(hoverBack))
                         {
                             g.FillRectangle(brush, ClientRectangle);
@@ -1175,8 +1241,10 @@ namespace WOTBO.UI
                     }
                     else
                     {
-                        int alpha = _pressed ? 46 : 26;
-                        using (var brush = new SolidBrush(Color.FromArgb(alpha, 255, 255, 255)))
+                        Color back = palette.HeaderButtonHoverBack;
+                        int alpha = back.A;
+                        if (_pressed && alpha < 128) alpha = Math.Min(255, alpha * 2);
+                        using (var brush = new SolidBrush(Color.FromArgb(alpha, back.R, back.G, back.B)))
                         {
                             g.FillRectangle(brush, ClientRectangle);
                         }
@@ -1189,13 +1257,13 @@ namespace WOTBO.UI
                 {
                     iconColor = _hover || _pressed
                         ? Color.White
-                        : Color.FromArgb(205, 215, 225);
+                        : palette.CloseIconColor;
                 }
                 else
                 {
                     iconColor = _pinned
-                        ? Color.FromArgb(121, 192, 255)
-                        : (_hover || _pressed ? Color.White : Color.FromArgb(205, 215, 225));
+                        ? palette.InfoColor
+                        : (_hover || _pressed ? palette.HeaderButtonHoverIcon : palette.CloseIconColor);
                 }
 
                 float s = Math.Min(Width, Height) / 36f;
@@ -1272,7 +1340,7 @@ namespace WOTBO.UI
                 if (Focused)
                 {
                     var focus = Rectangle.Inflate(ClientRectangle, -Dpi.Px(3), -Dpi.Px(3));
-                    using (var focusPen = new Pen(Color.FromArgb(121, 192, 255), 1f))
+                    using (var focusPen = new Pen(LogTheme.Palette.InfoColor, 1f))
                     {
                         focusPen.DashStyle = DashStyle.Dot;
                         e.Graphics.DrawRectangle(focusPen, focus);

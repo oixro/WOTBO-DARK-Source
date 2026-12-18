@@ -16,16 +16,16 @@ namespace WOTBO.UI
     /// </summary>
     public sealed class LogListView : Control
     {
-        private static readonly Color BackgroundColor = Color.FromArgb(16, 20, 25);
-        private static readonly Color HeaderTextColor = Color.FromArgb(125, 139, 152);
-        private static readonly Color HeaderLineColor = Color.FromArgb(43, 54, 65);
-        private static readonly Color TimeColor = Color.FromArgb(112, 126, 140);
-        private static readonly Color CategoryColor = Color.FromArgb(166, 179, 191);
-        private static readonly Color SelectedColor = Color.FromArgb(43, 62, 82);
-        private static readonly Color HoverColor = Color.FromArgb(27, 35, 44);
-        private static readonly Color ScrollThumbColor = Color.FromArgb(68, 84, 100);
-        private static readonly Color ScrollThumbHoverColor = Color.FromArgb(94, 116, 137);
-        private static readonly Color ScrollTrackColor = Color.FromArgb(24, 30, 37);
+        private static Color BackgroundColor { get { return LogTheme.Palette.LogBackgroundColor; } }
+        private static Color HeaderTextColor { get { return LogTheme.Palette.LogHeaderTextColor; } }
+        private static Color HeaderLineColor { get { return LogTheme.Palette.LogHeaderLineColor; } }
+        private static Color TimeColor { get { return LogTheme.Palette.LogTimeColor; } }
+        private static Color CategoryColor { get { return LogTheme.Palette.LogCategoryColor; } }
+        private static Color SelectedColor { get { return LogTheme.Palette.LogSelectedColor; } }
+        private static Color HoverColor { get { return LogTheme.Palette.LogHoverColor; } }
+        private static Color ScrollThumbColor { get { return LogTheme.Palette.ScrollThumbColor; } }
+        private static Color ScrollThumbHoverColor { get { return LogTheme.Palette.ScrollThumbHoverColor; } }
+        private static Color ScrollTrackColor { get { return LogTheme.Palette.ScrollTrackColor; } }
 
         private readonly Font _font;
         private readonly Font _boldFont;
@@ -943,30 +943,39 @@ namespace WOTBO.UI
 
         private static Color LevelColor(LogLevel? level)
         {
-            if (!level.HasValue) return Color.FromArgb(165, 174, 183);
+            ThemePalette palette = LogTheme.Palette;
+            if (!level.HasValue) return palette.LogPlainLevelColor;
             switch (level.Value)
             {
-                case LogLevel.Error: return Color.FromArgb(255, 111, 111);
-                case LogLevel.Warn: return Color.FromArgb(240, 180, 90);
-                case LogLevel.Info: return Color.FromArgb(121, 192, 255);
-                case LogLevel.Debug: return Color.FromArgb(140, 152, 164);
-                case LogLevel.Trace: return Color.FromArgb(111, 122, 133);
-                default: return Color.FromArgb(140, 152, 164);
+                case LogLevel.Error: return palette.LogLevelErrorColor;
+                case LogLevel.Warn: return palette.LogLevelWarnColor;
+                case LogLevel.Info: return palette.LogLevelInfoColor;
+                case LogLevel.Debug: return palette.LogLevelDebugColor;
+                case LogLevel.Trace: return palette.LogLevelTraceColor;
+                default: return palette.LogLevelDebugColor;
             }
         }
 
         private static Color MessageColor(LogLevel? level)
         {
-            if (!level.HasValue) return Color.FromArgb(200, 205, 210);
+            ThemePalette palette = LogTheme.Palette;
+            if (!level.HasValue) return palette.LogMessagePlainColor;
             switch (level.Value)
             {
-                case LogLevel.Error: return Color.FromArgb(255, 155, 155);
-                case LogLevel.Warn: return Color.FromArgb(244, 201, 134);
-                case LogLevel.Info: return Color.FromArgb(185, 221, 248);
-                case LogLevel.Debug: return Color.FromArgb(170, 180, 190);
-                case LogLevel.Trace: return Color.FromArgb(126, 137, 148);
-                default: return Color.FromArgb(170, 180, 190);
+                case LogLevel.Error: return palette.LogMessageErrorColor;
+                case LogLevel.Warn: return palette.LogMessageWarnColor;
+                case LogLevel.Info: return palette.LogMessageInfoColor;
+                case LogLevel.Debug: return palette.LogMessageDebugColor;
+                case LogLevel.Trace: return palette.LogMessageTraceColor;
+                default: return palette.LogMessageDebugColor;
             }
+        }
+
+        /// <summary>Перечитать цвета темы после переключения.</summary>
+        public void ApplyTheme()
+        {
+            BackColor = BackgroundColor;
+            Invalidate();
         }
 
         protected override void Dispose(bool disposing)
