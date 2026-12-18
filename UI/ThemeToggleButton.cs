@@ -194,6 +194,7 @@ namespace WOTBO.UI
                 return;
             }
 
+            AppThemeMode mode = AppTheme.Mode;
             using (var pen = new Pen(iconColor, Math.Max(1.4f, 1.55f * s)))
             {
                 pen.StartCap = LineCap.Round;
@@ -201,20 +202,48 @@ namespace WOTBO.UI
                 GraphicsState state = g.Save();
                 g.TranslateTransform(Width / 2f, Height / 2f);
 
-                // Солнце: круг и восемь лучей.
-                const float coreRadius = 3.1f;
-                g.DrawEllipse(pen, -coreRadius * s, -coreRadius * s, coreRadius * 2f * s, coreRadius * 2f * s);
-                for (int i = 0; i < 8; i++)
+                if (mode == AppThemeMode.Dark)
                 {
-                    double angle = Math.PI * 2.0 * i / 8.0;
-                    float cos = (float)Math.Cos(angle);
-                    float sin = (float)Math.Sin(angle);
-                    g.DrawLine(
-                        pen,
-                        cos * 5.3f * s,
-                        sin * 5.3f * s,
-                        cos * 7.2f * s,
-                        sin * 7.2f * s);
+                    // Луна: серп из двух окружностей.
+                    using (var brush = new SolidBrush(iconColor))
+                    using (var moon = new GraphicsPath())
+                    {
+                        moon.FillMode = FillMode.Alternate;
+                        moon.AddEllipse(-4.8f * s, -5.1f * s, 10.2f * s, 10.2f * s);
+                        moon.AddEllipse(-1.4f * s, -6.1f * s, 9.8f * s, 9.8f * s);
+                        g.FillPath(brush, moon);
+                    }
+                }
+                else if (mode == AppThemeMode.Auto)
+                {
+                    // Авто: контрастный круг — контур и заполненная половина.
+                    const float radius = 5.2f;
+                    g.DrawEllipse(pen, -radius * s, -radius * s, radius * 2f * s, radius * 2f * s);
+                    using (var brush = new SolidBrush(iconColor))
+                    using (var half = new GraphicsPath())
+                    {
+                        half.AddArc(-radius * s, -radius * s, radius * 2f * s, radius * 2f * s, 90f, 180f);
+                        half.CloseFigure();
+                        g.FillPath(brush, half);
+                    }
+                }
+                else
+                {
+                    // Светлая тема: солнце — круг и восемь лучей.
+                    const float coreRadius = 3.1f;
+                    g.DrawEllipse(pen, -coreRadius * s, -coreRadius * s, coreRadius * 2f * s, coreRadius * 2f * s);
+                    for (int i = 0; i < 8; i++)
+                    {
+                        double angle = Math.PI * 2.0 * i / 8.0;
+                        float cos = (float)Math.Cos(angle);
+                        float sin = (float)Math.Sin(angle);
+                        g.DrawLine(
+                            pen,
+                            cos * 5.3f * s,
+                            sin * 5.3f * s,
+                            cos * 7.2f * s,
+                            sin * 7.2f * s);
+                    }
                 }
 
                 g.Restore(state);

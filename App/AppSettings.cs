@@ -143,6 +143,37 @@ namespace WOTBO.App
         }
 
         /// <summary>
+        /// Режим темы: 0 — тёмная, 1 — светлая, 2 — автоматически (как в Windows).
+        /// Для старых сборок без themeMode читаем прежний флаг lightTheme.
+        /// </summary>
+        public static int ThemeMode
+        {
+            get
+            {
+                object value = AppServices.Registry.GetValue(
+                    RegistryHive.CurrentUser,
+                    RootPath,
+                    WOTBO.Services.Registry.RegistryPaths.ThemeMode);
+                int mode;
+                if (RegistryValueConvert.TryToInt32(value, out mode))
+                {
+                    return mode < 0 ? 0 : (mode > 2 ? 2 : mode);
+                }
+
+                return ReadBool(WOTBO.Services.Registry.RegistryPaths.LightTheme, false) ? 1 : 0;
+            }
+            set
+            {
+                int mode = value < 0 ? 0 : (value > 2 ? 2 : value);
+                AppServices.Registry.WriteValue(
+                    RegistryHive.CurrentUser,
+                    RootPath,
+                    WOTBO.Services.Registry.RegistryPaths.ThemeMode,
+                    mode);
+            }
+        }
+
+        /// <summary>
         /// Пользователь переключился на beta-канал (обновление из master).
         /// По умолчанию выключено.
         /// </summary>

@@ -58,6 +58,7 @@ namespace WOTBO
         private PcInfoView pcInfo;
         private const int CloseButtonWidth = 40;
         private ThemeToggleButton themeToggleButton;
+        private System.Windows.Forms.Timer themeAutoTimer;
         private bool _layoutReady;
         private const int CloseFadeMs = 160;
         private volatile bool _closingAnimation;
@@ -388,14 +389,19 @@ namespace WOTBO
             Controls.Add(themeToggleButton);
             themeToggleButton.BringToFront();
             ButtonClose.BringToFront();
-            if (toolTip1 != null)
-            {
-                toolTip1.SetToolTip(
-                    themeToggleButton,
-                    AppTheme.IsLight ? "Включить тёмную тему" : "Включить светлую тему");
-            }
+            UpdateThemeTooltip();
 
-            FormClosed += delegate { AppTheme.Changed -= OnAppThemeChanged; };
+            FormClosed += delegate
+            {
+                AppTheme.Changed -= OnAppThemeChanged;
+                if (themeAutoTimer != null)
+                {
+                    themeAutoTimer.Stop();
+                    themeAutoTimer.Dispose();
+                }
+
+                ThemeFadeOverlay.Stop(this);
+            };
             AppTheme.Changed += OnAppThemeChanged;
 
             FormPainter.HeaderHeight = Dpi.Scale(this, 36);
@@ -446,21 +452,115 @@ namespace WOTBO
             #endregion
 
             ApplyTheme();
+
+            themeAutoTimer = new System.Windows.Forms.Timer { Interval = 1500 };
+            themeAutoTimer.Tick += delegate { CheckAutoTheme(); };
+            themeAutoTimer.Start();
         }
 
-        /// <summary>Создать/обновить кнопку темы и перекрасить главное окно.</summary>
+        /// <summary>Переключить режим темы: тёмная → светлая → автоматически.</summary>
         private void ToggleTheme()
         {
-            AppTheme.Toggle();
+            AppThemeMode next = AppTheme.NextMode(AppTheme.Mode);
+            bool visualChange = AppTheme.ResolveIsLight(next) != AppTheme.IsLight;
+            ApplyThemeChange(delegate { AppTheme.SetMode(next); }, visualChange);
             try
             {
-                Log.Info("UI", AppTheme.IsLight ? "тема интерфейса: светлая" : "тема интерфейса: тёмная");
+                Log.Info("UI", "тема интерфейса: " + ThemeModeLogText());
             }
             catch
             {
             }
 
             LogViewerProcess.NotifyThemeChanged();
+        }
+
+        private void CheckAutoTheme()
+        {
+            if (IsDisposed || AppTheme.Mode != AppThemeMode.Auto)
+            {
+                return;
+            }
+
+            bool willLight = AppTheme.ResolveIsLight(AppThemeMode.Auto);
+            if (willLight == AppTheme.IsLight)
+            {
+                return;
+            }
+
+            ApplyThemeChange(delegate { AppTheme.RefreshAuto(); }, true);
+            try
+            {
+                Log.Info("UI", "тема Windows изменилась: " + ThemeModeLogText());
+            }
+            catch
+            {
+            }
+
+            LogViewerProcess.NotifyThemeChanged();
+        }
+
+        private void ApplyThemeChange(Action change, bool visualChange)
+        {
+            ThemeFadeOverlay.Stop(this);
+            Bitmap snapshot = null;
+            if (visualChange && UiMotion.Enabled && IsHandleCreated && Visible)
+            {
+                snapshot = ThemeFadeOverlay.CaptureSnapshot(this);
+            }
+
+            bool before = AppTheme.IsLight;
+            change();
+
+            if (snapshot != null && AppTheme.IsLight != before)
+            {
+                ThemeFadeOverlay.Play(this, snapshot);
+            }
+            else if (snapshot != null)
+            {
+                snapshot.Dispose();
+            }
+
+            UpdateThemeTooltip();
+            if (themeToggleButton != null) themeToggleButton.Invalidate();
+        }
+
+        private static string ThemeModeLogText()
+        {
+            switch (AppTheme.Mode)
+            {
+                case AppThemeMode.Light:
+                    return "светлая";
+                case AppThemeMode.Auto:
+                    return "автоматически (" + (AppTheme.IsLight ? "светлая" : "тёмная") + ")";
+                default:
+                    return "тёмная";
+            }
+        }
+
+        private void UpdateThemeTooltip()
+        {
+            if (themeToggleButton == null || toolTip1 == null)
+            {
+                return;
+            }
+
+            string text;
+            switch (AppTheme.Mode)
+            {
+                case AppThemeMode.Light:
+                    text = "Светлая тема · нажмите для переключения";
+                    break;
+                case AppThemeMode.Auto:
+                    text = "Автоматически (как в Windows) · сейчас "
+                        + (AppTheme.IsLight ? "светлая" : "тёмная");
+                    break;
+                default:
+                    text = "Тёмная тема · нажмите для переключения";
+                    break;
+            }
+
+            toolTip1.SetToolTip(themeToggleButton, text);
         }
 
         private void OnAppThemeChanged(object sender, EventArgs e)
@@ -524,12 +624,7 @@ namespace WOTBO
             if (themeToggleButton != null)
             {
                 themeToggleButton.Invalidate();
-                if (toolTip1 != null)
-                {
-                    toolTip1.SetToolTip(
-                        themeToggleButton,
-                        AppTheme.IsLight ? "Включить тёмную тему" : "Включить светлую тему");
-                }
+                UpdateThemeTooltip();
             }
 
             if (ButtonClose != null) ButtonClose.Invalidate();

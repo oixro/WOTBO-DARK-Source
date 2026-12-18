@@ -65,6 +65,7 @@ namespace WOTBO.UI
         private readonly Timer _searchTimer;
         private readonly Timer _noticeTimer;
         private readonly Timer _fadeTimer;
+        private readonly Timer _themeTimer;
         private readonly Stopwatch _fadeClock = new Stopwatch();
         private readonly ContextMenuStrip _menu;
         private readonly ToolStripMenuItem _copyEntryMenuItem;
@@ -294,6 +295,9 @@ namespace WOTBO.UI
             };
             _fadeTimer = new Timer { Interval = 15 };
             _fadeTimer.Tick += OnFadeTick;
+            _themeTimer = new Timer { Interval = 1500 };
+            _themeTimer.Tick += delegate { CheckAutoTheme(); };
+            _themeTimer.Start();
 
             _wheelFilter = new WheelMessageFilter(this, _list);
             Application.AddMessageFilter(_wheelFilter);
@@ -313,6 +317,7 @@ namespace WOTBO.UI
                 _searchTimer.Stop();
                 _noticeTimer.Stop();
                 _fadeTimer.Stop();
+                _themeTimer.Stop();
             };
 
             LayoutControls();
@@ -1026,6 +1031,43 @@ namespace WOTBO.UI
                 (int)Math.Round(color.B * amount + background.B * (1f - amount)));
         }
 
+        /// <summary>Перекрасить окно журнала с плавным fade старой темы.</summary>
+        public void ApplyThemeAnimated()
+        {
+            if (IsDisposed)
+            {
+                return;
+            }
+
+            ThemeFadeOverlay.Stop(this);
+            Bitmap snapshot = null;
+            if (UiMotion.Enabled && IsHandleCreated && Visible)
+            {
+                snapshot = ThemeFadeOverlay.CaptureSnapshot(this);
+            }
+
+            ApplyTheme();
+            if (snapshot != null)
+            {
+                ThemeFadeOverlay.Play(this, snapshot);
+            }
+        }
+
+        private void CheckAutoTheme()
+        {
+            if (IsDisposed || AppTheme.Mode != AppThemeMode.Auto)
+            {
+                return;
+            }
+
+            bool before = AppTheme.IsLight;
+            AppTheme.Reload();
+            if (AppTheme.IsLight != before)
+            {
+                ApplyThemeAnimated();
+            }
+        }
+
         /// <summary>Перекрасить окно журнала под текущую тему.</summary>
         public void ApplyTheme()
         {
@@ -1067,6 +1109,7 @@ namespace WOTBO.UI
                 _searchTimer.Dispose();
                 _noticeTimer.Dispose();
                 _fadeTimer.Dispose();
+                _themeTimer.Dispose();
                 _menu.Dispose();
             }
 

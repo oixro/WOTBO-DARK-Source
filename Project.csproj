@@ -262,6 +262,8 @@
     <Compile Include="UI\AppTheme.cs" />
     <Compile Include="UI\ThemeApplier.cs" />
     <Compile Include="UI\ThemeToggleButton.cs" />
+    <Compile Include="UI\ThemeFadeOverlay.cs" />
+    <Compile Include="UI\WindowsTheme.cs" />
     <Compile Include="UI\UiMotion.cs" />
     <Compile Include="UI\DefenderProgressForm.cs" />
     <Compile Include="UI\DefenderSafeModeProgressForm.cs" />

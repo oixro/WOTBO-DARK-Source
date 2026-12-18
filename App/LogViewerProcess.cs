@@ -147,7 +147,7 @@ namespace WOTBO.App
                                         }
                                         else if (index == 1)
                                         {
-                                            form.BeginInvoke((Action)form.ApplyTheme);
+                                            form.BeginInvoke((Action)form.ApplyThemeAnimated);
                                         }
                                     }
                                     catch

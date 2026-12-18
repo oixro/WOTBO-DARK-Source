@@ -77,6 +77,7 @@ namespace WOTBO.Services.Registry
         public const string RememberLastTab = "rememberLastTab";
         public const string UiScale = "uiScale";
         public const string LightTheme = "lightTheme";
+        public const string ThemeMode = "themeMode";
         public const string JpegImportQuality = "JPEGImportQuality";
         public const string MaxCachedIcons = "Max Cached Icons";
         public const string StickyKeysFlags = "Flags";
