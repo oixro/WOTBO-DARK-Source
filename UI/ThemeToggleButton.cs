@@ -204,14 +204,19 @@ namespace WOTBO.UI
 
                 if (mode == AppThemeMode.Dark)
                 {
-                    // Луна: серп из двух окружностей.
+                    // Луна: серп — разность двух окружностей, открытый вправо-вверх.
+                    g.RotateTransform(-18f);
                     using (var brush = new SolidBrush(iconColor))
-                    using (var moon = new GraphicsPath())
+                    using (var outerPath = new GraphicsPath())
+                    using (var innerPath = new GraphicsPath())
                     {
-                        moon.FillMode = FillMode.Alternate;
-                        moon.AddEllipse(-4.8f * s, -5.1f * s, 10.2f * s, 10.2f * s);
-                        moon.AddEllipse(-1.4f * s, -6.1f * s, 9.8f * s, 9.8f * s);
-                        g.FillPath(brush, moon);
+                        outerPath.AddEllipse(-6.8f * s, -5.6f * s, 11.6f * s, 11.6f * s);
+                        innerPath.AddEllipse(-2.6f * s, -7.1f * s, 10.8f * s, 10.8f * s);
+                        using (var moon = new Region(outerPath))
+                        {
+                            moon.Exclude(innerPath);
+                            g.FillRegion(brush, moon);
+                        }
                     }
                 }
                 else if (mode == AppThemeMode.Auto)

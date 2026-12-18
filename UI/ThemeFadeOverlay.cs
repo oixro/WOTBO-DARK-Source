@@ -48,6 +48,7 @@ namespace WOTBO.UI
             float alpha = (float)Math.Max(0.0, 1.0 - eased);
             if (alpha <= 0.001f)
             {
+                Visible = false;
                 return;
             }
 
@@ -110,14 +111,7 @@ namespace WOTBO.UI
         {
             if (_clock.ElapsedMilliseconds >= DurationMs)
             {
-                _timer.Stop();
-                Control parent = Parent;
-                if (parent != null)
-                {
-                    parent.Controls.Remove(this);
-                }
-
-                Dispose();
+                Finish();
                 return;
             }
 
@@ -153,6 +147,18 @@ namespace WOTBO.UI
             {
                 return null;
             }
+        }
+
+        private void Finish()
+        {
+            _timer.Stop();
+            Control parent = Parent;
+            if (parent != null)
+            {
+                parent.Controls.Remove(this);
+            }
+
+            Dispose();
         }
 
         public static void Stop(Form form)

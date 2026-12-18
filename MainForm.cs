@@ -631,7 +631,6 @@ namespace WOTBO
             if (pcInfo != null) pcInfo.Relayout();
 
             Invalidate(true);
-            Refresh();
         }
 
         #region my void's
