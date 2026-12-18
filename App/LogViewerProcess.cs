@@ -25,7 +25,7 @@ namespace WOTBO.App
         {
             string path = string.IsNullOrEmpty(logFilePath) ? AppPaths.LogFilePath : logFilePath;
 
-            if (TrySignalExisting())
+            if (TrySignalExisting(path))
             {
                 Log.Debug("UI", "окно журнала уже открыто — активирую");
                 return;
@@ -88,7 +88,7 @@ namespace WOTBO.App
 
             if (!owned)
             {
-                SignalActivate();
+                SignalOpenRequest(path);
                 if (mutex != null)
                 {
                     mutex.Dispose();
@@ -143,7 +143,11 @@ namespace WOTBO.App
 
                                         if (index == 0)
                                         {
-                                            form.BeginInvoke((Action)form.ActivateFromSignal);
+                                            string requestedPath = TakeOpenRequestPath();
+                                            form.BeginInvoke((Action)delegate
+                                            {
+                                                form.OpenFromSignal(requestedPath);
+                                            });
                                         }
                                         else if (index == 1)
                                         {
@@ -195,13 +199,15 @@ namespace WOTBO.App
             }
         }
 
-        private static bool TrySignalExisting()
+        private static bool TrySignalExisting(string logFilePath)
         {
             int pid = FindViewerProcessId();
             if (pid <= 0)
             {
                 return false;
             }
+
+            WriteOpenRequest(logFilePath);
 
             try
             {
@@ -221,12 +227,14 @@ namespace WOTBO.App
             }
             catch
             {
+                DeleteOpenRequest();
                 return false;
             }
         }
 
-        private static void SignalActivate()
+        private static void SignalOpenRequest(string logFilePath)
         {
+            WriteOpenRequest(logFilePath);
             try
             {
                 using (EventWaitHandle activate = EventWaitHandle.OpenExisting(ActivateEventName))
@@ -236,6 +244,61 @@ namespace WOTBO.App
             }
             catch
             {
+                DeleteOpenRequest();
+            }
+        }
+
+        private static string OpenRequestPath
+        {
+            get { return Path.Combine(AppPaths.Temp, "wotbo-log-viewer-open.txt"); }
+        }
+
+        /// <summary>
+        /// Путь для уже открытого окна журнала: событие активации не умеет
+        /// передавать строки, поэтому кладём путь в temp-файл до сигнала.
+        /// </summary>
+        private static void WriteOpenRequest(string logFilePath)
+        {
+            try
+            {
+                File.WriteAllText(OpenRequestPath, logFilePath ?? string.Empty);
+            }
+            catch
+            {
+            }
+        }
+
+        private static void DeleteOpenRequest()
+        {
+            try
+            {
+                if (File.Exists(OpenRequestPath))
+                {
+                    File.Delete(OpenRequestPath);
+                }
+            }
+            catch
+            {
+            }
+        }
+
+        private static string TakeOpenRequestPath()
+        {
+            try
+            {
+                string file = OpenRequestPath;
+                if (!File.Exists(file))
+                {
+                    return null;
+                }
+
+                string path = File.ReadAllText(file).Trim();
+                File.Delete(file);
+                return string.IsNullOrEmpty(path) ? null : path;
+            }
+            catch
+            {
+                return null;
             }
         }
 

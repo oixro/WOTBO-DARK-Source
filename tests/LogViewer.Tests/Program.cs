@@ -62,6 +62,7 @@ internal static class Program
         Run("log viewer args read path", LogViewerArgsReadPath);
         Run("log viewer args detect switch case-insensitively", LogViewerArgsDetectSwitch);
         Run("log viewer args fallback when path missing", LogViewerArgsFallback);
+        Run("log viewer args dropped log path", LogViewerArgsDroppedLog);
         Run("registry value convert accepts integers and numeric strings", RegistryValueConvertAcceptsNumbers);
         Run("registry value convert rejects invalid values", RegistryValueConvertRejectsInvalid);
         Run("update script writes utf8 bom", UpdateScriptWritesUtf8Bom);
@@ -978,6 +979,26 @@ internal static class Program
             @"C:\Temp\default.log",
             LogViewerArguments.GetLogFilePath(new[] { "WOTBO.exe", "--log-viewer" }, @"C:\Temp\default.log"),
             "fallback path");
+    }
+
+    private static void LogViewerArgsDroppedLog()
+    {
+        string[] dropped = { "WOTBO.exe", @"C:\Temp\wotbo.log" };
+        AssertTrue(LogViewerArguments.IsViewer(dropped), "dropped log opens viewer");
+        AssertEqual(@"C:\Temp\wotbo.log", LogViewerArguments.GetLogFilePath(dropped, @"C:\Temp\default.log"), "dropped path");
+        AssertTrue(
+            LogViewerArguments.IsViewer(new[] { "WOTBO.exe", @"D:\Logs\WOTBO.LOG" }),
+            "dropped log extension is case-insensitive");
+        AssertTrue(
+            !LogViewerArguments.IsViewer(new[] { "WOTBO.exe", @"C:\Temp\wotbo.txt" }),
+            "other file extensions ignored");
+        AssertTrue(
+            !LogViewerArguments.IsViewer(new[] { "WOTBO.exe", "--fix-explorer" }),
+            "switch is not a dropped file");
+        AssertTrue(!LogViewerArguments.IsViewer(new[] { "WOTBO.exe" }), "no dropped file");
+        AssertTrue(
+            LogViewerArguments.IsViewer(new[] { "WOTBO.exe", "--fix-explorer", @"C:\Temp\wotbo.log" }),
+            "dropped log among arguments");
     }
 
     private static void RegistryValueConvertAcceptsNumbers()

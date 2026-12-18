@@ -48,7 +48,7 @@ namespace WOTBO.UI
         private const int OpenFadeMs = 170;
         private const int CloseFadeMs = 140;
 
-        private readonly string _logFilePath;
+        private string _logFilePath;
         private readonly LogListView _list;
         private readonly Panel _header;
         private readonly Label _title;
@@ -347,7 +347,14 @@ namespace WOTBO.UI
             }
 
             _started = true;
-            _reader = new LogTailReader(_logFilePath);
+            LoadLogFile(_logFilePath);
+            _pollTimer.Start();
+            _list.Focus();
+        }
+
+        private void LoadLogFile(string path)
+        {
+            _reader = new LogTailReader(path);
             LogPollResult first = _reader.Poll();
             _fileMissing = first.FileMissing;
 
@@ -355,8 +362,72 @@ namespace WOTBO.UI
             RebuildView(true);
             _newEntries = 0;
             UpdateStatus();
-            _pollTimer.Start();
-            _list.Focus();
+        }
+
+        /// <summary>
+        /// Сигнал из другого процесса: поднять окно журнала и, если передан
+        /// другой файл (перетащили на WOTBO.exe), переключиться на него.
+        /// </summary>
+        public void OpenFromSignal(string logFilePath)
+        {
+            if (IsDisposed)
+            {
+                return;
+            }
+
+            ActivateFromSignal();
+
+            string next = NormalizeLogPath(logFilePath);
+            if (next.Length == 0)
+            {
+                return;
+            }
+
+            string current = NormalizeLogPath(_logFilePath);
+            if (string.Equals(next, current, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            if (!_started)
+            {
+                _logFilePath = next;
+                return;
+            }
+
+            try
+            {
+                _logFilePath = next;
+                _searchBox.Text = string.Empty;
+                _searchTimer.Stop();
+                _searchText = string.Empty;
+                _selectedLevels = LogFilter.DefaultLevels;
+                UpdateChipStyles();
+                ClearNotice();
+                LoadLogFile(_logFilePath);
+                _list.Focus();
+            }
+            catch (Exception exception)
+            {
+                ShowNotice("Не удалось открыть журнал: " + exception.Message, ErrorColor, true);
+            }
+        }
+
+        private static string NormalizeLogPath(string path)
+        {
+            if (string.IsNullOrWhiteSpace(path))
+            {
+                return string.Empty;
+            }
+
+            try
+            {
+                return Path.GetFullPath(path.Trim());
+            }
+            catch
+            {
+                return path.Trim();
+            }
         }
 
         private void AddChip(string prefix, LogLevelFilter mask, bool isAll, Color color)
