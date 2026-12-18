@@ -74,6 +74,8 @@ internal static class Program
         Run("bluefolders modern never falls back to system32", BlueFoldersModernNoFallback);
         Run("bluefolders legacy dll backup wins on modern", BlueFoldersLegacyDllBackup);
         Run("bluefolders old windows uses system32", BlueFoldersOldWindows);
+        Run("single instance excludes current and log viewer", SingleInstanceFiltersProcesses);
+        Run("two loggers do not interleave lines", TwoLoggersDoNotInterleaveLines);
         Run("registry value convert accepts integers and numeric strings", RegistryValueConvertAcceptsNumbers);
         Run("registry value convert rejects invalid values", RegistryValueConvertRejectsInvalid);
         Run("update script writes utf8 bom", UpdateScriptWritesUtf8Bom);
@@ -1396,6 +1398,58 @@ internal static class Program
             "win10 1903+ uses mun");
         AssertTrue(!BlueFoldersRecovery.UsesMun(true, 17763), "17763 uses dll");
         AssertTrue(BlueFoldersRecovery.UsesMun(true, 19045), "19045 uses mun");
+    }
+
+    private static void SingleInstanceFiltersProcesses()
+    {
+        var processes = new List<ProcessSnapshot>
+        {
+            new ProcessSnapshot { Id = 10, ProcessName = "WOTBO", MainWindowTitle = "WOTBO", CommandLine = "WOTBO.exe" },
+            new ProcessSnapshot { Id = 11, ProcessName = "WOTBO", MainWindowTitle = "WOTBO", CommandLine = "WOTBO.exe" },
+            new ProcessSnapshot { Id = 12, ProcessName = "WOTBO", MainWindowTitle = LogViewerArguments.WindowTitle, CommandLine = "WOTBO.exe --log-viewer" },
+            new ProcessSnapshot { Id = 13, ProcessName = "notepad", MainWindowTitle = "x", CommandLine = "notepad.exe" },
+            new ProcessSnapshot { Id = 14, ProcessName = "wotbo", MainWindowTitle = LogViewerArguments.WindowTitle, CommandLine = "WOTBO.exe" },
+        };
+
+        int[] pids = SingleInstanceCoordinator.OtherInstancePids(10, processes);
+        AssertEqual(1, pids.Length, "only the other main instance");
+        AssertEqual(11, pids[0], "other instance pid");
+    }
+
+    private static void TwoLoggersDoNotInterleaveLines()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "wotbo-log-race-" + Guid.NewGuid().ToString("N"));
+        string path = Path.Combine(dir, "wotbo.log");
+        try
+        {
+            Directory.CreateDirectory(dir);
+            var first = new AppLogger(path);
+            var second = new AppLogger(path);
+            var writer1 = System.Threading.Tasks.Task.Run(delegate
+            {
+                for (int i = 0; i < 200; i++) first.Info("Test", "writer1-" + i);
+            });
+            var writer2 = System.Threading.Tasks.Task.Run(delegate
+            {
+                for (int i = 0; i < 200; i++) second.Info("Test", "writer2-" + i);
+            });
+            System.Threading.Tasks.Task.WaitAll(writer1, writer2);
+
+            string[] lines = File.ReadAllLines(path);
+            AssertEqual(400, lines.Length, "all lines written");
+            for (int i = 0; i < lines.Length; i++)
+            {
+                AssertTrue(
+                    System.Text.RegularExpressions.Regex.IsMatch(
+                        lines[i],
+                        @"^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{4} - \[INFO \] \[Test\] writer[12]-\d+$"),
+                    "line " + i + " is intact: " + lines[i]);
+            }
+        }
+        finally
+        {
+            Cleanup(path);
+        }
     }
 
     private static void Cleanup(string path)

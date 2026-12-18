@@ -70,7 +70,7 @@ namespace WOTBO.App
             new Lazy<ILegacyCleanupService>(() => new LegacyCleanupService(Processes, Tweaks, Log.Instance));
 
         private static readonly Lazy<StartupWorkflow> StartupLazy =
-            new Lazy<StartupWorkflow>(() => new StartupWorkflow(Registry, Processes, Tweaks, Log.Instance));
+            new Lazy<StartupWorkflow>(() => new StartupWorkflow(Registry, Tweaks, Log.Instance));
 
         private static readonly Lazy<TweakContext> TweakContextLazy =
             new Lazy<TweakContext>(() => new TweakContext(

@@ -92,6 +92,7 @@
     <Compile Include="App\ProgramLinks.cs" />
     <Compile Include="App\AppSettings.cs" />
     <Compile Include="App\InstanceGuard.cs" />
+    <Compile Include="App\SingleInstanceCoordinator.cs" />
     <Compile Include="App\LogViewerProcess.cs" />
     <Compile Include="App\Logging\AppLogger.cs" />
     <Compile Include="App\Logging\IAppLogger.cs" />

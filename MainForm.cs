@@ -1071,12 +1071,7 @@ namespace WOTBO
 
             _shutdownStarted = true;
             _closeReady = true;
-            Log.Info("App", "closing");
-
-            // Закрытие должно быть мгновенным: не ждём Detect-ы, запущенные
-            // процессы и очистку рабочей папки. Ресурсы в temp переиспользуются
-            // при следующем запуске или пересоздаются при смене версии.
-            // Отдельный процесс журнала при этом продолжает работать.
+            Log.Debug("UI", "закрытие: disposable");
             try
             {
                 notifier.Dispose();
@@ -1085,8 +1080,34 @@ namespace WOTBO
             {
             }
 
-            InstanceGuard.Release();
-            Environment.Exit(0);
+            Log.Info("App", "closing");
+
+            // Очистка рабочей папки не должна задерживать закрытие больше
+            // пары секунд. Отдельный процесс журнала при этом продолжает работать.
+            try
+            {
+                System.Threading.Tasks.Task cleanup = System.Threading.Tasks.Task.Run(delegate
+                {
+                    AppServices.Workspace.Cleanup();
+                });
+                if (!cleanup.Wait(2000))
+                {
+                    Log.Warn("Temp", "очистка рабочей папки при закрытии не завершилась за 2000 мс");
+                }
+            }
+            catch (Exception exception)
+            {
+                Log.Warn("Temp", "cleanup при закрытии: " + exception.Message);
+            }
+
+            try
+            {
+                InstanceGuard.Release();
+            }
+            finally
+            {
+                Environment.Exit(0);
+            }
         }
         #endregion
     }

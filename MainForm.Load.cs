@@ -113,8 +113,7 @@ namespace WOTBO
 
             Log.Debug("UI", $"dpi aware={NativeMethods.DpiAwareness()}, dpi={DeviceDpi}, screen={Screen.FromControl(this).Bounds}, client={ClientSize.Width}x{ClientSize.Height}, autoscale={AutoScaleDimensions}");
 
-            #region проверка запущенна ли + eula
-            AppServices.Startup.EnsureSingleInstance(exename, exepath);
+            #region проверка eula
             if (!AppServices.Startup.IsEulaAccepted())
             {
                 Log.Info("App", "eula null");

@@ -1,7 +1,10 @@
 using System;
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.IO;
+using System.Security.Cryptography;
 using System.Text;
+using System.Threading;
 
 namespace WOTBO.App.Logging
 {
@@ -20,7 +23,12 @@ namespace WOTBO.App.Logging
     /// </summary>
     public sealed class AppLogger : IAppLogger
     {
+        private static readonly ConcurrentDictionary<string, object> ProcessLocks =
+            new ConcurrentDictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+
         private readonly object _sync = new object();
+        private readonly object _processLock;
+        private readonly Mutex _fileMutex;
         private readonly object _timestampSync = new object();
         private long _lastTimestampTicks;
         private readonly string _filePath;
@@ -41,6 +49,29 @@ namespace WOTBO.App.Logging
             _filePath = filePath;
             _maxFileBytes = DefaultMaxFileBytes;
 
+            string fullPath;
+            try
+            {
+                fullPath = Path.GetFullPath(filePath).ToLowerInvariant();
+            }
+            catch
+            {
+                fullPath = filePath.ToLowerInvariant();
+            }
+
+            _processLock = ProcessLocks.GetOrAdd(fullPath, _ => new object());
+            if (Environment.OSVersion.Platform == PlatformID.Win32NT)
+            {
+                try
+                {
+                    _fileMutex = new Mutex(false, "Global\\WOTBO_Log_" + HashName(fullPath));
+                }
+                catch
+                {
+                    _fileMutex = null;
+                }
+            }
+
             // DEBUG включён всегда: приложение диагностируется по логу,
             // поэтому отдельный переключатель не нужен.
             _minimumLevel = LogLevel.Debug;
@@ -50,10 +81,13 @@ namespace WOTBO.App.Logging
             : this(filePath)
         {
             _maxFileBytes = Math.Max(MinFileBytes, maxFileBytes);
-            lock (_sync)
+            WithFileLock(delegate
             {
-                TrimIfNeededLocked();
-            }
+                lock (_sync)
+                {
+                    TrimIfNeededLocked();
+                }
+            });
         }
 
         /// <summary>
@@ -72,11 +106,14 @@ namespace WOTBO.App.Logging
             }
             set
             {
-                lock (_sync)
+                WithFileLock(delegate
                 {
-                    _maxFileBytes = Math.Max(MinFileBytes, value);
-                    TrimIfNeededLocked();
-                }
+                    lock (_sync)
+                    {
+                        _maxFileBytes = Math.Max(MinFileBytes, value);
+                        TrimIfNeededLocked();
+                    }
+                });
             }
         }
 
@@ -221,54 +258,121 @@ namespace WOTBO.App.Logging
         /// </summary>
         private void Append(string line)
         {
-            lock (_sync)
+            WithFileLock(delegate
             {
+                lock (_sync)
+                {
+                    try
+                    {
+                        // Держим файл открытым: открытие/закрытие на каждую строку
+                        // заметно тормозило detect-цикл на старте. FileShare.ReadWrite
+                        // и FileShare.Delete оставляют доступными окно журнала F12,
+                        // Get-Content -Wait, копирование и чтение во время работы.
+                        // AutoFlush сохраняет каждую
+                        // строку сразу, как и раньше.
+                        if (_writer != null && !File.Exists(_filePath))
+                        {
+                            CloseWriter();
+                        }
+
+                        if (_writer == null)
+                        {
+                            var stream = new FileStream(
+                                _filePath,
+                                FileMode.Append,
+                                FileAccess.Write,
+                                FileShare.ReadWrite | FileShare.Delete);
+                            _writer = new StreamWriter(stream, Encoding.UTF8) { AutoFlush = true };
+                        }
+
+                        // Другой процесс мог дописать файл, пока этот writer
+                        // был открыт: перед записью всегда встаём в конец.
+                        _writer.Flush();
+                        if (_writer.BaseStream.CanSeek)
+                        {
+                            _writer.BaseStream.Seek(0, SeekOrigin.End);
+                        }
+
+                        _writer.WriteLine(line);
+
+                        if (_maxFileBytes > 0 && _writer.BaseStream.Length > _maxFileBytes)
+                        {
+                            CloseWriter();
+                            TrimIfNeededLocked();
+                        }
+                    }
+                    catch (IOException)
+                    {
+                        // Лог не должен ронять приложение: файл мог быть занят или
+                        // удалён очисткой temp — закрываем и попробуем открыть заново
+                        // на следующей строке.
+                        CloseWriter();
+                    }
+                    catch (UnauthorizedAccessException)
+                    {
+                        CloseWriter();
+                    }
+                    catch (ObjectDisposedException)
+                    {
+                        CloseWriter();
+                    }
+                }
+            });
+        }
+
+        /// <summary>
+        /// Межпроцессная блокировка записи в один лог (и внутрипроцессная для
+        /// платформ без именованных мьютексов).
+        /// </summary>
+        private void WithFileLock(Action action)
+        {
+            lock (_processLock)
+            {
+                bool taken = false;
                 try
                 {
-                    // Держим файл открытым: открытие/закрытие на каждую строку
-                    // заметно тормозило detect-цикл на старте. FileShare.ReadWrite
-                    // и FileShare.Delete оставляют доступными окно журнала F12,
-                    // Get-Content -Wait, копирование и чтение во время работы.
-                    // AutoFlush сохраняет каждую
-                    // строку сразу, как и раньше.
-                    if (_writer != null && !File.Exists(_filePath))
+                    if (_fileMutex != null)
                     {
-                        CloseWriter();
+                        try
+                        {
+                            taken = _fileMutex.WaitOne(2000);
+                        }
+                        catch (AbandonedMutexException)
+                        {
+                            taken = true;
+                        }
                     }
 
-                    if (_writer == null)
+                    action();
+                }
+                finally
+                {
+                    if (taken && _fileMutex != null)
                     {
-                        var stream = new FileStream(
-                            _filePath,
-                            FileMode.Append,
-                            FileAccess.Write,
-                            FileShare.ReadWrite | FileShare.Delete);
-                        _writer = new StreamWriter(stream, Encoding.UTF8) { AutoFlush = true };
-                    }
-
-                    _writer.WriteLine(line);
-
-                    if (_maxFileBytes > 0 && _writer.BaseStream.Length > _maxFileBytes)
-                    {
-                        CloseWriter();
-                        TrimIfNeededLocked();
+                        try
+                        {
+                            _fileMutex.ReleaseMutex();
+                        }
+                        catch
+                        {
+                        }
                     }
                 }
-                catch (IOException)
+            }
+        }
+
+        private static string HashName(string value)
+        {
+            using (var sha = SHA256.Create())
+            {
+                byte[] bytes = sha.ComputeHash(Encoding.UTF8.GetBytes(value));
+                var builder = new StringBuilder(bytes.Length * 2);
+                for (int i = 0; i < bytes.Length; i++)
                 {
-                    // Лог не должен ронять приложение: файл мог быть занят или
-                    // удалён очисткой temp — закрываем и попробуем открыть заново
-                    // на следующей строке.
-                    CloseWriter();
+                    builder.Append(bytes[i].ToString("x2", CultureInfo.InvariantCulture));
                 }
-                catch (UnauthorizedAccessException)
-                {
-                    CloseWriter();
-                }
-                catch (ObjectDisposedException)
-                {
-                    CloseWriter();
-                }
+
+                return builder.ToString();
             }
         }
 

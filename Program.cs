@@ -126,6 +126,16 @@ namespace WOTBO
                 return;
             }
 
+            if (!SingleInstanceCoordinator.AcquireOrTakeOver())
+            {
+                WOTBO.UI.WotboMessageBox.Show(
+                    "WOTBO уже запущен.",
+                    "WOTBO",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+                return;
+            }
+
             AppBootstrap.Run();
         }
 
