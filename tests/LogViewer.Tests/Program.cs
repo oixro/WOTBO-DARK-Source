@@ -10,6 +10,7 @@ using WOTBO.App.Logging;
 using WOTBO.Services.Defender;
 using WOTBO.Services.Logging;
 using WOTBO.Services.Network;
+using WOTBO.Services.Privileges;
 using WOTBO.Services.Registry;
 using WOTBO.UI;
 
@@ -63,6 +64,10 @@ internal static class Program
         Run("log viewer args detect switch case-insensitively", LogViewerArgsDetectSwitch);
         Run("log viewer args fallback when path missing", LogViewerArgsFallback);
         Run("log viewer args dropped log path", LogViewerArgsDroppedLog);
+        Run("superuser validates PE bytes", SuperUserValidatesPeBytes);
+        Run("superuser restores missing file", SuperUserRestoresMissingFile);
+        Run("superuser repairs corrupted file", SuperUserRepairsCorruptedFile);
+        Run("superuser keeps valid file", SuperUserKeepsValidFile);
         Run("registry value convert accepts integers and numeric strings", RegistryValueConvertAcceptsNumbers);
         Run("registry value convert rejects invalid values", RegistryValueConvertRejectsInvalid);
         Run("update script writes utf8 bom", UpdateScriptWritesUtf8Bom);
@@ -1247,6 +1252,80 @@ internal static class Program
         public System.Threading.Tasks.Task DownloadFileAsync(string url, string path)
         {
             return System.Threading.Tasks.Task.FromResult(0);
+        }
+    }
+
+    private static void SuperUserValidatesPeBytes()
+    {
+        AssertTrue(!SuperUserFile.IsValidExecutable(null), "null invalid");
+        AssertTrue(!SuperUserFile.IsValidExecutable(new byte[0]), "empty invalid");
+        AssertTrue(!SuperUserFile.IsValidExecutable(new byte[] { 1, 2, 3 }), "short invalid");
+        AssertTrue(SuperUserFile.IsValidExecutable(new byte[] { 0x4D, 0x5A, 0, 0 }), "MZ valid");
+        AssertTrue(!SuperUserFile.IsValidExecutable(new byte[] { 0x4D, 0x5B, 0, 0 }), "not MZ invalid");
+    }
+
+    private static void SuperUserRestoresMissingFile()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "wotbo-su-" + Guid.NewGuid().ToString("N"));
+        string path = Path.Combine(dir, "su.exe");
+        byte[] embedded = new byte[] { 0x4D, 0x5A, 90, 0, 1, 2, 3 };
+        var log = new NullAppLogger();
+        try
+        {
+            string error;
+            bool ok = SuperUserFile.EnsureFile(path, embedded, log, out error);
+            AssertTrue(ok, "missing restored: " + error);
+            AssertTrue(File.Exists(path), "file exists");
+            AssertTrue(File.ReadAllBytes(path).SequenceEqual(embedded), "bytes equal");
+            AssertTrue(string.IsNullOrEmpty(error), "no error");
+        }
+        finally
+        {
+            Cleanup(path);
+        }
+    }
+
+    private static void SuperUserRepairsCorruptedFile()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "wotbo-su-" + Guid.NewGuid().ToString("N"));
+        string path = Path.Combine(dir, "su.exe");
+        byte[] embedded = new byte[] { 0x4D, 0x5A, 90, 0, 4, 5, 6 };
+        var log = new NullAppLogger();
+        try
+        {
+            Directory.CreateDirectory(dir);
+            File.WriteAllBytes(path, new byte[] { 1, 2 });
+            string error;
+            bool ok = SuperUserFile.EnsureFile(path, embedded, log, out error);
+            AssertTrue(ok, "corrupted repaired: " + error);
+            AssertTrue(File.ReadAllBytes(path).SequenceEqual(embedded), "bytes replaced");
+        }
+        finally
+        {
+            Cleanup(path);
+        }
+    }
+
+    private static void SuperUserKeepsValidFile()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "wotbo-su-" + Guid.NewGuid().ToString("N"));
+        string path = Path.Combine(dir, "su.exe");
+        byte[] embedded = new byte[] { 0x4D, 0x5A, 90, 0, 7, 8, 9 };
+        var log = new NullAppLogger();
+        try
+        {
+            Directory.CreateDirectory(dir);
+            File.WriteAllBytes(path, embedded);
+            DateTime stamp = new DateTime(2020, 1, 2, 3, 4, 5, DateTimeKind.Utc);
+            File.SetLastWriteTimeUtc(path, stamp);
+            string error;
+            bool ok = SuperUserFile.EnsureFile(path, embedded, log, out error);
+            AssertTrue(ok, "valid kept: " + error);
+            AssertEqual(stamp, File.GetLastWriteTimeUtc(path), "mtime unchanged");
+        }
+        finally
+        {
+            Cleanup(path);
         }
     }
 

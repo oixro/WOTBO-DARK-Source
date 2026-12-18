@@ -5,6 +5,7 @@ using System.Text;
 using System.Windows.Forms;
 using WOTBO.App;
 using WOTBO.App.Logging;
+using WOTBO.Services.Privileges;
 using WOTBO.Services.Tweaks;
 using WOTBO.UI;
 
@@ -112,6 +113,12 @@ namespace WOTBO.Services.Windows
         /// </summary>
         private static void RestoreImageres()
         {
+            if (!SuperUserProvider.EnsureAvailable(Log.Instance))
+            {
+                Log.Error(Category, "su.exe недоступен — imageres не восстановлен", null);
+                return;
+            }
+
             foreach (string path in ImageresPaths)
             {
                 string name = Path.GetFileName(path);
@@ -126,7 +133,7 @@ namespace WOTBO.Services.Windows
                     AppServices.Processes.RunSuper(
                         "cmd.exe /c if exist \"" + path + "\" del /f /q \"" + path + "\"" +
                         " & ren \"" + backup + "\" \"" + name + "\"",
-                        AppServices.Workspace.SuExecutable);
+                        SuperUserProvider.ExecutablePath);
 
                     Log.Info(Category, name + " восстановлен из _bak");
                 }

@@ -6,6 +6,7 @@ using System.Windows.Forms;
 using Microsoft.Win32;
 using WOTBO.App;
 using WOTBO.App.Logging;
+using WOTBO.Services.Privileges;
 using WOTBO.Services.Registry;
 using WOTBO.UI;
 
@@ -132,22 +133,29 @@ namespace WOTBO.Services.Windows
                 // от админа не хватает, поэтому идём через su.exe (SYSTEM),
                 // как и сам твик.
                 bool fixedBySuper = false;
-                try
+                if (!SuperUserProvider.EnsureAvailable(Log.Instance))
                 {
-                    AppServices.Processes.RunSuper(
-                        "reg add \"HKCR\\" + InProcKey + "\" /v \"\" /t REG_SZ /d \"" + FileExplorerDll + "\" /f",
-                        AppServices.Workspace.SuExecutable);
-
-                    object check = AppServices.Registry.GetValue(
-                        RegistryHive.ClassesRoot, InProcKey, string.Empty);
-                    fixedBySuper = string.Equals(
-                        Convert.ToString(check),
-                        FileExplorerDll,
-                        StringComparison.OrdinalIgnoreCase);
+                    Log.Error(Category, "su.exe недоступен — InProcServer32 не восстановлен через суперпользователя", null);
                 }
-                catch (Exception exception)
+                else
                 {
-                    Log.Error(Category, "su.exe не смог вернуть InProcServer32", exception);
+                    try
+                    {
+                        AppServices.Processes.RunSuper(
+                            "reg add \"HKCR\\" + InProcKey + "\" /v \"\" /t REG_SZ /d \"" + FileExplorerDll + "\" /f",
+                            SuperUserProvider.ExecutablePath);
+
+                        object check = AppServices.Registry.GetValue(
+                            RegistryHive.ClassesRoot, InProcKey, string.Empty);
+                        fixedBySuper = string.Equals(
+                            Convert.ToString(check),
+                            FileExplorerDll,
+                            StringComparison.OrdinalIgnoreCase);
+                    }
+                    catch (Exception exception)
+                    {
+                        Log.Error(Category, "su.exe не смог вернуть InProcServer32", exception);
+                    }
                 }
 
                 if (fixedBySuper)

@@ -13,6 +13,8 @@
     <Compile Include="../../App/Logging/LogLevel.cs" Link="App/Logging/LogLevel.cs" />
     <Compile Include="../../App/Logging/IAppLogger.cs" Link="App/Logging/IAppLogger.cs" />
     <Compile Include="../../App/Logging/AppLogger.cs" Link="App/Logging/AppLogger.cs" />
+    <Compile Include="../../App/Logging/NullAppLogger.cs" Link="App/Logging/NullAppLogger.cs" />
+    <Compile Include="../../Services/Privileges/SuperUserFile.cs" Link="Services/Privileges/SuperUserFile.cs" />
     <Compile Include="../../Services/Network/BetaUpdateService.cs" Link="Services/Network/BetaUpdateService.cs" />
     <Compile Include="../../Services/Network/UpdateInstallScript.cs" Link="Services/Network/UpdateInstallScript.cs" />
     <Compile Include="../../Services/Network/INetworkService.cs" Link="Services/Network/INetworkService.cs" />

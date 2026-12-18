@@ -7,6 +7,7 @@ using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
 using WOTBO.App;
+using WOTBO.Services.Privileges;
 using WOTBO.UI;
 
 namespace WOTBO.Services.Tweaks
@@ -138,7 +139,6 @@ namespace WOTBO.Services.Tweaks
 
         public override void Apply(TweakContext context)
         {
-            EnsureSu(context);
 
             bool win10 = context.WindowsVersion.Detect().IsWindows10;
             string path = TargetPath();
@@ -203,7 +203,6 @@ namespace WOTBO.Services.Tweaks
 
         public override void Rollback(TweakContext context)
         {
-            EnsureSu(context);
             StopExplorer();
 
             RestoreOriginal(context, TargetPath());
@@ -415,28 +414,16 @@ namespace WOTBO.Services.Tweaks
             }
         }
 
-        /// <summary>
-        /// su.exe живёт в рабочей папке, а её чистит каждый запуск приложения.
-        /// Перед привилегированной командой проверяем и при необходимости
-        /// распаковываем заново.
-        /// </summary>
-        private static void EnsureSu(TweakContext context)
-        {
-            string path = context.Workspace.SuExecutable;
-            if (File.Exists(path))
-            {
-                return;
-            }
-
-            Directory.CreateDirectory(context.Workspace.Root);
-            File.WriteAllBytes(path, WOTBO.Properties.Resources.su);
-            Thread.Sleep(100);
-        }
-
         private static void RunSuper(TweakContext context, string command)
         {
-            EnsureSu(context);
-            context.Processes.RunSuper(command, context.Workspace.SuExecutable);
+            if (!SuperUserProvider.EnsureAvailable(context.Log))
+            {
+                throw new TweakApplyException(
+                    "su.exe недоступен — привилегированная операция отменена.\n\n" +
+                    "Возможно, файл заблокировал антивирус. Разрешите WOTBO восстановить su.exe и повторите.");
+            }
+
+            context.Processes.RunSuper(command, SuperUserProvider.ExecutablePath);
         }
 
         private static void ClearFolderReadOnly(TweakContext context)

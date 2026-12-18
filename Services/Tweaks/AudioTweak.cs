@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using Microsoft.Win32;
+using WOTBO.Services.Privileges;
 using WOTBO.Services.Registry;
 
 namespace WOTBO.Services.Tweaks
@@ -42,9 +43,14 @@ namespace WOTBO.Services.Tweaks
             // Бэкап значений .reg до импорта: откат вернёт точные прежние
             // значения, включая AllowMultipleBackgroundTasks и InactivityTimeoutMs.
             context.BackupRegFile(reg);
+            if (!SuperUserProvider.EnsureAvailable(context.Log))
+            {
+                throw new TweakApplyException("su.exe недоступен — не удалось применить аудио-твик.");
+            }
+
             context.Processes.RunSuper(
                 "regedit /s \"" + reg + "\"",
-                context.Workspace.SuExecutable);
+                SuperUserProvider.ExecutablePath);
             context.Registry.WriteValue(RegistryHive.LocalMachine, RegistryPaths.Audio, "DisableSpatialOnComboEndpoints", 1, RegistryValueKind.DWord);
             context.Registry.WriteValue(RegistryHive.LocalMachine, RegistryPaths.Audio, "DisableProtectedAudioDG", 1, RegistryValueKind.DWord);
             context.Registry.WriteValue(RegistryHive.LocalMachine, RegistryPaths.Audio, "DisableProtectedAudio", 1, RegistryValueKind.DWord);
@@ -61,9 +67,14 @@ namespace WOTBO.Services.Tweaks
             string reg = Path.Combine(context.Workspace.Root, "Audio_Lantency_delete.reg");
             if (File.Exists(reg))
             {
+                if (!SuperUserProvider.EnsureAvailable(context.Log))
+                {
+                    throw new TweakApplyException("su.exe недоступен — не удалось откатить аудио-твик.");
+                }
+
                 context.Processes.RunSuper(
                     "regedit /s \"" + reg + "\"",
-                    context.Workspace.SuExecutable);
+                    SuperUserProvider.ExecutablePath);
             }
 
             context.Registry.WriteValue(RegistryHive.LocalMachine, RegistryPaths.Audio, "DisableSpatialOnComboEndpoints", 0, RegistryValueKind.DWord);

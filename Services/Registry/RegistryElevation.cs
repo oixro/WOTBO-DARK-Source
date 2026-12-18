@@ -6,6 +6,7 @@ using System.Text;
 using Microsoft.Win32;
 using WOTBO.App;
 using WOTBO.App.Logging;
+using WOTBO.Services.Privileges;
 using WOTBO.Services.Processes;
 
 namespace WOTBO.Services.Registry
@@ -292,12 +293,12 @@ namespace WOTBO.Services.Registry
 
         private static bool Import(IAppLogger log, string file, string description)
         {
-            string su = AppServices.Workspace.SuExecutable;
-            if (!File.Exists(su))
+            if (!SuperUserProvider.EnsureAvailable(log))
             {
-                log.Error(Category, "su.exe не найден для защищённой операции: " + su, null);
                 return false;
             }
+
+            string su = SuperUserProvider.ExecutablePath;
 
             ProcessOutput result = AppServices.Processes.RunSuperResult(
                 "reg.exe import \"" + file + "\"",
