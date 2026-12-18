@@ -24,6 +24,7 @@ namespace WOTBO.App
                 string arg = args[i];
                 if (string.Equals(arg, Switch, StringComparison.OrdinalIgnoreCase)
                     || string.Equals(arg, "/?", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(arg, "-h", StringComparison.OrdinalIgnoreCase)
                     || string.Equals(arg, "--help", StringComparison.OrdinalIgnoreCase))
                 {
                     return true;
@@ -43,7 +44,7 @@ namespace WOTBO.App
             text.AppendLine("  WOTBO.exe <параметр> [значения]");
             text.AppendLine();
             text.AppendLine("Основные параметры:");
-            text.AppendLine("  -?                            показать этот список (также /? и --help)");
+            text.AppendLine("  -?                            показать этот список (также /?, -h и --help)");
             text.AppendLine("  --log-viewer [путь]           открыть окно «Журнал WOTBO»");
             text.AppendLine("                                (по умолчанию %TEMP%\\wotbo.log)");
             text.AppendLine("  --export-screenshots <папка> [масштаб]");

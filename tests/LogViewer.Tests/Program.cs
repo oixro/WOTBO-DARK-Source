@@ -912,6 +912,9 @@ internal static class Program
             CommandLineHelp.IsHelpRequested(new[] { "WOTBO.exe", "/?" }),
             "/? detected");
         AssertTrue(
+            CommandLineHelp.IsHelpRequested(new[] { "WOTBO.exe", "-h" }),
+            "-h detected");
+        AssertTrue(
             CommandLineHelp.IsHelpRequested(new[] { "WOTBO.exe", "--help" }),
             "--help detected");
         AssertTrue(
