@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Text;
 using Microsoft.Win32;
+using WOTBO.Services.Privileges;
 
 namespace WOTBO.Services.Tweaks
 {
@@ -86,6 +87,8 @@ namespace WOTBO.Services.Tweaks
                 .GetAwaiter()
                 .GetResult();
 
+            DeleteLeftoverSetupFiles(context);
+
             if (result.ExitCode != 0)
             {
                 throw new TweakApplyException(
@@ -106,6 +109,38 @@ namespace WOTBO.Services.Tweaks
         public override void Rollback(TweakContext context)
         {
             // OneDrive удаляется без автоматического восстановления.
+        }
+
+        private static void DeleteLeftoverSetupFiles(TweakContext context)
+        {
+            foreach (string setup in SystemSetups())
+            {
+                if (!File.Exists(setup))
+                {
+                    continue;
+                }
+
+                var watch = Stopwatch.StartNew();
+                try
+                {
+                    using (TrustedInstaller.Enter(context.Log, LogName, "удаление " + setup))
+                    {
+                        NativeFile.DeleteForce(setup);
+                    }
+
+                    context.Log.Info(
+                        LogName,
+                        "[TI] удаление " + setup + " — выполнено за " + watch.ElapsedMilliseconds + " мс");
+                }
+                catch (Exception exception)
+                {
+                    context.Log.Error(
+                        LogName,
+                        "[TI] не удалось удалить " + setup + " за " + watch.ElapsedMilliseconds
+                        + " мс: " + exception.Message,
+                        exception);
+                }
+            }
         }
 
         private static bool IsRunning()
@@ -141,7 +176,6 @@ namespace WOTBO.Services.Tweaks
             "$ErrorActionPreference = 'SilentlyContinue'\r\n" +
             "$log = Join-Path $env:TEMP 'wotbo-onedrive.log'\r\n" +
             "function Log($m) { Add-Content -Path $log -Value ((Get-Date -Format 'HH:mm:ss') + ' ' + $m) }\r\n" +
-            "$su = Join-Path $env:windir 'oixro\\su.exe'\r\n" +
             "Log 'start'\r\n" +
             "Get-Process OneDrive,OneDriveSetup -ErrorAction SilentlyContinue | Stop-Process -Force\r\n" +
             "$setups = @()\r\n" +
@@ -155,11 +189,7 @@ namespace WOTBO.Services.Tweaks
             "foreach ($f in @((Join-Path $env:windir 'System32\\OneDriveSetup.exe'), (Join-Path $env:windir 'SysWOW64\\OneDriveSetup.exe'))) {\r\n" +
             "  if (-not (Test-Path -LiteralPath $f)) { continue }\r\n" +
             "  Remove-Item -LiteralPath $f -Force -ErrorAction SilentlyContinue\r\n" +
-            "  if ((Test-Path -LiteralPath $f) -and (Test-Path -LiteralPath $su)) {\r\n" +
-            "    Log ('su rm ' + $f)\r\n" +
-            "    & cmd.exe /c ('\"' + $su + '\" /wrs cmd.exe /c del /f /q \"' + $f + '\"') | Out-Null\r\n" +
-            "  }\r\n" +
-            "  if (Test-Path -LiteralPath $f) { Log ('still ' + $f) } else { Log ('rm ' + $f) }\r\n" +
+            "  if (Test-Path -LiteralPath $f) { Log ('left ' + $f) } else { Log ('rm ' + $f) }\r\n" +
             "}\r\n" +
             "Get-AppxPackage -AllUsers *OneDrive* | Remove-AppxPackage -AllUsers -ErrorAction SilentlyContinue\r\n" +
             "$dirs = @(\r\n" +

@@ -10,7 +10,7 @@ README.
 
 Все записи в `MainForm` переведены на уровни и категории. Категория — короткое имя
 подсистемы: `App`, `UI`, `Windows`, `Temp`, `Tweak:<id>`, `Process`, `GPU`,
-`Network`, `Update`, `OneDrive`, `System`, `Registry`, `State`.
+`Network`, `Update`, `OneDrive`, `System`, `Registry`, `State`, `Privileges`.
 
 ```csharp
 Log.Info("Tweak:main.mpo", "MPO был применён");

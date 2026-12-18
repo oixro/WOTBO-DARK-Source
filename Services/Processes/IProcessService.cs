@@ -7,8 +7,8 @@ namespace WOTBO.Services.Processes
     ///
     /// Важно: <see cref="StartCaptured"/> и <see cref="StartCapturedAsync"/>
     /// не ждут завершения — это бывшие <c>hcmd</c>/<c>hcmdAsync</c>.
-    /// <see cref="RunSuper"/> ждёт и читает вывод, как бывший <c>supercmd</c>,
-    /// потому что через него работают операции Defender.
+    /// Привилегированные операции TrustedInstaller выполняются нативно и
+    /// через этот сервис больше не запускаются.
     /// </summary>
     public interface IProcessService
     {
@@ -29,18 +29,6 @@ namespace WOTBO.Services.Processes
 
         /// <summary>Бывший <c>powershell</c>: <c>powershell /command command</c>, скрыто.</summary>
         void StartPowerShell(string command);
-
-        /// <summary>
-        /// Бывший <c>supercmd</c>: <c>{suPath} /wrs cmd.exe /c command</c>.
-        /// Отдельный метод, не сливается с обычным запуском.
-        /// </summary>
-        void RunSuper(string command, string suPath);
-
-        /// <summary>
-        /// То же, что <see cref="RunSuper"/>, но возвращает код возврата и
-        /// вывод, не бросая исключение. Нужно для точной проверки результата.
-        /// </summary>
-        ProcessOutput RunSuperResult(string command, string suPath);
 
         /// <summary>Открыть URL. Возвращает <c>false</c>, если браузер не открылся.</summary>
         bool OpenUrl(string url);

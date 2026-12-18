@@ -6,6 +6,7 @@
     <Nullable>disable</Nullable>
     <LangVersion>7.3</LangVersion>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Program.cs" />
@@ -14,7 +15,6 @@
     <Compile Include="../../App/Logging/IAppLogger.cs" Link="App/Logging/IAppLogger.cs" />
     <Compile Include="../../App/Logging/AppLogger.cs" Link="App/Logging/AppLogger.cs" />
     <Compile Include="../../App/Logging/NullAppLogger.cs" Link="App/Logging/NullAppLogger.cs" />
-    <Compile Include="../../Services/Privileges/SuperUserFile.cs" Link="Services/Privileges/SuperUserFile.cs" />
     <Compile Include="../../Services/Tweaks/BlueFoldersRecovery.cs" Link="Services/Tweaks/BlueFoldersRecovery.cs" />
     <Compile Include="../../App/InstanceGuard.cs" Link="App/InstanceGuard.cs" />
     <Compile Include="../../Services/Processes/ProcessOutput.cs" Link="Services/Processes/ProcessOutput.cs" />

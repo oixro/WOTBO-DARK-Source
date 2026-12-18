@@ -12,7 +12,6 @@ using WOTBO.Services.Defender;
 using WOTBO.Services.Logging;
 using WOTBO.Services.Network;
 using WOTBO.Services.Processes;
-using WOTBO.Services.Privileges;
 using WOTBO.Services.Registry;
 using WOTBO.Services.Tweaks;
 using WOTBO.UI;
@@ -67,17 +66,11 @@ internal static class Program
         Run("log viewer args detect switch case-insensitively", LogViewerArgsDetectSwitch);
         Run("log viewer args fallback when path missing", LogViewerArgsFallback);
         Run("log viewer args dropped log path", LogViewerArgsDroppedLog);
-        Run("superuser validates PE bytes", SuperUserValidatesPeBytes);
-        Run("superuser restores missing file", SuperUserRestoresMissingFile);
-        Run("superuser repairs corrupted file", SuperUserRepairsCorruptedFile);
-        Run("superuser keeps valid file", SuperUserKeepsValidFile);
         Run("bluefolders target mun when mun exists", BlueFoldersTargetMunExists);
         Run("bluefolders target mun when only mun_bak exists", BlueFoldersTargetMunBackup);
         Run("bluefolders modern never falls back to system32", BlueFoldersModernNoFallback);
         Run("bluefolders legacy dll backup wins on modern", BlueFoldersLegacyDllBackup);
         Run("bluefolders old windows uses system32", BlueFoldersOldWindows);
-        Run("bluefolders swap is one privileged command", BlueFoldersSwapIsSingleCommand);
-        Run("bluefolders restore is one privileged command", BlueFoldersRestoreIsSingleCommand);
         Run("single instance excludes current and log viewer", SingleInstanceFiltersProcesses);
         Run("two loggers do not interleave lines", TwoLoggersDoNotInterleaveLines);
         Run("quiet process run does not warn on nonzero exit", QuietProcessRunDoesNotWarn);
@@ -1280,80 +1273,6 @@ internal static class Program
         }
     }
 
-    private static void SuperUserValidatesPeBytes()
-    {
-        AssertTrue(!SuperUserFile.IsValidExecutable(null), "null invalid");
-        AssertTrue(!SuperUserFile.IsValidExecutable(new byte[0]), "empty invalid");
-        AssertTrue(!SuperUserFile.IsValidExecutable(new byte[] { 1, 2, 3 }), "short invalid");
-        AssertTrue(SuperUserFile.IsValidExecutable(new byte[] { 0x4D, 0x5A, 0, 0 }), "MZ valid");
-        AssertTrue(!SuperUserFile.IsValidExecutable(new byte[] { 0x4D, 0x5B, 0, 0 }), "not MZ invalid");
-    }
-
-    private static void SuperUserRestoresMissingFile()
-    {
-        string dir = Path.Combine(Path.GetTempPath(), "wotbo-su-" + Guid.NewGuid().ToString("N"));
-        string path = Path.Combine(dir, "su.exe");
-        byte[] embedded = new byte[] { 0x4D, 0x5A, 90, 0, 1, 2, 3 };
-        var log = new NullAppLogger();
-        try
-        {
-            string error;
-            bool ok = SuperUserFile.EnsureFile(path, embedded, log, out error);
-            AssertTrue(ok, "missing restored: " + error);
-            AssertTrue(File.Exists(path), "file exists");
-            AssertTrue(File.ReadAllBytes(path).SequenceEqual(embedded), "bytes equal");
-            AssertTrue(string.IsNullOrEmpty(error), "no error");
-        }
-        finally
-        {
-            Cleanup(path);
-        }
-    }
-
-    private static void SuperUserRepairsCorruptedFile()
-    {
-        string dir = Path.Combine(Path.GetTempPath(), "wotbo-su-" + Guid.NewGuid().ToString("N"));
-        string path = Path.Combine(dir, "su.exe");
-        byte[] embedded = new byte[] { 0x4D, 0x5A, 90, 0, 4, 5, 6 };
-        var log = new NullAppLogger();
-        try
-        {
-            Directory.CreateDirectory(dir);
-            File.WriteAllBytes(path, new byte[] { 1, 2 });
-            string error;
-            bool ok = SuperUserFile.EnsureFile(path, embedded, log, out error);
-            AssertTrue(ok, "corrupted repaired: " + error);
-            AssertTrue(File.ReadAllBytes(path).SequenceEqual(embedded), "bytes replaced");
-        }
-        finally
-        {
-            Cleanup(path);
-        }
-    }
-
-    private static void SuperUserKeepsValidFile()
-    {
-        string dir = Path.Combine(Path.GetTempPath(), "wotbo-su-" + Guid.NewGuid().ToString("N"));
-        string path = Path.Combine(dir, "su.exe");
-        byte[] embedded = new byte[] { 0x4D, 0x5A, 90, 0, 7, 8, 9 };
-        var log = new NullAppLogger();
-        try
-        {
-            Directory.CreateDirectory(dir);
-            File.WriteAllBytes(path, embedded);
-            DateTime stamp = new DateTime(2020, 1, 2, 3, 4, 5, DateTimeKind.Utc);
-            File.SetLastWriteTimeUtc(path, stamp);
-            string error;
-            bool ok = SuperUserFile.EnsureFile(path, embedded, log, out error);
-            AssertTrue(ok, "valid kept: " + error);
-            AssertEqual(stamp, File.GetLastWriteTimeUtc(path), "mtime unchanged");
-        }
-        finally
-        {
-            Cleanup(path);
-        }
-    }
-
     private static void BlueFoldersTargetMunExists()
     {
         string mun = @"C:\Windows\SystemResources\imageres.dll.mun";
@@ -1505,29 +1424,6 @@ internal static class Program
         public void Info(string category, string message) { }
         public void Warn(string category, string message) { Warns++; }
         public void Error(string category, string message, Exception exception = null) { Errors++; }
-    }
-
-    private static void BlueFoldersSwapIsSingleCommand()
-    {
-        string target = @"C:\Windows\SystemResources\imageres.dll.mun";
-        string backup = target + "_bak";
-        string staged = target + ".wotbo_new";
-        string command = BlueFoldersRecovery.BuildSwapCommand(target, backup, staged);
-        AssertTrue(command.Contains("ren \"" + target + "\""), "renames original");
-        AssertTrue(command.Contains("move /y"), "moves staged into place");
-        AssertTrue(command.IndexOf("ren ", StringComparison.Ordinal) < command.IndexOf("move /y", StringComparison.Ordinal), "rename before move");
-        AssertTrue(command.Contains("if exist \"" + backup + "\""), "moves only after backup exists");
-    }
-
-    private static void BlueFoldersRestoreIsSingleCommand()
-    {
-        string target = @"C:\Windows\SystemResources\imageres.dll.mun";
-        string backup = target + "_bak";
-        string command = BlueFoldersRecovery.BuildRestoreCommand(target, backup);
-        AssertTrue(command.Contains("del /f /q"), "deletes substituted file");
-        AssertTrue(command.Contains("if not exist"), "renames back only after delete");
-        AssertTrue(command.Contains("ren \"" + backup + "\""), "restores backup");
-        AssertTrue(command.IndexOf("del /f /q", StringComparison.Ordinal) < command.IndexOf("ren \"" + backup, StringComparison.Ordinal), "delete before rename");
     }
 
     private static void RegistryValueCodecEncodesDword()

@@ -18,7 +18,7 @@ namespace WOTBO.Services.Tweaks
     /// Раньше установка шла через .bat: cmd с `chcp 65001` ломал кириллицу в
     /// путях профиля, ошибки терялись, а твик всё равно считался применённым.
     /// Теперь всё делается нативно: остановка проводника, привилегированная
-    /// замена файла через su.exe, ярлыки и иконки папок, очистка кэшей.
+    /// замена файла через токен TrustedInstaller, ярлыки и иконки папок, очистка кэшей.
     /// Результат проверяется по SHA-256, признак «применён» — хеш установленного
     /// файла, а не файл `_bak`.
     /// </summary>
@@ -155,11 +155,11 @@ namespace WOTBO.Services.Tweaks
             // и панель задач пропадают на всё время загрузки.
             string icons = PrepareIcons(context);
 
-            if (!SuperUserProvider.EnsureAvailable(context.Log))
+            if (!TrustedInstaller.EnsureAvailable(context.Log))
             {
                 throw new TweakApplyException(
-                    "su.exe недоступен — «Синие папки» не применены.\n\n" +
-                    "Возможно, файл заблокировал антивирус. Разрешите WOTBO восстановить su.exe и повторите.");
+                    "TrustedInstaller недоступен — «Синие папки» не применены.\n\n" +
+                    "Проверьте права администратора и службу TrustedInstaller и повторите.");
             }
 
             if (!File.Exists(source))
@@ -259,10 +259,10 @@ namespace WOTBO.Services.Tweaks
         {
             try
             {
-                if (!SuperUserProvider.EnsureAvailable(context.Log))
+                if (!TrustedInstaller.EnsureAvailable(context.Log))
                 {
                     throw new TweakApplyException(
-                        "su.exe недоступен — не удалось откатить «Синие папки».\n\n" +
+                        "TrustedInstaller недоступен — не удалось откатить «Синие папки».\n\n" +
                         "Оригинал остался в _bak, Explorer не перезапускался.");
                 }
 
@@ -453,7 +453,7 @@ namespace WOTBO.Services.Tweaks
         /// Сначала готовим новый файл рядом с целевым (.wotbo_new) и проверяем
         /// его хеш, только затем переименовываем оригинал в _bak и подменяем
         /// цель. При любом сбое после переименования оригинал возвращается.
-        /// Всё через su.exe: ветка SystemResources принадлежит TrustedInstaller.
+        /// Всё через TrustedInstaller: ветка SystemResources ему принадлежит.
         /// </summary>
         private static bool ReplacePrivileged(TweakContext context, string source, string target)
         {
@@ -465,7 +465,11 @@ namespace WOTBO.Services.Tweaks
             {
                 DeleteStaged(context, staged);
 
-                RunSuper(context, "cmd.exe /c copy /y \"" + source + "\" \"" + staged + "\"");
+                RunPrivilegedFile(
+                    context,
+                    "копирование " + source + " -> " + staged,
+                    delegate { NativeFile.CopyWithAttributes(source, staged, false, false); });
+
                 if (!File.Exists(staged) || !VerifyCopy(source, staged))
                 {
                     throw new TweakApplyException(
@@ -477,7 +481,42 @@ namespace WOTBO.Services.Tweaks
                 // Старый _bak — это и есть оригинал; не перезаписываем его.
                 bool hadBackup = File.Exists(backup);
                 swapAttempted = true;
-                RunSuper(context, BlueFoldersRecovery.BuildSwapCommand(target, backup, staged, hadBackup));
+                var swapWatch = Stopwatch.StartNew();
+                try
+                {
+                    using (TrustedInstaller.Enter(context.Log, LogName, "замена " + Path.GetFileName(target)))
+                    {
+                        if (!hadBackup)
+                        {
+                            var renameWatch = Stopwatch.StartNew();
+                            NativeFile.MoveNoReplace(target, backup);
+                            context.Log.Info(
+                                LogName,
+                                "[TI] переименование " + target + " -> " + backup
+                                + " — выполнено за " + renameWatch.ElapsedMilliseconds + " мс");
+                        }
+                        else
+                        {
+                            context.Log.Debug(LogName, "старый _bak уже существует, оригинал не перезаписываю");
+                        }
+
+                        var moveWatch = Stopwatch.StartNew();
+                        NativeFile.MoveReplace(staged, target);
+                        context.Log.Info(
+                            LogName,
+                            "[TI] перенос " + staged + " -> " + target
+                            + " — выполнено за " + moveWatch.ElapsedMilliseconds + " мс");
+                    }
+                }
+                catch (Exception exception)
+                {
+                    context.Log.Error(
+                        LogName,
+                        "[TI] замена " + Path.GetFileName(target) + " — ошибка за "
+                        + swapWatch.ElapsedMilliseconds + " мс: " + exception.Message,
+                        exception);
+                    throw;
+                }
 
                 if (!hadBackup && !File.Exists(backup))
                 {
@@ -520,6 +559,31 @@ namespace WOTBO.Services.Tweaks
             }
         }
 
+        private static void RunPrivilegedFile(TweakContext context, string operation, Action action)
+        {
+            var watch = Stopwatch.StartNew();
+            try
+            {
+                using (TrustedInstaller.Enter(context.Log, LogName, operation))
+                {
+                    action();
+                }
+
+                context.Log.Info(
+                    LogName,
+                    "[TI] " + operation + " — выполнено за " + watch.ElapsedMilliseconds + " мс");
+            }
+            catch (Exception exception)
+            {
+                context.Log.Error(
+                    LogName,
+                    "[TI] " + operation + " — ошибка за " + watch.ElapsedMilliseconds + " мс: "
+                    + exception.Message,
+                    exception);
+                throw;
+            }
+        }
+
         private static void DeleteStaged(TweakContext context, string staged)
         {
             if (string.IsNullOrEmpty(staged))
@@ -545,7 +609,10 @@ namespace WOTBO.Services.Tweaks
 
             try
             {
-                RunSuper(context, "cmd.exe /c if exist \"" + staged + "\" del /f /q \"" + staged + "\"");
+                RunPrivilegedFile(
+                    context,
+                    "удаление временного файла " + staged,
+                    delegate { NativeFile.DeleteForce(staged); });
             }
             catch (Exception exception)
             {
@@ -567,12 +634,36 @@ namespace WOTBO.Services.Tweaks
                     "Оригинал " + Path.GetFileName(target) + " не найден: нет ни целевого файла, ни _bak (" + backup + ").");
             }
 
+            var watch = Stopwatch.StartNew();
             try
             {
-                RunSuper(context, BlueFoldersRecovery.BuildRestoreCommand(target, backup));
+                using (TrustedInstaller.Enter(context.Log, LogName, "восстановление " + Path.GetFileName(target)))
+                {
+                    if (File.Exists(target))
+                    {
+                        var deleteWatch = Stopwatch.StartNew();
+                        NativeFile.DeleteForce(target);
+                        context.Log.Info(
+                            LogName,
+                            "[TI] удаление подменённого " + target + " — выполнено за "
+                            + deleteWatch.ElapsedMilliseconds + " мс");
+                    }
+
+                    var moveWatch = Stopwatch.StartNew();
+                    NativeFile.MoveNoReplace(backup, target);
+                    context.Log.Info(
+                        LogName,
+                        "[TI] возврат " + backup + " -> " + target + " — выполнено за "
+                        + moveWatch.ElapsedMilliseconds + " мс");
+                }
             }
             catch (Exception exception)
             {
+                context.Log.Error(
+                    LogName,
+                    "[TI] восстановление " + Path.GetFileName(target) + " — ошибка за "
+                    + watch.ElapsedMilliseconds + " мс: " + exception.Message,
+                    exception);
                 throw new TweakApplyException(
                     "Оригинал остался в _bak: " + backup + ". Не удалось вернуть " + Path.GetFileName(target) +
                     ": " + exception.Message,
@@ -632,18 +723,6 @@ namespace WOTBO.Services.Tweaks
             {
                 return false;
             }
-        }
-
-        private static void RunSuper(TweakContext context, string command)
-        {
-            if (!SuperUserProvider.EnsureAvailable(context.Log))
-            {
-                throw new TweakApplyException(
-                    "su.exe недоступен — привилегированная операция отменена.\n\n" +
-                    "Возможно, файл заблокировал антивирус. Разрешите WOTBO восстановить su.exe и повторите.");
-            }
-
-            context.Processes.RunSuper(command, SuperUserProvider.ExecutablePath);
         }
 
         private static void ClearFolderReadOnly(TweakContext context)
@@ -769,20 +848,17 @@ namespace WOTBO.Services.Tweaks
                         context.BackupFile(target);
 
                         // desktop.ini в Program Files, Users и Windows уже
-                        // существует с атрибутами System+Hidden. copy /y
-                        // отказывается перезаписывать системный файл, поэтому
-                        // сначала снимаем атрибуты, затем копируем и ставим
-                        // их обратно.
-                        string attributes = string.Equals(
-                            name, "desktop.ini", StringComparison.OrdinalIgnoreCase)
-                            ? "+s +h"
-                            : "+h";
-
-                        RunSuper(
-                            context,
-                            "cmd.exe /c attrib -s -h -r \"" + target + "\"" +
-                            " & copy /y \"" + file + "\" \"" + target + "\"" +
-                            " & attrib " + attributes + " \"" + target + "\"");
+                        // существует с атрибутами System+Hidden: снимаем
+                        // атрибуты, копируем и выставляем Hidden (+System).
+                        // Сначала пробуем от администратора, при отказе
+                        // доступа — через TrustedInstaller.
+                        PrivilegedFile.CopyWithAttributes(
+                            context.Log,
+                            LogName,
+                            file,
+                            target,
+                            string.Equals(name, "desktop.ini", StringComparison.OrdinalIgnoreCase),
+                            true);
 
                         if (!File.Exists(target) ||
                             new FileInfo(target).Length != new FileInfo(file).Length)

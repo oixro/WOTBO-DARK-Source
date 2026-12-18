@@ -1,5 +1,4 @@
 using System;
-using System.IO;
 
 namespace WOTBO.Services.Tweaks
 {
@@ -64,36 +63,6 @@ namespace WOTBO.Services.Tweaks
             return !string.IsNullOrEmpty(target)
                 && exists != null
                 && exists(BackupPath(target));
-        }
-
-        /// <summary>
-        /// Одна привилегированная команда для замены: переименование оригинала
-        /// в _bak и перенос staged-файла на цель выполняются в одном процессе
-        /// cmd.exe, без окна между двумя запусками su.exe.
-        /// </summary>
-        public static string BuildSwapCommand(string target, string backup, string staged, bool backupExists = false)
-        {
-            string move = "if exist \"" + staged + "\" move /y \"" + staged + "\" \"" + target + "\"";
-            if (backupExists)
-            {
-                return "cmd.exe /c " + move;
-            }
-
-            // Весь составной сценарий в кавычках, чтобы & не перехватил
-            // внешний cmd.exe до передачи аргументов su.exe.
-            return "cmd.exe /c \"if exist \"" + target + "\" ren \"" + target + "\" \""
-                + Path.GetFileName(backup) + "\" & if exist \"" + backup + "\" " + move + "\"";
-        }
-
-        /// <summary>
-        /// Одна привилегированная команда восстановления: удаление подменённого
-        /// файла и возврат _bak на место без второго запуска su.exe.
-        /// </summary>
-        public static string BuildRestoreCommand(string target, string backup)
-        {
-            return "cmd.exe /c \"if exist \"" + target + "\" del /f /q \"" + target + "\""
-                + " & if not exist \"" + target + "\" if exist \"" + backup + "\" ren \"" + backup + "\" \""
-                + Path.GetFileName(target) + "\"\"";
         }
     }
 }

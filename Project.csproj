@@ -135,9 +135,8 @@
     <Compile Include="Services\Registry\NativeRegistry.cs" />
     <Compile Include="Services\Registry\RegFileParser.cs" />
     <Compile Include="Services\Registry\RegFileImporter.cs" />
-    <Compile Include="Services\Privileges\SuperUserFile.cs" />
-    <Compile Include="Services\Privileges\SuperUserProvider.cs" />
     <Compile Include="Services\Privileges\TrustedInstaller.cs" />
+    <Compile Include="Services\Privileges\NativeFile.cs" />
     <Compile Include="Services\Registry\RegistryValueConvert.cs" />
     <Compile Include="Services\Registry\RegistryValueSnapshot.cs" />
     <Compile Include="Services\State\TweakBackup.cs" />
@@ -401,9 +400,6 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="Resources\MSI_util_v3.exe" />
-  </ItemGroup>
-  <ItemGroup>
-    <None Include="Resources\su.exe" />
   </ItemGroup>
   <ItemGroup>
     <Content Include="iconwotbo2.ico" />

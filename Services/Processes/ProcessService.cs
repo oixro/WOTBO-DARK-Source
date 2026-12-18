@@ -10,8 +10,7 @@ namespace WOTBO.Services.Processes
     /// Реализация <see cref="IProcessService"/>.
     ///
     /// Семантика запуска сохранена: <c>hcmd</c> по-прежнему не блокирует
-    /// вызывающий поток, <c>supercmd</c> по-прежнему ждёт завершения и
-    /// складывает stdout+stderr в лог.
+    /// вызывающий поток и складывает stdout+stderr в лог.
     /// </summary>
     public sealed class ProcessService : IProcessService
     {
@@ -204,95 +203,6 @@ namespace WOTBO.Services.Processes
             {
                 _log.Error(Category, "[PowerShell] Не удалось запустить: " + command, ex);
                 throw new InvalidOperationException("Не удалось запустить PowerShell: " + command, ex);
-            }
-        }
-
-        public void RunSuper(string command, string suPath)
-        {
-            ProcessOutput result = RunSuperResult(command, suPath);
-            if (result.ExitCode != 0)
-            {
-                throw new InvalidOperationException(
-                    "Команда с правами администратора завершилась с кодом " + result.ExitCode + ": " + command
-                    + (string.IsNullOrWhiteSpace(result.Text) ? string.Empty : "\n" + result.Text.Trim()));
-            }
-        }
-
-        /// <summary>Как <see cref="RunSuper"/>, но возвращает код возврата и вывод.</summary>
-        public ProcessOutput RunSuperResult(string command, string suPath)
-        {
-            try
-            {
-                _log.Info(Category, "[SUPER] Command: " + command);
-                var watch = Stopwatch.StartNew();
-
-                var psi = new ProcessStartInfo
-                {
-                    FileName = "cmd.exe",
-                    Arguments = $@"/c {suPath} /wrs cmd.exe /c {command}",
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true,
-                    UseShellExecute = false,
-                    CreateNoWindow = true,
-                };
-
-                using (var process = new Process())
-                {
-                    process.StartInfo = psi;
-                    process.Start();
-                    _log.Info(Category, "[SUPER] started pid=" + process.Id);
-
-                    // Читаем оба потока одновременно, иначе большой stderr
-                    // переполнит канал и процесс встанет намертво.
-                    Task<string> outputTask = process.StandardOutput.ReadToEndAsync();
-                    Task<string> errorTask = process.StandardError.ReadToEndAsync();
-
-                    bool exited = process.WaitForExit(10 * 60 * 1000);
-                    if (!exited)
-                    {
-                        _log.Warn(Category, "[SUPER] таймаут, завершаем процесс: " + command);
-                        try
-                        {
-                            process.Kill();
-                        }
-                        catch
-                        {
-                        }
-                    }
-
-                    Task.WaitAll(new Task[] { outputTask, errorTask }, 10000);
-                    string output = outputTask.IsCompleted ? outputTask.Result : string.Empty;
-                    string error = errorTask.IsCompleted ? errorTask.Result : string.Empty;
-
-                    string result = output + error;
-                    if (!string.IsNullOrEmpty(result))
-                    {
-                        _log.Debug(Category, "[SUPER] " + result);
-                    }
-
-                    int code = exited ? process.ExitCode : -1;
-                    if (code == 0)
-                    {
-                        _log.Info(
-                            Category,
-                            "[SUPER] exit=0 за " + watch.ElapsedMilliseconds + " мс");
-                    }
-                    else
-                    {
-                        _log.Error(
-                            Category,
-                            "[SUPER] exit=" + code
-                            + " за " + watch.ElapsedMilliseconds + " мс: " + command,
-                            null);
-                    }
-
-                    return new ProcessOutput(result, code);
-                }
-            }
-            catch (Exception ex)
-            {
-                _log.Error(Category, "[SUPER] Произошла ошибка: " + ex.Message, ex);
-                return new ProcessOutput(ex.Message, -1);
             }
         }
 

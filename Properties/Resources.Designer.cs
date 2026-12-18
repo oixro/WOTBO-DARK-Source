@@ -174,16 +174,6 @@ namespace WOTBO.Properties {
         /// <summary>
         ///   Поиск локализованного ресурса типа System.Byte[].
         /// </summary>
-        internal static byte[] su {
-            get {
-                object obj = ResourceManager.GetObject("su", resourceCulture);
-                return ((byte[])(obj));
-            }
-        }
-        
-        /// <summary>
-        ///   Поиск локализованного ресурса типа System.Byte[].
-        /// </summary>
         internal static byte[] ui {
             get {
                 object obj = ResourceManager.GetObject("ui", resourceCulture);

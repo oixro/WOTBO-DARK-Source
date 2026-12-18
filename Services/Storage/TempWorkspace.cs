@@ -70,11 +70,6 @@ namespace WOTBO.Services.Storage
             get { return Path.Combine(Root, "smartctl.exe"); }
         }
 
-        public string SuExecutable
-        {
-            get { return Path.Combine(Root, "su.exe"); }
-        }
-
         /// <summary>
         /// Очищает рабочую папку. Вызывается один раз при старте.
         /// </summary>
@@ -111,7 +106,6 @@ namespace WOTBO.Services.Storage
                 }
 
                 return File.Exists(RegpackZip)
-                    && File.Exists(SuExecutable)
                     && Directory.Exists(Regpack)
                     && Directory.Exists(Ui);
             }

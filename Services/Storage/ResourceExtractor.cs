@@ -4,7 +4,6 @@ using System.IO.Compression;
 using WOTBO.App;
 using WOTBO.App.Logging;
 using WOTBO.Properties;
-using WOTBO.Services.Privileges;
 using WOTBO.Services.Storage;
 
 namespace WOTBO.Services.Storage
@@ -48,14 +47,6 @@ namespace WOTBO.Services.Storage
                 ZipFile.ExtractToDirectory(workspace.RegpackZip, workspace.Regpack);
             }
             _log.Info(Category, "path_regpack7z распакован - " + workspace.Regpack);
-
-            File.WriteAllBytes(workspace.SuExecutable, Resources.su);
-            if (!SuperUserFile.IsValidExecutable(File.ReadAllBytes(workspace.SuExecutable)))
-            {
-                _log.Error(Category, "su.exe не записался или заблокирован антивирусом", null);
-                throw new InvalidOperationException("su.exe не записался или заблокирован антивирусом");
-            }
-            _log.Info(Category, "su.exe распакован");
 
             File.WriteAllText(Path.Combine(workspace.Root, "Audio_Lantency.reg"), Resources.Audio_Lantency);
             _log.Info(Category, "Audio_Lantency.reg распакован");

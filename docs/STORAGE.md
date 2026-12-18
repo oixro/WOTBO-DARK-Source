@@ -2,7 +2,7 @@
 
 ## TempWorkspace
 
-`ResourceExtractor` распаковывает `regpack.zip`, `su.exe`, `ui.zip`,
+`ResourceExtractor` распаковывает `regpack.zip`, `ui.zip`,
 `Audio_Lantency*.reg`, `updates.reg` и `explorer.bat`.
 
 `Services/Storage/TempWorkspace` — единая точка правды для
@@ -25,7 +25,7 @@
   остальное содержимое.
 
 Свойства: `RegpackZip`, `Regpack`, `Services`, `UiZip`, `Ui`, `DfKiller`,
-`Scheme`, `Smartctl`, `SuExecutable`.
+`Scheme`, `Smartctl`.
 
 `MainForm` при старте копирует их в прежние статические поля `tempfolder`,
 `path_*`, поэтому остальной код не менялся.

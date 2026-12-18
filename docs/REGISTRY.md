@@ -59,6 +59,15 @@ AppServices.Registry.DeleteValue(key, "Start_old");
 `null`-ключ — тихий пропуск, как прежнее `key?.SetValue(...)`. Полное имя ключа
 берётся из `RegistryKey.Name`.
 
+## TrustedInstaller и .reg
+
+Защищённые ключи и импорт `.reg` выполняются напрямую через Win32
+(`Services/Registry/NativeRegistry.cs`, `RegFileParser.cs`, `RegFileImporter.cs`).
+Секции `HKCU` всегда применяются от текущего пользователя; машинные секции
+сначала пробуются от администратора и только при отказе доступа повторяются
+под токеном TrustedInstaller. Каждая TI-операция пишется в лог с префиксом
+`[TI]` и длительностью.
+
 ## Ошибки
 
 Все неудачи оборачиваются в `RegistryOperationException`: понятный русский текст,
