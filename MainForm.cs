@@ -58,6 +58,7 @@ namespace WOTBO
         private PcInfoView pcInfo;
         private const int CloseButtonWidth = 40;
         private ThemeToggleButton themeToggleButton;
+        private WindowThemeFade themeFade;
         private System.Windows.Forms.Timer themeAutoTimer;
         private bool _layoutReady;
         private const int CloseFadeMs = 160;
@@ -400,7 +401,10 @@ namespace WOTBO
                     themeAutoTimer.Dispose();
                 }
 
-                ThemeFadeOverlay.Stop(this);
+                if (themeFade != null)
+                {
+                    themeFade.Dispose();
+                }
             };
             AppTheme.Changed += OnAppThemeChanged;
 
@@ -451,6 +455,7 @@ namespace WOTBO
                 () => LogTheme.TextColor);
             #endregion
 
+            themeFade = new WindowThemeFade(this);
             ApplyTheme();
 
             themeAutoTimer = new System.Windows.Forms.Timer { Interval = 1500 };
@@ -461,23 +466,36 @@ namespace WOTBO
         /// <summary>Переключить режим темы: тёмная → светлая → автоматически.</summary>
         private void ToggleTheme()
         {
-            AppThemeMode next = AppTheme.NextMode(AppTheme.Mode);
-            bool visualChange = AppTheme.ResolveIsLight(next) != AppTheme.IsLight;
-            ApplyThemeChange(delegate { AppTheme.SetMode(next); }, visualChange);
-            try
+            if (themeFade != null && themeFade.IsRunning)
             {
-                Log.Info("UI", "тема интерфейса: " + ThemeModeLogText());
-            }
-            catch
-            {
+                return;
             }
 
-            LogViewerProcess.NotifyThemeChanged();
+            AppThemeMode next = AppTheme.NextMode(AppTheme.Mode);
+            bool visualChange = AppTheme.ResolveIsLight(next) != AppTheme.IsLight;
+            ApplyThemeChange(delegate
+            {
+                AppTheme.SetMode(next);
+                try
+                {
+                    Log.Info("UI", "тема интерфейса: " + ThemeModeLogText());
+                }
+                catch
+                {
+                }
+
+                LogViewerProcess.NotifyThemeChanged();
+            }, visualChange);
         }
 
         private void CheckAutoTheme()
         {
             if (IsDisposed || AppTheme.Mode != AppThemeMode.Auto)
+            {
+                return;
+            }
+
+            if (themeFade != null && themeFade.IsRunning)
             {
                 return;
             }
@@ -488,39 +506,35 @@ namespace WOTBO
                 return;
             }
 
-            ApplyThemeChange(delegate { AppTheme.RefreshAuto(); }, true);
-            try
+            ApplyThemeChange(delegate
             {
-                Log.Info("UI", "тема Windows изменилась: " + ThemeModeLogText());
-            }
-            catch
-            {
-            }
+                AppTheme.RefreshAuto();
+                try
+                {
+                    Log.Info("UI", "тема Windows изменилась: " + ThemeModeLogText());
+                }
+                catch
+                {
+                }
 
-            LogViewerProcess.NotifyThemeChanged();
+                LogViewerProcess.NotifyThemeChanged();
+            }, true);
         }
 
         private void ApplyThemeChange(Action change, bool visualChange)
         {
-            ThemeFadeOverlay.Stop(this);
-            Bitmap snapshot = null;
-            if (visualChange && UiMotion.Enabled && IsHandleCreated && Visible)
+            if (visualChange && themeFade != null)
             {
-                snapshot = ThemeFadeOverlay.CaptureSnapshot(this);
+                themeFade.Start(delegate
+                {
+                    change();
+                    UpdateThemeTooltip();
+                    if (themeToggleButton != null) themeToggleButton.Invalidate();
+                });
+                return;
             }
 
-            bool before = AppTheme.IsLight;
             change();
-
-            if (snapshot != null && AppTheme.IsLight != before)
-            {
-                ThemeFadeOverlay.Play(this, snapshot);
-            }
-            else if (snapshot != null)
-            {
-                snapshot.Dispose();
-            }
-
             UpdateThemeTooltip();
             if (themeToggleButton != null) themeToggleButton.Invalidate();
         }
@@ -970,6 +984,7 @@ namespace WOTBO
 
             _shutdownStarted = true;
             _closingAnimation = true;
+            if (themeFade != null) themeFade.Cancel();
             Log.Debug("UI", "закрытие окна: плавный fade");
 
             if (ScreenshotMode || !SystemInformation.UserInteractive)
