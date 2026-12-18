@@ -226,6 +226,7 @@
     <Compile Include="Services\Tweaks\EdgeTweak.cs" />
     <Compile Include="Services\Tweaks\MicaTweak.cs" />
     <Compile Include="Services\Tweaks\WotboContextTweak.cs" />
+    <Compile Include="Services\Tweaks\BlueFoldersRecovery.cs" />
     <Compile Include="Services\Tweaks\BlueFoldersTweak.cs" />
     <Compile Include="Services\Tweaks\ExplorerDetailsTweak.cs" />
     <Compile Include="Services\Tweaks\OneDriveTweak.cs" />

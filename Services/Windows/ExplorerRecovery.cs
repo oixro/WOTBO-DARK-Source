@@ -8,6 +8,7 @@ using WOTBO.App;
 using WOTBO.App.Logging;
 using WOTBO.Services.Privileges;
 using WOTBO.Services.Registry;
+using WOTBO.Services.Tweaks;
 using WOTBO.UI;
 
 namespace WOTBO.Services.Windows
@@ -69,6 +70,19 @@ namespace WOTBO.Services.Windows
                 {
                     failed.Add(id);
                     Log.Error(Category, "не удалось откатить " + id, exception);
+                }
+            }
+
+            try
+            {
+                BlueFoldersTweak.RestoreImageresForRecovery(AppServices.TweakContext);
+            }
+            catch (Exception exception)
+            {
+                Log.Error(Category, "не удалось восстановить imageres из _bak", exception);
+                if (!failed.Contains("ui.bluefolders"))
+                {
+                    failed.Add("ui.bluefolders");
                 }
             }
 

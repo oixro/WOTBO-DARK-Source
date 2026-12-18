@@ -12,6 +12,7 @@ using WOTBO.Services.Logging;
 using WOTBO.Services.Network;
 using WOTBO.Services.Privileges;
 using WOTBO.Services.Registry;
+using WOTBO.Services.Tweaks;
 using WOTBO.UI;
 
 internal static class Program
@@ -68,6 +69,11 @@ internal static class Program
         Run("superuser restores missing file", SuperUserRestoresMissingFile);
         Run("superuser repairs corrupted file", SuperUserRepairsCorruptedFile);
         Run("superuser keeps valid file", SuperUserKeepsValidFile);
+        Run("bluefolders target mun when mun exists", BlueFoldersTargetMunExists);
+        Run("bluefolders target mun when only mun_bak exists", BlueFoldersTargetMunBackup);
+        Run("bluefolders modern never falls back to system32", BlueFoldersModernNoFallback);
+        Run("bluefolders legacy dll backup wins on modern", BlueFoldersLegacyDllBackup);
+        Run("bluefolders old windows uses system32", BlueFoldersOldWindows);
         Run("registry value convert accepts integers and numeric strings", RegistryValueConvertAcceptsNumbers);
         Run("registry value convert rejects invalid values", RegistryValueConvertRejectsInvalid);
         Run("update script writes utf8 bom", UpdateScriptWritesUtf8Bom);
@@ -1327,6 +1333,69 @@ internal static class Program
         {
             Cleanup(path);
         }
+    }
+
+    private static void BlueFoldersTargetMunExists()
+    {
+        string mun = @"C:\Windows\SystemResources\imageres.dll.mun";
+        string dll = @"C:\Windows\System32\imageres.dll";
+        AssertEqual(
+            BlueFoldersTarget.Mun,
+            BlueFoldersRecovery.ResolveTarget(mun, dll, false, 26300, p => p == mun),
+            "mun target");
+        AssertTrue(BlueFoldersRecovery.UsesMun(false, 26300), "win11 uses mun");
+    }
+
+    private static void BlueFoldersTargetMunBackup()
+    {
+        string mun = @"C:\Windows\SystemResources\imageres.dll.mun";
+        string dll = @"C:\Windows\System32\imageres.dll";
+        AssertEqual(
+            BlueFoldersTarget.Mun,
+            BlueFoldersRecovery.ResolveTarget(mun, dll, false, 26300, p => p == mun + "_bak"),
+            "mun backup target");
+        AssertTrue(
+            BlueFoldersRecovery.HasRecoverableBackup(mun, p => p == mun + "_bak"),
+            "mun backup recoverable");
+    }
+
+    private static void BlueFoldersModernNoFallback()
+    {
+        string mun = @"C:\Windows\SystemResources\imageres.dll.mun";
+        string dll = @"C:\Windows\System32\imageres.dll";
+        BlueFoldersTarget target = BlueFoldersRecovery.ResolveTarget(
+            mun, dll, false, 26300, p => p == dll);
+        AssertEqual(BlueFoldersTarget.Mun, target, "modern must choose mun");
+        AssertTrue(target != BlueFoldersTarget.SystemDll, "never system32 on modern");
+    }
+
+    private static void BlueFoldersLegacyDllBackup()
+    {
+        string mun = @"C:\Windows\SystemResources\imageres.dll.mun";
+        string dll = @"C:\Windows\System32\imageres.dll";
+        AssertEqual(
+            BlueFoldersTarget.SystemDll,
+            BlueFoldersRecovery.ResolveTarget(mun, dll, false, 26300, p => p == dll + "_bak"),
+            "legacy dll backup");
+        AssertTrue(
+            BlueFoldersRecovery.HasRecoverableBackup(dll, p => p == dll + "_bak"),
+            "dll backup recoverable");
+    }
+
+    private static void BlueFoldersOldWindows()
+    {
+        string mun = @"C:\Windows\SystemResources\imageres.dll.mun";
+        string dll = @"C:\Windows\System32\imageres.dll";
+        AssertEqual(
+            BlueFoldersTarget.SystemDll,
+            BlueFoldersRecovery.ResolveTarget(mun, dll, true, 17763, p => p == dll),
+            "old win10 system32");
+        AssertEqual(
+            BlueFoldersTarget.Mun,
+            BlueFoldersRecovery.ResolveTarget(mun, dll, true, 19045, p => false),
+            "win10 1903+ uses mun");
+        AssertTrue(!BlueFoldersRecovery.UsesMun(true, 17763), "17763 uses dll");
+        AssertTrue(BlueFoldersRecovery.UsesMun(true, 19045), "19045 uses mun");
     }
 
     private static void Cleanup(string path)

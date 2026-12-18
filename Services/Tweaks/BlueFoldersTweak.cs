@@ -67,16 +67,23 @@ namespace WOTBO.Services.Tweaks
 
         public override TweakState Detect(TweakContext context)
         {
-            string path = TargetPath();
+            string path = ResolveTargetPath(context);
+
+            if (!File.Exists(path))
+            {
+                if (BlueFoldersRecovery.HasRecoverableBackup(path, File.Exists))
+                {
+                    context.Log.Info(LogName, "обнаружен _bak без целевого файла — откат восстановит оригинал");
+                    return TweakState.Applied;
+                }
+
+                return TweakState.NotApplied;
+            }
 
             // Маркеры в HKCU появились в новой версии. Если иконки ставила
             // старая версия (или маркеры потерялись), остаётся _bak — по нему
             // и определяем, что файл уже подменён.
             bool legacyBackup = HasOriginalBackup(path);
-            if (!File.Exists(path))
-            {
-                return legacyBackup ? TweakState.Applied : TweakState.NotApplied;
-            }
 
             string root = WOTBO.Services.Registry.RegistryPaths.AppRoot;
             object prefix = context.Registry.GetValue(RegistryHive.CurrentUser, root, PrefixValue);
@@ -91,12 +98,12 @@ namespace WOTBO.Services.Tweaks
             {
                 if (new FileInfo(path).Length != Convert.ToInt64(size))
                 {
-                    return TweakState.NotApplied;
+                    return legacyBackup ? TweakState.Applied : TweakState.NotApplied;
                 }
 
                 return string.Equals(PrefixHash(path), Convert.ToString(prefix), StringComparison.OrdinalIgnoreCase)
                     ? TweakState.Applied
-                    : TweakState.NotApplied;
+                    : (legacyBackup ? TweakState.Applied : TweakState.NotApplied);
             }
             catch
             {
@@ -139,15 +146,42 @@ namespace WOTBO.Services.Tweaks
 
         public override void Apply(TweakContext context)
         {
-
             bool win10 = context.WindowsVersion.Detect().IsWindows10;
-            string path = TargetPath();
+            string path = ResolveTargetPath(context);
             bool munTarget = string.Equals(path, MunPath, StringComparison.OrdinalIgnoreCase);
             string source = PrepareSource(context, win10, munTarget);
 
             // Иконки папок качаем до остановки проводника, иначе рабочий стол
             // и панель задач пропадают на всё время загрузки.
             string icons = PrepareIcons(context);
+
+            if (!SuperUserProvider.EnsureAvailable(context.Log))
+            {
+                throw new TweakApplyException(
+                    "su.exe недоступен — «Синие папки» не применены.\n\n" +
+                    "Возможно, файл заблокировал антивирус. Разрешите WOTBO восстановить su.exe и повторите.");
+            }
+
+            if (!File.Exists(source))
+            {
+                throw new TweakApplyException("Не найден подготовленный файл иконок: " + source);
+            }
+
+            try
+            {
+                HashOf(source);
+            }
+            catch (Exception exception)
+            {
+                throw new TweakApplyException(
+                    "Не удалось прочитать подготовленный файл иконок: " + exception.Message,
+                    exception);
+            }
+
+            if (!Directory.Exists(icons))
+            {
+                throw new TweakApplyException("Не найдена папка с иконками для ярлыков: " + icons);
+            }
 
             StopExplorer();
 
@@ -171,10 +205,9 @@ namespace WOTBO.Services.Tweaks
 
                 if (!VerifyCopy(source, path))
                 {
-                    RestoreOriginal(context, path);
                     throw new TweakApplyException(
                         "Файл иконок скопировался некорректно (проверка хеша не прошла).\n\n" +
-                        "Изменения отменены, иконки остались прежними.");
+                        "Изменения отменяются, иконки остаются прежними.");
                 }
 
                 // На Win10 раньше менялась только imageres.dll, поэтому
@@ -190,9 +223,30 @@ namespace WOTBO.Services.Tweaks
 
                 context.Log.Info(LogName, "иконки заменены и проверены");
             }
-            catch
+            catch (Exception applyError)
             {
-                RestoreOriginal(context, path);
+                Exception restoreError = null;
+                try
+                {
+                    RestoreOriginal(context, path);
+                }
+                catch (Exception exception)
+                {
+                    restoreError = exception;
+                    context.Log.Error(LogName, "не удалось вернуть оригинал: " + exception.Message, exception);
+                }
+
+                context.Log.Error(LogName, "применение не удалось: " + applyError.Message, applyError);
+
+                if (restoreError != null)
+                {
+                    throw new TweakApplyException(
+                        "Не удалось применить «Синие папки» и не удалось вернуть оригинал imageres.\n\n" +
+                        "Оригинал может остаться в _bak. Ошибка применения: " + applyError.Message +
+                        "\nОшибка восстановления: " + restoreError.Message,
+                        new AggregateException(applyError, restoreError));
+                }
+
                 throw;
             }
             finally
@@ -203,36 +257,86 @@ namespace WOTBO.Services.Tweaks
 
         public override void Rollback(TweakContext context)
         {
-            StopExplorer();
+            try
+            {
+                if (!SuperUserProvider.EnsureAvailable(context.Log))
+                {
+                    throw new TweakApplyException(
+                        "su.exe недоступен — не удалось откатить «Синие папки».\n\n" +
+                        "Оригинал остался в _bak, Explorer не перезапускался.");
+                }
 
-            RestoreOriginal(context, TargetPath());
+                StopExplorer();
 
-            // Если старый бэкап остался в System32 (версия до исправления
-            // пути), возвращаем и его.
-            RestoreOriginal(context, DllPath);
+                string target = ResolveTargetPath(context);
+                RestoreOriginal(context, target);
 
-            ClearIconCaches(context);
-            ClearFolderReadOnly(context);
+                // Если старый бэкап остался в System32 (версия до исправления
+                // пути), возвращаем и его.
+                RestoreOriginal(context, DllPath);
 
-            // Ярлыки, иконки папок и значение реестра вернёт бэкап TweakScope.
-            // Explorer запускает afterRollback уже после восстановления бэкапа.
+                ClearIconCaches(context);
+                ClearFolderReadOnly(context);
+
+                // Ярлыки, иконки папок и значение реестра вернёт бэкап TweakScope.
+            }
+            finally
+            {
+                try
+                {
+                    if (Process.GetProcessesByName("explorer").Length == 0)
+                    {
+                        StartExplorer(context);
+                    }
+                }
+                catch (Exception exception)
+                {
+                    context.Log.Error(LogName, "не удалось запустить explorer после отката", exception);
+                }
+            }
         }
 
-        public static void StartExplorerForRollback(TweakContext context)
+        /// <summary>
+        /// Аварийное восстановление imageres для <c>--fix-explorer</c> и
+        /// <c>--reset-all</c>: возвращает оригинал из _bak, даже если твик
+        /// не помечен применённым.
+        /// </summary>
+        public static void RestoreImageresForRecovery(TweakContext context)
         {
-            StartExplorer(context);
+            string target = ResolveTargetPath(context);
+            RestoreOriginal(context, target);
         }
 
         #region подготовка архива
         /// <summary>
         /// С Windows 10 1903 оболочка читает иконки из
         /// <c>SystemResources\imageres.dll.mun</c>, а файл в System32 стал
-        /// заглушкой. Поэтому решает наличие .mun, а не версия Windows:
-        /// так работают и 10 1903+, и 11, и старые сборки десятки.
+        /// заглушкой. При пропавшем .mun нельзя переключаться на System32:
+        /// сначала ищем .mun или его _bak, затем legacy-бэкап dll, а для
+        /// современных систем всегда выбираем .mun.
         /// </summary>
-        private static string TargetPath()
+        private static string ResolveTargetPath(TweakContext context)
         {
-            return File.Exists(MunPath) ? MunPath : DllPath;
+            var version = context.WindowsVersion.Detect();
+            bool isWindows10 = version != null && version.IsWindows10;
+            int build = 0;
+            if (version == null || !int.TryParse(version.Build, out build))
+            {
+                build = 0;
+                if (isWindows10)
+                {
+                    isWindows10 = false;
+                }
+            }
+
+            BlueFoldersTarget target = BlueFoldersRecovery.ResolveTarget(
+                MunPath,
+                DllPath,
+                isWindows10,
+                build,
+                File.Exists);
+
+            return target == BlueFoldersTarget.SystemDll ? DllPath : MunPath;
         }
 
         /// <summary>Скачивает и распаковывает набор иконок, возвращает путь к файлу.</summary>
@@ -346,37 +450,169 @@ namespace WOTBO.Services.Tweaks
 
         #region замена системного файла
         /// <summary>
-        /// ren original → *.bat, copy new → original. Всё через su.exe: ветка
-        /// SystemResources принадлежит TrustedInstaller.
+        /// Сначала готовим новый файл рядом с целевым (.wotbo_new) и проверяем
+        /// его хеш, только затем переименовываем оригинал в _bak и подменяем
+        /// цель. При любом сбое после переименования оригинал возвращается.
+        /// Всё через su.exe: ветка SystemResources принадлежит TrustedInstaller.
         /// </summary>
         private static bool ReplacePrivileged(TweakContext context, string source, string target)
         {
-            string backup = target + "_bak";
+            string backup = BlueFoldersRecovery.BackupPath(target);
+            string staged = target + ".wotbo_new";
+            bool originalTouched = false;
 
-            // Старый _bak — это и есть оригинал; не перезаписываем его,
-            // иначе откат вернёт уже подменённый файл.
-            if (!File.Exists(backup))
+            try
             {
-                RunSuper(context, "cmd.exe /c if exist \"" + target + "\" ren \"" + target + "\" \"" + Path.GetFileName(backup) + "\"");
-                Thread.Sleep(200);
+                DeleteStaged(context, staged);
+
+                RunSuper(context, "cmd.exe /c copy /y \"" + source + "\" \"" + staged + "\"");
+                if (!File.Exists(staged) || !VerifyCopy(source, staged))
+                {
+                    throw new TweakApplyException(
+                        "Не удалось подготовить новый imageres во временном файле.\n\n" +
+                        "Оригинал не тронут. Проверьте свободное место и доступ к " +
+                        Path.GetDirectoryName(target) + ".");
+                }
+
+                originalTouched = true;
+
+                // Старый _bak — это и есть оригинал; не перезаписываем его,
+                // иначе откат вернёт уже подменённый файл.
+                if (!File.Exists(backup))
+                {
+                    RunSuper(context, "cmd.exe /c if exist \"" + target + "\" ren \"" + target + "\" \"" + Path.GetFileName(backup) + "\"");
+                    if (!File.Exists(backup))
+                    {
+                        throw new TweakApplyException(
+                            "Не удалось сохранить оригинал " + Path.GetFileName(target) + " в _bak.\n\n" +
+                            "Оригинал не изменён.");
+                    }
+                }
+
+                RunSuper(context, "cmd.exe /c if exist \"" + staged + "\" move /y \"" + staged + "\" \"" + target + "\"");
+                if (!File.Exists(target) || !VerifyCopy(source, target))
+                {
+                    throw new TweakApplyException(
+                        "Файл иконок скопировался некорректно (проверка хеша не прошла).\n\n" +
+                        "Оригинал возвращается из _bak.");
+                }
+
+                return true;
             }
+            catch
+            {
+                if (originalTouched)
+                {
+                    try
+                    {
+                        RestoreOriginal(context, target);
+                    }
+                    catch (Exception restoreError)
+                    {
+                        context.Log.Error(
+                            LogName,
+                            "не удалось вернуть оригинал после ошибки замены: " + restoreError.Message,
+                            restoreError);
+                    }
+                }
 
-            RunSuper(context, "cmd.exe /c copy /y \"" + source + "\" \"" + target + "\"");
-            Thread.Sleep(300);
-
-            return File.Exists(target);
+                throw;
+            }
+            finally
+            {
+                DeleteStaged(context, staged);
+            }
         }
 
-        private static void RestoreOriginal(TweakContext context, string target)
+        private static void DeleteStaged(TweakContext context, string staged)
         {
-            string backup = target + "_bak";
-            if (!File.Exists(backup))
+            if (string.IsNullOrEmpty(staged))
             {
                 return;
             }
 
-            RunSuper(context, "cmd.exe /c if exist \"" + target + "\" del /f /q \"" + target + "\"");
-            RunSuper(context, "cmd.exe /c ren \"" + backup + "\" \"" + Path.GetFileName(target) + "\"");
+            try
+            {
+                if (File.Exists(staged))
+                {
+                    File.Delete(staged);
+                }
+            }
+            catch
+            {
+            }
+
+            if (!File.Exists(staged))
+            {
+                return;
+            }
+
+            try
+            {
+                RunSuper(context, "cmd.exe /c if exist \"" + staged + "\" del /f /q \"" + staged + "\"");
+            }
+            catch (Exception exception)
+            {
+                context.Log.Warn(LogName, "не удалось удалить временный файл " + staged + ": " + exception.Message);
+            }
+        }
+
+        private static void RestoreOriginal(TweakContext context, string target)
+        {
+            string backup = BlueFoldersRecovery.BackupPath(target);
+            if (!File.Exists(backup))
+            {
+                if (File.Exists(target))
+                {
+                    return;
+                }
+
+                throw new TweakApplyException(
+                    "Оригинал " + Path.GetFileName(target) + " не найден: нет ни целевого файла, ни _bak (" + backup + ").");
+            }
+
+            if (File.Exists(target))
+            {
+                try
+                {
+                    RunSuper(context, "cmd.exe /c if exist \"" + target + "\" del /f /q \"" + target + "\"");
+                }
+                catch (Exception exception)
+                {
+                    context.Log.Warn(LogName, "не удалось удалить подменённый " + target + ": " + exception.Message);
+                }
+            }
+
+            if (File.Exists(target))
+            {
+                context.Log.Error(
+                    LogName,
+                    "не удалось удалить подменённый файл " + target + "; оригинал остался в " + backup,
+                    null);
+                throw new TweakApplyException(
+                    "Не удалось удалить подменённый " + Path.GetFileName(target) + ".\n\n" +
+                    "Оригинал остался в _bak: " + backup);
+            }
+
+            try
+            {
+                RunSuper(context, "cmd.exe /c ren \"" + backup + "\" \"" + Path.GetFileName(target) + "\"");
+            }
+            catch (Exception exception)
+            {
+                throw new TweakApplyException(
+                    "Оригинал остался в _bak: " + backup + ". Не удалось вернуть " + Path.GetFileName(target) +
+                    ": " + exception.Message,
+                    exception);
+            }
+
+            if (!File.Exists(target) || File.Exists(backup))
+            {
+                throw new TweakApplyException(
+                    "Оригинал остался в _bak: " + backup + ". Не удалось вернуть " + Path.GetFileName(target) + ".");
+            }
+
+            context.Log.Info(LogName, Path.GetFileName(target) + " восстановлен из _bak");
         }
 
         /// <summary>

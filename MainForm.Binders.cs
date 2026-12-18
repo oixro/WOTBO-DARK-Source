@@ -632,8 +632,7 @@ namespace WOTBO
             Bind("ui.explorerdetails", checkBoxUI_Buttons_2, back_ui_2, "litle_explorer_things был применён",
                 afterRollback: () => ExplorerDetailsTweak.RestartExplorer(AppServices.TweakContext));
             Bind("ui.jpegquality", checkBoxUI_Buttons_4, back_ui_4, "JPEGImportQuality был применён");
-            Bind("ui.bluefolders", checkBox_bluefolders, back_ui_5, "синие папки были применены",
-                afterRollback: () => BlueFoldersTweak.StartExplorerForRollback(AppServices.TweakContext));
+            Bind("ui.bluefolders", checkBox_bluefolders, back_ui_5, "синие папки были применены");
             Bind("ui.contextmenu", checkBox_contex, back_ui_6, "contex11 был применён",
                 afterRollback: () => ContextMenuTweak.RestartExplorer(AppServices.TweakContext));
             Bind("ui.cleancontext", checkBox_cleancontext, back_ui_13, "контекстное меню очищено");

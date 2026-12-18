@@ -5,7 +5,6 @@ using System.Text;
 using System.Windows.Forms;
 using WOTBO.App;
 using WOTBO.App.Logging;
-using WOTBO.Services.Privileges;
 using WOTBO.Services.Tweaks;
 using WOTBO.UI;
 
@@ -22,12 +21,6 @@ namespace WOTBO.Services.Windows
     public static class TweakReset
     {
         private const string Category = "Reset";
-
-        private static readonly string[] ImageresPaths =
-        {
-            Path.Combine(AppPaths.Windows, "SystemResources", "imageres.dll.mun"),
-            Path.Combine(AppPaths.System32, "imageres.dll"),
-        };
 
         public static void Run()
         {
@@ -108,39 +101,19 @@ namespace WOTBO.Services.Windows
         }
 
         /// <summary>
-        /// Если «Синие папки» подменили imageres, вернуть оригинал. На 11 и
-        /// Windows 10 1903+ это .mun, на старых сборках десятки — System32.
+        /// Если «Синие папки» подменили imageres, вернуть оригинал из _bak.
+        /// Выполняется всегда, даже если твик не помечен применённым, и не
+        /// трогает System32\imageres.dll на современных системах.
         /// </summary>
         private static void RestoreImageres()
         {
-            if (!SuperUserProvider.EnsureAvailable(Log.Instance))
+            try
             {
-                Log.Error(Category, "su.exe недоступен — imageres не восстановлен", null);
-                return;
+                BlueFoldersTweak.RestoreImageresForRecovery(AppServices.TweakContext);
             }
-
-            foreach (string path in ImageresPaths)
+            catch (Exception exception)
             {
-                string name = Path.GetFileName(path);
-                try
-                {
-                    string backup = path + "_bak";
-                    if (!File.Exists(backup))
-                    {
-                        continue;
-                    }
-
-                    AppServices.Processes.RunSuper(
-                        "cmd.exe /c if exist \"" + path + "\" del /f /q \"" + path + "\"" +
-                        " & ren \"" + backup + "\" \"" + name + "\"",
-                        SuperUserProvider.ExecutablePath);
-
-                    Log.Info(Category, name + " восстановлен из _bak");
-                }
-                catch (Exception exception)
-                {
-                    Log.Error(Category, name + " не восстановлен", exception);
-                }
+                Log.Error(Category, "imageres не восстановлен", exception);
             }
         }
 
