@@ -39,8 +39,8 @@ namespace WOTBO.App
             text.AppendLine("WOTBO — параметры командной строки");
             text.AppendLine();
             text.AppendLine("Использование:");
-            text.AppendLine("  WOTBO.exe -?                  показать этот список команд");
-            text.AppendLine("  WOTBO.exe <параметр> [значения]  выполнить команду");
+            text.AppendLine("  WOTBO.exe -?");
+            text.AppendLine("  WOTBO.exe <параметр> [значения]");
             text.AppendLine();
             text.AppendLine("Основные параметры:");
             text.AppendLine("  -?                            показать этот список (также /? и --help)");
