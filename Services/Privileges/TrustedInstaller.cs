@@ -102,14 +102,10 @@ namespace WOTBO.Services.Privileges
 
         private const uint TOKEN_QUERY = 0x0008;
         private const uint TOKEN_DUPLICATE = 0x0002;
-        private const uint TOKEN_IMPERSONATE = 0x0004;
         private const uint TOKEN_ADJUST_PRIVILEGES = 0x0020;
-        private const uint TOKEN_ADJUST_DEFAULT = 0x0080;
-        private const uint TOKEN_ADJUST_SESSIONID = 0x0100;
         private const uint TOKEN_ALL_ACCESS = 0x000F01FF;
         private const uint SE_PRIVILEGE_ENABLED = 0x00000002;
         private const int ERROR_SUCCESS = 0;
-        private const int ERROR_NOT_ALL_ASSIGNED = 1300;
         private const int ERROR_SERVICE_ALREADY_RUNNING = 1056;
 
         private const uint SC_MANAGER_CONNECT = 0x0001;
@@ -123,7 +119,10 @@ namespace WOTBO.Services.Privileges
 
         private const int SecurityImpersonation = 2;
         private const int TokenImpersonation = 2;
+        private const uint PROCESS_QUERY_INFORMATION = 0x0400;
         private const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
+        private const int WinLocalSystemSid = 22;
+        private const int WTSCurrentServerHandle = 0;
 
         private static readonly string[] AllPrivileges =
         {
@@ -260,9 +259,11 @@ namespace WOTBO.Services.Privileges
 
             IntPtr scm = IntPtr.Zero;
             IntPtr service = IntPtr.Zero;
+            IntPtr systemToken = IntPtr.Zero;
             IntPtr process = IntPtr.Zero;
             IntPtr processToken = IntPtr.Zero;
             IntPtr duplicate = IntPtr.Zero;
+            bool impersonatingSystem = false;
 
             try
             {
@@ -281,7 +282,16 @@ namespace WOTBO.Services.Privileges
                 }
 
                 uint processId = EnsureServiceRunning(service, log, watch);
-                process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, unchecked((int)processId));
+                systemToken = AcquireSystemImpersonationToken(log);
+                if (!SetThreadToken(IntPtr.Zero, systemToken))
+                {
+                    throw new TrustedInstallerException(
+                        "SYSTEM-контекст", "SetThreadToken для SYSTEM не выполнен", Marshal.GetLastWin32Error());
+                }
+
+                impersonatingSystem = true;
+
+                process = OpenProcess(PROCESS_QUERY_INFORMATION, false, unchecked((int)processId));
                 if (process == IntPtr.Zero)
                 {
                     throw new TrustedInstallerException(
@@ -322,9 +332,14 @@ namespace WOTBO.Services.Privileges
             }
             finally
             {
+                if (impersonatingSystem)
+                {
+                    RevertToSelf();
+                }
                 if (duplicate != IntPtr.Zero) CloseHandle(duplicate);
                 if (processToken != IntPtr.Zero) CloseHandle(processToken);
                 if (process != IntPtr.Zero) CloseHandle(process);
+                if (systemToken != IntPtr.Zero) CloseHandle(systemToken);
                 if (service != IntPtr.Zero) CloseServiceHandle(service);
                 if (scm != IntPtr.Zero) CloseServiceHandle(scm);
             }
@@ -428,6 +443,112 @@ namespace WOTBO.Services.Privileges
             }
 
             return status.dwProcessId;
+        }
+
+        private static IntPtr AcquireSystemImpersonationToken(IAppLogger log)
+        {
+            uint servicesPid = FindLocalSystemServicesProcess();
+            if (servicesPid == 0)
+            {
+                throw new TrustedInstallerException(
+                    "SYSTEM-контекст", "не найден процесс services.exe от LocalSystem", 0);
+            }
+
+            IntPtr process = IntPtr.Zero;
+            IntPtr processToken = IntPtr.Zero;
+            IntPtr duplicate = IntPtr.Zero;
+            try
+            {
+                process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, unchecked((int)servicesPid));
+                if (process == IntPtr.Zero)
+                {
+                    throw new TrustedInstallerException(
+                        "процесс services.exe (PID " + servicesPid + ")",
+                        "OpenProcess не выполнен",
+                        Marshal.GetLastWin32Error());
+                }
+
+                if (!OpenProcessToken(process, TOKEN_DUPLICATE, out processToken))
+                {
+                    throw new TrustedInstallerException(
+                        "токен services.exe", "OpenProcessToken не выполнен", Marshal.GetLastWin32Error());
+                }
+
+                if (!DuplicateTokenEx(
+                    processToken,
+                    TOKEN_ALL_ACCESS,
+                    IntPtr.Zero,
+                    SecurityImpersonation,
+                    TokenImpersonation,
+                    out duplicate))
+                {
+                    throw new TrustedInstallerException(
+                        "дублирование SYSTEM-токена", "DuplicateTokenEx не выполнен", Marshal.GetLastWin32Error());
+                }
+
+                int error;
+                EnablePrivilege(duplicate, "SeAssignPrimaryTokenPrivilege", out error);
+                log.Debug(Category, "SYSTEM-контекст получен через services.exe (PID " + servicesPid + ")");
+
+                IntPtr result = duplicate;
+                duplicate = IntPtr.Zero;
+                return result;
+            }
+            finally
+            {
+                if (duplicate != IntPtr.Zero) CloseHandle(duplicate);
+                if (processToken != IntPtr.Zero) CloseHandle(processToken);
+                if (process != IntPtr.Zero) CloseHandle(process);
+            }
+        }
+
+        private static uint FindLocalSystemServicesProcess()
+        {
+            IntPtr processes = IntPtr.Zero;
+            uint count = 0;
+            try
+            {
+                if (!WTSEnumerateProcessesW(
+                    new IntPtr(WTSCurrentServerHandle),
+                    0,
+                    1,
+                    out processes,
+                    out count))
+                {
+                    return 0;
+                }
+
+                int size = Marshal.SizeOf(typeof(WTS_PROCESS_INFOW));
+                for (int i = 0; i < count; i++)
+                {
+                    IntPtr entry = IntPtr.Add(processes, i * size);
+                    var info = (WTS_PROCESS_INFOW)Marshal.PtrToStructure(entry, typeof(WTS_PROCESS_INFOW));
+                    if (info.SessionId != 0 || info.ProcessId == 0 || info.pProcessName == IntPtr.Zero)
+                    {
+                        continue;
+                    }
+
+                    string name = Marshal.PtrToStringUni(info.pProcessName);
+                    if (!string.Equals(name, "services.exe", StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+
+                    if (info.pUserSid != IntPtr.Zero && IsWellKnownSid(info.pUserSid, WinLocalSystemSid))
+                    {
+                        return info.ProcessId;
+                    }
+                }
+
+                return 0;
+            }
+            finally
+            {
+                if (processes != IntPtr.Zero)
+                {
+                    WTSFreeMemory(processes);
+                }
+            }
         }
 
         private static void EnsureOwnPrivilege(IAppLogger log, string privilegeName, bool required)
@@ -551,6 +672,29 @@ namespace WOTBO.Services.Privileges
             public uint dwProcessId;
             public uint dwServiceFlags;
         }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct WTS_PROCESS_INFOW
+        {
+            public uint SessionId;
+            public uint ProcessId;
+            public IntPtr pProcessName;
+            public IntPtr pUserSid;
+        }
+
+        [DllImport("wtsapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+        private static extern bool WTSEnumerateProcessesW(
+            IntPtr serverHandle,
+            uint version,
+            uint level,
+            out IntPtr processInfo,
+            out uint processCount);
+
+        [DllImport("wtsapi32.dll")]
+        private static extern void WTSFreeMemory(IntPtr memory);
+
+        [DllImport("advapi32.dll", SetLastError = true)]
+        private static extern bool IsWellKnownSid(IntPtr sid, int wellKnownSidType);
 
         [DllImport("kernel32.dll")]
         private static extern IntPtr GetCurrentProcess();

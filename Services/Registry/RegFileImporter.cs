@@ -138,6 +138,7 @@ namespace WOTBO.Services.Registry
         {
             failure = string.Empty;
             List<OperationError> errors;
+            bool elevatedUsed = forceElevated;
 
             if (forceElevated)
             {
@@ -171,6 +172,8 @@ namespace WOTBO.Services.Registry
                         {
                             errors = ApplyCore(section, hive, subKey, log, category, true);
                         }
+
+                        elevatedUsed = true;
                     }
                     catch (Exception exception)
                     {
@@ -184,7 +187,11 @@ namespace WOTBO.Services.Registry
 
             if (errors.Count == 0)
             {
-                if (!forceElevated)
+                if (elevatedUsed)
+                {
+                    log.Info(category, "секция " + section.KeyPath + " импортирована через TrustedInstaller");
+                }
+                else
                 {
                     log.Debug(category, "секция " + section.KeyPath + " применена");
                 }
