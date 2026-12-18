@@ -61,6 +61,16 @@ namespace WOTBO.UI
                 return mapped;
             }
 
+            if (TryMap(color, AppTheme.PreviousDarkPaletteValue, target, roles, out mapped))
+            {
+                return mapped;
+            }
+
+            if (TryMap(color, AppTheme.PreviousLightPaletteValue, target, roles, out mapped))
+            {
+                return mapped;
+            }
+
             return color;
         }
 

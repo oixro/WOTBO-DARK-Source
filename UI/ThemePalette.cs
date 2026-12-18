@@ -1,3 +1,4 @@
+using System;
 using System.Drawing;
 
 namespace WOTBO.UI
@@ -75,6 +76,7 @@ namespace WOTBO.UI
         public Color CheckCheckedDisabledTick { get; set; }
         public Color CheckAccent { get; set; }
         public Color CheckDisabledText { get; set; }
+        public Color CheckTickColor { get; set; }
 
         // --- стрелка отката ---
         public Color ArrowIconColor { get; set; }
@@ -129,7 +131,7 @@ namespace WOTBO.UI
         public Color LogMessageDebugColor { get; set; }
         public Color LogMessageTraceColor { get; set; }
 
-        public static ThemePalette CreateDark()
+        private static ThemePalette CreateDarkDefault()
         {
             return new ThemePalette
             {
@@ -195,6 +197,7 @@ namespace WOTBO.UI
                 CheckCheckedDisabledTick = Color.FromArgb(139, 153, 167),
                 CheckAccent = Color.FromArgb(121, 192, 255),
                 CheckDisabledText = Color.FromArgb(125, 139, 152),
+                CheckTickColor = Color.White,
 
                 ArrowIconColor = Color.FromArgb(219, 228, 236),
                 ArrowAccentColor = Color.FromArgb(121, 192, 255),
@@ -246,7 +249,7 @@ namespace WOTBO.UI
             };
         }
 
-        public static ThemePalette CreateLight()
+        private static ThemePalette CreateLightDefault()
         {
             return new ThemePalette
             {
@@ -312,6 +315,7 @@ namespace WOTBO.UI
                 CheckCheckedDisabledTick = Color.FromArgb(237, 243, 249),
                 CheckAccent = Color.FromArgb(0, 103, 192),
                 CheckDisabledText = Color.FromArgb(138, 150, 163),
+                CheckTickColor = Color.White,
 
                 ArrowIconColor = Color.FromArgb(77, 93, 109),
                 ArrowAccentColor = Color.FromArgb(0, 103, 192),
@@ -361,6 +365,170 @@ namespace WOTBO.UI
                 LogMessageDebugColor = Color.FromArgb(77, 93, 109),
                 LogMessageTraceColor = Color.FromArgb(102, 117, 133),
             };
+        }
+
+        public static readonly Color DefaultAccent = Color.FromArgb(0, 103, 192);
+
+        public static ThemePalette CreateDark()
+        {
+            return CreateDark(DefaultAccent);
+        }
+
+        public static ThemePalette CreateLight()
+        {
+            return CreateLight(DefaultAccent);
+        }
+
+        public static ThemePalette CreateDark(Color accent)
+        {
+            ThemePalette palette = CreateDarkDefault();
+            if (accent.ToArgb() != DefaultAccent.ToArgb())
+            {
+                ApplyAccentDark(palette, accent);
+            }
+
+            return palette;
+        }
+
+        public static ThemePalette CreateLight(Color accent)
+        {
+            ThemePalette palette = CreateLightDefault();
+            if (accent.ToArgb() != DefaultAccent.ToArgb())
+            {
+                ApplyAccentLight(palette, accent);
+            }
+
+            return palette;
+        }
+
+        private static void ApplyAccentLight(ThemePalette palette, Color accent)
+        {
+            Color raw = accent;
+            double brightness = raw.GetBrightness();
+            if (brightness > 0.92)
+            {
+                raw = WithBlack(raw, 0.15);
+                brightness = raw.GetBrightness();
+            }
+
+            bool lightAccent = brightness > 0.60;
+            Color ink = brightness > 0.44
+                ? WithBlack(raw, 1.0 - 0.44 / brightness)
+                : raw;
+
+            palette.InfoColor = ink;
+            palette.LinkHoverColor = WithBlack(ink, 0.18);
+            palette.NavActiveColor = ink;
+            palette.NavHoverColor = ink;
+
+            palette.ActionBackColor = raw;
+            palette.ActionTextColor = lightAccent ? palette.TextColor : Color.White;
+            palette.ActionHoverColor = lightAccent ? WithBlack(raw, 0.06) : WithWhite(raw, 0.10);
+            palette.ActionPressedColor = WithBlack(raw, lightAccent ? 0.14 : 0.18);
+            palette.ActionBorderColor = WithBlack(raw, lightAccent ? 0.20 : 0.15);
+
+            palette.ToggleBackColor = WithWhite(raw, 0.82);
+            palette.ToggleHoverColor = WithWhite(raw, 0.75);
+            palette.TogglePressedColor = WithWhite(raw, 0.68);
+            palette.ToggleBorderColor = ink;
+            palette.ToggleTextColor = ink;
+
+            palette.HeaderButtonHoverBack = Color.FromArgb(18, ink.R, ink.G, ink.B);
+            palette.HeaderButtonHoverIcon = ink;
+
+            palette.CheckAccent = ink;
+            palette.CheckCheckedTop = WithWhite(raw, 0.28);
+            palette.CheckCheckedBottom = raw;
+            palette.CheckCheckedHoverTop = WithWhite(raw, 0.38);
+            palette.CheckCheckedHoverBottom = WithWhite(raw, 0.08);
+            palette.CheckCheckedDisabledTop = Blend(WithWhite(raw, 0.45), palette.WindowBackColor, 0.45);
+            palette.CheckCheckedDisabledBottom = Blend(WithWhite(raw, 0.35), palette.WindowBackColor, 0.38);
+            palette.CheckCheckedDisabledBorder = Blend(ink, palette.WindowBackColor, 0.45);
+            palette.CheckCheckedDisabledTick = Color.FromArgb(240, 244, 248);
+            palette.CheckTickColor = lightAccent ? palette.TextColor : Color.White;
+            palette.CheckUncheckedHoverBottom = WithWhite(raw, 0.92);
+
+            palette.ArrowAccentColor = ink;
+            palette.ArrowHoverBackColor = ink;
+
+            palette.TrackActiveColor = ink;
+            palette.TrackFocusColor = ink;
+
+            palette.LogSelectedColor = WithWhite(ink, 0.82);
+            palette.LogChipActiveBackColor = WithWhite(ink, 0.82);
+            palette.LogChipHoverColor = WithWhite(ink, 0.90);
+            palette.LogLatestBackColor = WithWhite(ink, 0.82);
+            palette.LogLatestBorderColor = ink;
+            palette.LogLevelInfoColor = ink;
+            palette.LogMessageInfoColor = WithBlack(ink, 0.15);
+        }
+
+        private static void ApplyAccentDark(ThemePalette palette, Color accent)
+        {
+            Color raw = accent;
+            double brightness = raw.GetBrightness();
+            Color bright = brightness < 0.68
+                ? WithWhite(raw, (0.68 - brightness) / Math.Max(0.01, 1.0 - brightness))
+                : raw;
+
+            palette.InfoColor = bright;
+
+            palette.ActionBackColor = Blend(bright, Color.FromArgb(30, 42, 54), 0.28);
+            palette.ActionHoverColor = Blend(bright, Color.FromArgb(30, 42, 54), 0.42);
+            palette.ActionPressedColor = Blend(bright, Color.FromArgb(20, 28, 38), 0.20);
+            palette.ActionBorderColor = Blend(bright, Color.FromArgb(20, 28, 38), 0.42);
+            palette.ActionTextColor = Color.White;
+
+            palette.ToggleBackColor = Blend(bright, Color.FromArgb(30, 42, 54), 0.35);
+            palette.ToggleHoverColor = Blend(bright, Color.FromArgb(30, 42, 54), 0.48);
+            palette.TogglePressedColor = Blend(bright, Color.FromArgb(30, 42, 54), 0.28);
+            palette.ToggleBorderColor = bright;
+            palette.ToggleTextColor = Color.White;
+
+            palette.CheckAccent = bright;
+            palette.CheckCheckedTop = Blend(bright, Color.White, 0.82);
+            palette.CheckCheckedBottom = Blend(bright, Color.Black, 0.58);
+            palette.CheckCheckedHoverTop = WithWhite(palette.CheckCheckedTop, 0.08);
+            palette.CheckCheckedHoverBottom = WithWhite(palette.CheckCheckedBottom, 0.08);
+            palette.CheckCheckedDisabledTop = Blend(bright, Color.FromArgb(40, 50, 62), 0.32);
+            palette.CheckCheckedDisabledBottom = Blend(bright, Color.FromArgb(28, 36, 46), 0.24);
+            palette.CheckCheckedDisabledBorder = Blend(bright, Color.FromArgb(40, 50, 62), 0.42);
+            palette.CheckCheckedDisabledTick = Color.FromArgb(145, 156, 169);
+            palette.CheckTickColor = Color.White;
+
+            palette.ArrowAccentColor = bright;
+            palette.ArrowHoverBackColor = bright;
+
+            palette.TrackActiveColor = bright;
+            palette.TrackFocusColor = bright;
+            palette.TrackThumbBorder = Blend(bright, Color.FromArgb(30, 42, 54), 0.55);
+
+            palette.LogSelectedColor = Blend(bright, Color.FromArgb(26, 32, 40), 0.22);
+            palette.LogChipActiveBackColor = Blend(bright, Color.FromArgb(26, 32, 40), 0.24);
+            palette.LogChipHoverColor = Blend(bright, Color.FromArgb(26, 32, 40), 0.12);
+            palette.LogLatestBackColor = Blend(bright, Color.FromArgb(26, 32, 40), 0.30);
+            palette.LogLatestBorderColor = bright;
+            palette.LogLevelInfoColor = bright;
+            palette.LogMessageInfoColor = WithWhite(bright, 0.35);
+        }
+
+        private static Color Blend(Color color, Color background, double amount)
+        {
+            amount = Math.Max(0.0, Math.Min(1.0, amount));
+            return Color.FromArgb(
+                (int)Math.Round(color.R * amount + background.R * (1.0 - amount)),
+                (int)Math.Round(color.G * amount + background.G * (1.0 - amount)),
+                (int)Math.Round(color.B * amount + background.B * (1.0 - amount)));
+        }
+
+        private static Color WithWhite(Color color, double amount)
+        {
+            return Blend(Color.White, color, amount);
+        }
+
+        private static Color WithBlack(Color color, double amount)
+        {
+            return Blend(Color.Black, color, amount);
         }
     }
 }

@@ -459,7 +459,7 @@ namespace WOTBO
             ApplyTheme();
 
             themeAutoTimer = new System.Windows.Forms.Timer { Interval = 1500 };
-            themeAutoTimer.Tick += delegate { CheckAutoTheme(); };
+            themeAutoTimer.Tick += delegate { CheckSystemTheme(); };
             themeAutoTimer.Start();
         }
 
@@ -488,9 +488,9 @@ namespace WOTBO
             }, visualChange);
         }
 
-        private void CheckAutoTheme()
+        private void CheckSystemTheme()
         {
-            if (IsDisposed || AppTheme.Mode != AppThemeMode.Auto)
+            if (IsDisposed)
             {
                 return;
             }
@@ -500,18 +500,17 @@ namespace WOTBO
                 return;
             }
 
-            bool willLight = AppTheme.ResolveIsLight(AppThemeMode.Auto);
-            if (willLight == AppTheme.IsLight)
+            if (!AppTheme.HasSystemChanges())
             {
                 return;
             }
 
             ApplyThemeChange(delegate
             {
-                AppTheme.RefreshAuto();
+                AppTheme.RefreshSystem();
                 try
                 {
-                    Log.Info("UI", "тема Windows изменилась: " + ThemeModeLogText());
+                    Log.Info("UI", "тема или акцент Windows изменились: " + ThemeModeLogText());
                 }
                 catch
                 {
@@ -645,6 +644,7 @@ namespace WOTBO
             if (pcInfo != null) pcInfo.Relayout();
 
             Invalidate(true);
+            AppTheme.ClearPreviousPalettes();
         }
 
         #region my void's

@@ -298,7 +298,7 @@ namespace WOTBO.UI
             _fadeTimer.Tick += OnFadeTick;
             _themeFade = new WindowThemeFade(this);
             _themeTimer = new Timer { Interval = 1500 };
-            _themeTimer.Tick += delegate { CheckAutoTheme(); };
+            _themeTimer.Tick += delegate { CheckSystemTheme(); };
             _themeTimer.Start();
 
             _wheelFilter = new WheelMessageFilter(this, _list);
@@ -1051,9 +1051,9 @@ namespace WOTBO.UI
             _themeFade.Start(ApplyTheme);
         }
 
-        private void CheckAutoTheme()
+        private void CheckSystemTheme()
         {
-            if (IsDisposed || AppTheme.Mode != AppThemeMode.Auto)
+            if (IsDisposed)
             {
                 return;
             }
@@ -1063,13 +1063,10 @@ namespace WOTBO.UI
                 return;
             }
 
-            bool willLight = AppTheme.ResolveIsLight(AppThemeMode.Auto);
-            if (willLight == AppTheme.IsLight)
+            if (AppTheme.HasSystemChanges())
             {
-                return;
+                ApplyThemeAnimated();
             }
-
-            ApplyThemeAnimated();
         }
 
         /// <summary>Перекрасить окно журнала под текущую тему.</summary>

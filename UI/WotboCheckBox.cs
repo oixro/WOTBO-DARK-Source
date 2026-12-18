@@ -312,7 +312,7 @@ namespace WOTBO.UI
             if (tickProgress > 0.001f)
             {
                 float width = Math.Max(1.5f, bounds.Width * 0.15f);
-                Color tickColor = enabled ? Color.White : palette.CheckCheckedDisabledTick;
+                Color tickColor = enabled ? palette.CheckTickColor : palette.CheckCheckedDisabledTick;
                 using (var pen = new Pen(tickColor, width))
                 {
                     pen.StartCap = LineCap.Round;

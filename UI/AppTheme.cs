@@ -1,4 +1,5 @@
 using System;
+using System.Drawing;
 using WOTBO.App;
 
 namespace WOTBO.UI
@@ -12,18 +13,21 @@ namespace WOTBO.UI
 
     /// <summary>
     /// Текущая тема WOTBO: тёмная, светлая «Дневной» или автоматически по
-    /// теме Windows. Режим хранится в настройках пользователя и применяется
-    /// ко всем окнам приложения.
+    /// теме Windows. Режим хранится в настройках пользователя; основной
+    /// акцентный цвет берётся из акцента Windows.
     /// </summary>
     public static class AppTheme
     {
-        private static readonly ThemePalette DarkPalette = ThemePalette.CreateDark();
-        private static readonly ThemePalette LightPalette = ThemePalette.CreateLight();
+        private static ThemePalette _darkPalette = ThemePalette.CreateDark();
+        private static ThemePalette _lightPalette = ThemePalette.CreateLight();
+        private static ThemePalette _previousDarkPalette;
+        private static ThemePalette _previousLightPalette;
 
         private static bool _initialized;
         private static AppThemeMode _mode = AppThemeMode.Dark;
         private static bool _light;
-        private static ThemePalette _palette = DarkPalette;
+        private static Color _accent = ThemePalette.DefaultAccent;
+        private static ThemePalette _palette = _darkPalette;
 
         /// <summary>Режим темы или эффективная тема изменились.</summary>
         public static event EventHandler Changed;
@@ -46,9 +50,19 @@ namespace WOTBO.UI
             }
         }
 
-        internal static ThemePalette DarkPaletteValue { get { return DarkPalette; } }
+        internal static ThemePalette DarkPaletteValue { get { return _darkPalette; } }
 
-        internal static ThemePalette LightPaletteValue { get { return LightPalette; } }
+        internal static ThemePalette LightPaletteValue { get { return _lightPalette; } }
+
+        internal static ThemePalette PreviousDarkPaletteValue
+        {
+            get { return _previousDarkPalette ?? _darkPalette; }
+        }
+
+        internal static ThemePalette PreviousLightPaletteValue
+        {
+            get { return _previousLightPalette ?? _lightPalette; }
+        }
 
         /// <summary>Фактически активна ли светлая палитра (для Auto — по Windows).</summary>
         public static bool IsLight
@@ -57,6 +71,15 @@ namespace WOTBO.UI
             {
                 EnsureInitialized();
                 return _light;
+            }
+        }
+
+        internal static Color AccentColor
+        {
+            get
+            {
+                EnsureInitialized();
+                return _accent;
             }
         }
 
@@ -87,8 +110,8 @@ namespace WOTBO.UI
         }
 
         /// <summary>
-        /// Перечитать тему из настроек без события Changed — для отдельного
-        /// процесса журнала и проверки смены темы Windows в режиме «Авто».
+        /// Перечитать тему и акцент из системы без события Changed — для
+        /// отдельного процесса журнала.
         /// </summary>
         public static void Reload()
         {
@@ -100,10 +123,22 @@ namespace WOTBO.UI
                 else if (stored == 2) mode = AppThemeMode.Auto;
                 else mode = AppThemeMode.Dark;
 
+                bool light = ResolveIsLight(mode);
+                Color accent = WindowsAccent.Get();
+                bool accentChanged = accent.ToArgb() != _accent.ToArgb();
+
                 _initialized = true;
                 _mode = mode;
-                _light = ResolveIsLight(mode);
-                _palette = _light ? LightPalette : DarkPalette;
+                _light = light;
+                if (accentChanged)
+                {
+                    RememberPreviousPalettes();
+                    _accent = accent;
+                    _darkPalette = ThemePalette.CreateDark(accent);
+                    _lightPalette = ThemePalette.CreateLight(accent);
+                }
+
+                _palette = _light ? _lightPalette : _darkPalette;
             }
             catch
             {
@@ -121,6 +156,43 @@ namespace WOTBO.UI
             Reload();
         }
 
+        /// <summary>Есть ли не применённые изменения темы Windows или акцента.</summary>
+        public static bool HasSystemChanges()
+        {
+            EnsureInitialized();
+            bool desiredLight = ResolveIsLight(_mode);
+            Color accent = WindowsAccent.Get();
+            return desiredLight != _light || accent.ToArgb() != _accent.ToArgb();
+        }
+
+        /// <summary>
+        /// Применить изменения темы Windows/акцента (для таймера). Возвращает
+        /// true, если палитра изменилась.
+        /// </summary>
+        public static bool RefreshSystem()
+        {
+            EnsureInitialized();
+            bool desiredLight = ResolveIsLight(_mode);
+            Color accent = WindowsAccent.Get();
+            if (desiredLight == _light && accent.ToArgb() == _accent.ToArgb())
+            {
+                return false;
+            }
+
+            RememberPreviousPalettes();
+            _light = desiredLight;
+            if (accent.ToArgb() != _accent.ToArgb())
+            {
+                _accent = accent;
+                _darkPalette = ThemePalette.CreateDark(accent);
+                _lightPalette = ThemePalette.CreateLight(accent);
+            }
+
+            _palette = _light ? _lightPalette : _darkPalette;
+            RaiseChanged();
+            return true;
+        }
+
         public static void SetMode(AppThemeMode mode)
         {
             EnsureInitialized();
@@ -129,7 +201,7 @@ namespace WOTBO.UI
 
             _mode = mode;
             _light = ResolveIsLight(mode);
-            _palette = _light ? LightPalette : DarkPalette;
+            _palette = _light ? _lightPalette : _darkPalette;
 
             try
             {
@@ -152,28 +224,21 @@ namespace WOTBO.UI
             SetMode(NextMode(Mode));
         }
 
-        /// <summary>
-        /// В режиме «Авто» проверить тему Windows; при смене обновить палитру
-        /// и вернуть true. В остальных режимах ничего не делает.
-        /// </summary>
-        public static bool RefreshAuto()
+        public static void ReloadAccent()
         {
-            EnsureInitialized();
-            if (_mode != AppThemeMode.Auto)
-            {
-                return false;
-            }
+            RefreshSystem();
+        }
 
-            bool light = WindowsTheme.IsLight();
-            if (light == _light)
-            {
-                return false;
-            }
+        internal static void ClearPreviousPalettes()
+        {
+            _previousDarkPalette = null;
+            _previousLightPalette = null;
+        }
 
-            _light = light;
-            _palette = light ? LightPalette : DarkPalette;
-            RaiseChanged();
-            return true;
+        private static void RememberPreviousPalettes()
+        {
+            _previousDarkPalette = _darkPalette;
+            _previousLightPalette = _lightPalette;
         }
 
         private static void RaiseChanged()
