@@ -37,7 +37,7 @@ namespace WOTBO
             string detectMessage = null,
             Action onDetected = null,
             Action beforeApply = null,
-            Action inApply = null,
+            Func<bool> inApply = null,
             Action afterApply = null,
             Action inRollback = null,
             Action afterRollback = null,
@@ -609,7 +609,7 @@ namespace WOTBO
                     "Виртуализация безопасности", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes);
             Bind("main.searchindex", checkBox_searchindex, back_main_22, "индексация поиска отключена");
             Bind("pro.win32priority", checkBox_pro_11, back_pro_11, "Win32PrioritySeparation был применён",
-                inApply: () => new Win32PriorityForm().ShowDialog());
+                inApply: () => new Win32PriorityForm().ShowDialog() == DialogResult.OK);
 
             Bind("gpu.hdcp", checkBox_hdcp, back_gpu_2);
             Bind("gpu.nvidia", checkBox_dopNVIDIA_tweaks, back_gpu_3);

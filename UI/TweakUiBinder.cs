@@ -22,7 +22,7 @@ namespace WOTBO.UI
         private readonly string _detectMessage;
         private readonly Action _onDetected;
         private readonly Action _beforeApply;
-        private readonly Action _inApply;
+        private readonly Func<bool> _inApply;
         private readonly Action _afterApply;
         private readonly Action _inRollback;
         private readonly Action _afterRollback;
@@ -47,7 +47,7 @@ namespace WOTBO.UI
             string detectMessage = null,
             Action onDetected = null,
             Action beforeApply = null,
-            Action inApply = null,
+            Func<bool> inApply = null,
             Action afterApply = null,
             Action inRollback = null,
             Action afterRollback = null,
@@ -421,6 +421,7 @@ namespace WOTBO.UI
                     _beforeApply();
                 }
 
+                bool cancelledByUser = false;
                 try
                 {
                     RunWrapped(delegate
@@ -431,9 +432,11 @@ namespace WOTBO.UI
                             {
                                 Tweak().Apply(AppServices.TweakContext);
 
-                                if (_inApply != null)
+                                if (_inApply != null && !_inApply())
                                 {
-                                    _inApply();
+                                    cancelledByUser = true;
+                                    scope.Abort();
+                                    return;
                                 }
                             }
                             catch
@@ -457,6 +460,15 @@ namespace WOTBO.UI
                         : "Не удалось применить твик.\n\n" + exception.Message;
 
                     WotboMessageBox.Show(message, "WOTBO", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+
+                if (cancelledByUser)
+                {
+                    Log.Info("Tweak:" + _id, "применение отменено пользователем");
+                    _checkBox.Checked = false;
+                    _checkBox.Enabled = true;
+                    _checkBox.Invalidate();
                     return;
                 }
 

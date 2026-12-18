@@ -28,7 +28,7 @@ namespace WOTBO
             "и перезагрузите ПК.";
 
         public MsiModeForm()
-            : base("Режим MSI", 660, 490)
+            : base("Режим MSI", 660, 430)
         {
             TopMost = true;
             StartPosition = FormStartPosition.CenterScreen;

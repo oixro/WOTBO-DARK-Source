@@ -31,7 +31,7 @@ namespace WOTBO
         private int _selectedValue;
 
         public Win32PriorityForm()
-            : base("Win32 Priority Separation", 580, 470)
+            : base("Win32 Priority Separation", 580, 360)
         {
             int pad = Dpi.Px(14);
             int infoTop = Dpi.Px(48);
@@ -43,7 +43,7 @@ namespace WOTBO
                     pad,
                     infoTop,
                     Math.Max(Dpi.Px(200), ClientSize.Width - pad * 2),
-                    Dpi.Px(258)),
+                    Dpi.Px(198)),
                 Text = InfoText,
             };
             Controls.Add(info);
@@ -54,7 +54,7 @@ namespace WOTBO
                 BackColor = Color.Transparent,
                 ForeColor = LogTheme.MutedColor,
                 Font = LogTheme.SmallBoldFont(),
-                Location = new Point(pad, Dpi.Px(316)),
+                Location = new Point(pad, Dpi.Px(258)),
                 Text = "Значение Win32PrioritySeparation:",
             };
             Controls.Add(valueLabel);
@@ -64,7 +64,7 @@ namespace WOTBO
             int valueWidth = Dpi.Px(66);
             int rowWidth = Values.Length * valueWidth + (Values.Length - 1) * gap;
             int startX = Math.Max(pad, (ClientSize.Width - rowWidth) / 2);
-            int rowTop = Dpi.Px(340);
+            int rowTop = Dpi.Px(280);
             _valueButtons = new Button[Values.Length];
             for (int i = 0; i < Values.Length; i++)
             {
