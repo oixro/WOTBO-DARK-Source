@@ -71,7 +71,6 @@ namespace WOTBO.Services.Network
             string targetPath = Path.GetFullPath(options.TargetPath ?? string.Empty);
             string newPath = Path.GetFullPath(options.NewPath ?? string.Empty);
             string updateDir = Path.GetFullPath(options.UpdateDir ?? string.Empty);
-            string processName = Path.GetFileNameWithoutExtension(targetPath);
 
             string contextPath = string.Empty;
             bool contextEnabled = false;
@@ -104,7 +103,8 @@ namespace WOTBO.Services.Network
             text.AppendLine("try {");
             text.AppendLine("  $p = Get-Process -Id $parentPid -ErrorAction SilentlyContinue");
             text.AppendLine("  if ($p) { $p.WaitForExit(15000) | Out-Null }");
-            text.AppendLine("  Get-Process -Name " + PsQuote(processName) + " -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue");
+            text.AppendLine("  $p = Get-Process -Id $parentPid -ErrorAction SilentlyContinue");
+            text.AppendLine("  if ($p) { Stop-Process -Id $parentPid -Force -ErrorAction SilentlyContinue }");
             text.AppendLine("  Start-Sleep -Milliseconds 500");
             text.AppendLine("  if (Test-Path -LiteralPath $backup) { Remove-Item -LiteralPath $backup -Force -ErrorAction SilentlyContinue }");
             text.AppendLine("  if (Test-Path -LiteralPath $target) {");

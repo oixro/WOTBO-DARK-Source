@@ -55,6 +55,12 @@ namespace WOTBO.Services.Tweaks
 
         public override void Rollback(TweakContext context)
         {
+            if (context.Store.IsExternalMatch(Id))
+            {
+                context.Log.Debug("Tweak:gpu.hdcp", "значение уже совпадало с Windows — откат пропущен");
+                return;
+            }
+
             string[] adapters = NvidiaRegistry.AdapterPaths(context);
             foreach (string path in adapters)
             {

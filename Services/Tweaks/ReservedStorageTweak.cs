@@ -57,6 +57,12 @@ namespace WOTBO.Services.Tweaks
 
         public override void Rollback(TweakContext context)
         {
+            if (context.Store.IsExternalMatch(Id))
+            {
+                context.Log.Debug("Tweak:main.reservedstorage", "значение уже совпадало с Windows — откат пропущен");
+                return;
+            }
+
             ProcessOutput result = RunDism(context, "/Online /Set-ReservedStorageState /State:Enabled", 180000);
 
             if (!result.Ok)

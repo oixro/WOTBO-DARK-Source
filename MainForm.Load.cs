@@ -562,7 +562,7 @@ namespace WOTBO
                     {
                         // Твик уже применён: повторно не предлагаем.
                         checkBox_mousefix.Enabled = false;
-                        back_main_5.Visible = true;
+                        back_main_5.Visible = !AppServices.Tweaks.IsExternalMatch("main.mousefix");
                         Log.Info("Tweak:main.mousefix", "Чекбокс отключен: твик уже применён.");
                     }
                     else
@@ -614,7 +614,7 @@ namespace WOTBO
                     {
                         if (IsShuttingDown) return;
                         checkBox_page.Enabled = false;
-                        back_main_11.Visible = true;
+                        back_main_11.Visible = !AppServices.Tweaks.IsExternalMatch("main.pagefile");
                     });
                 }
                 else
@@ -796,7 +796,7 @@ namespace WOTBO
                         Log.Info("Tweak:gpu.hdcp", $"hdcp disabled");
                         checkBox_hdcp.Checked = false;
                         checkBox_hdcp.Enabled = false;
-                        back_gpu_2.Visible = true;
+                        back_gpu_2.Visible = !AppServices.Tweaks.IsExternalMatch("gpu.hdcp");
                     } //hdcp check
                     else
                     {
@@ -822,7 +822,7 @@ namespace WOTBO
                     {
                         Log.Info("Tweak:gpu.nvidia", $"DisplayPowerSaving disabled");
                         checkBox_dopNVIDIA_tweaks.Enabled = false;
-                        back_gpu_3.Visible = true;
+                        back_gpu_3.Visible = !AppServices.Tweaks.IsExternalMatch("gpu.nvidia");
                     }//tweaksnvidia
                     else
                     {
@@ -888,7 +888,7 @@ namespace WOTBO
                         {
                             Log.Info("Tweak:gpu.ansel", "anselstate == \"0\"");
                             checkBox_ansel.Enabled = false;
-                            back_gpu_4.Visible = true;
+                            back_gpu_4.Visible = !AppServices.Tweaks.IsExternalMatch("gpu.ansel");
                         }
                         else
                         {
@@ -945,7 +945,7 @@ namespace WOTBO
 
                     checkBox_dism.Checked = false;
                     checkBox_dism.Enabled = false;
-                    back_main_2.Visible = true;
+                    back_main_2.Visible = !AppServices.Tweaks.IsExternalMatch("main.reservedstorage");
                 }
                 else
                 {

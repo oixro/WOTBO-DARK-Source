@@ -27,6 +27,12 @@ namespace WOTBO.Services.Tweaks
 
         public override void Rollback(TweakContext context)
         {
+            if (context.Store.IsExternalMatch(Id))
+            {
+                context.Log.Debug("Tweak:gpu.ansel", "значение уже совпадало с Windows — откат пропущен");
+                return;
+            }
+
             if (!context.Gpu.SetAnsel(true))
             {
                 context.Log.Warn("Tweak:gpu.ansel", "Файл NvCameraEnable.exe не найден");

@@ -56,11 +56,25 @@ namespace WOTBO.Services.Windows
 
             foreach (string id in Tweaks)
             {
+                if (AppServices.Tweaks.IsExternalMatch(id))
+                {
+                    Log.Info(Category, "пропуск " + id + ": значение уже совпадало с Windows");
+                    continue;
+                }
+
                 try
                 {
-                    using (TweakScope.Rollback(id))
+                    using (TweakScope scope = TweakScope.Rollback(id))
                     {
-                        AppServices.TweakCatalog.Get(id).Rollback(AppServices.TweakContext);
+                        try
+                        {
+                            AppServices.TweakCatalog.Get(id).Rollback(AppServices.TweakContext);
+                        }
+                        catch
+                        {
+                            scope.AbortRollback();
+                            throw;
+                        }
                     }
 
                     rolled.Add(id);

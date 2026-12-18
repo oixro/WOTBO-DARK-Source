@@ -49,9 +49,17 @@ namespace WOTBO.Services.Windows
                         continue;
                     }
 
-                    using (TweakScope.Rollback(tweak.Id))
+                    using (TweakScope scope = TweakScope.Rollback(tweak.Id))
                     {
-                        tweak.Rollback(AppServices.TweakContext);
+                        try
+                        {
+                            tweak.Rollback(AppServices.TweakContext);
+                        }
+                        catch
+                        {
+                            scope.AbortRollback();
+                            throw;
+                        }
                     }
 
                     rolled.Add(tweak.Id);

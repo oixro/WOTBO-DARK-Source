@@ -459,7 +459,7 @@ namespace WOTBO.Services.Tweaks
         {
             string backup = BlueFoldersRecovery.BackupPath(target);
             string staged = target + ".wotbo_new";
-            bool originalTouched = false;
+            bool swapAttempted = false;
 
             try
             {
@@ -474,22 +474,18 @@ namespace WOTBO.Services.Tweaks
                         Path.GetDirectoryName(target) + ".");
                 }
 
-                originalTouched = true;
+                // Старый _bak — это и есть оригинал; не перезаписываем его.
+                bool hadBackup = File.Exists(backup);
+                swapAttempted = true;
+                RunSuper(context, BlueFoldersRecovery.BuildSwapCommand(target, backup, staged, hadBackup));
 
-                // Старый _bak — это и есть оригинал; не перезаписываем его,
-                // иначе откат вернёт уже подменённый файл.
-                if (!File.Exists(backup))
+                if (!hadBackup && !File.Exists(backup))
                 {
-                    RunSuper(context, "cmd.exe /c if exist \"" + target + "\" ren \"" + target + "\" \"" + Path.GetFileName(backup) + "\"");
-                    if (!File.Exists(backup))
-                    {
-                        throw new TweakApplyException(
-                            "Не удалось сохранить оригинал " + Path.GetFileName(target) + " в _bak.\n\n" +
-                            "Оригинал не изменён.");
-                    }
+                    throw new TweakApplyException(
+                        "Не удалось сохранить оригинал " + Path.GetFileName(target) + " в _bak.\n\n" +
+                        "Оригинал не изменён.");
                 }
 
-                RunSuper(context, "cmd.exe /c if exist \"" + staged + "\" move /y \"" + staged + "\" \"" + target + "\"");
                 if (!File.Exists(target) || !VerifyCopy(source, target))
                 {
                     throw new TweakApplyException(
@@ -501,7 +497,7 @@ namespace WOTBO.Services.Tweaks
             }
             catch
             {
-                if (originalTouched)
+                if (swapAttempted && File.Exists(backup))
                 {
                     try
                     {
@@ -571,19 +567,19 @@ namespace WOTBO.Services.Tweaks
                     "Оригинал " + Path.GetFileName(target) + " не найден: нет ни целевого файла, ни _bak (" + backup + ").");
             }
 
-            if (File.Exists(target))
+            try
             {
-                try
-                {
-                    RunSuper(context, "cmd.exe /c if exist \"" + target + "\" del /f /q \"" + target + "\"");
-                }
-                catch (Exception exception)
-                {
-                    context.Log.Warn(LogName, "не удалось удалить подменённый " + target + ": " + exception.Message);
-                }
+                RunSuper(context, BlueFoldersRecovery.BuildRestoreCommand(target, backup));
+            }
+            catch (Exception exception)
+            {
+                throw new TweakApplyException(
+                    "Оригинал остался в _bak: " + backup + ". Не удалось вернуть " + Path.GetFileName(target) +
+                    ": " + exception.Message,
+                    exception);
             }
 
-            if (File.Exists(target))
+            if (File.Exists(target) && File.Exists(backup))
             {
                 context.Log.Error(
                     LogName,
@@ -592,18 +588,6 @@ namespace WOTBO.Services.Tweaks
                 throw new TweakApplyException(
                     "Не удалось удалить подменённый " + Path.GetFileName(target) + ".\n\n" +
                     "Оригинал остался в _bak: " + backup);
-            }
-
-            try
-            {
-                RunSuper(context, "cmd.exe /c ren \"" + backup + "\" \"" + Path.GetFileName(target) + "\"");
-            }
-            catch (Exception exception)
-            {
-                throw new TweakApplyException(
-                    "Оригинал остался в _bak: " + backup + ". Не удалось вернуть " + Path.GetFileName(target) +
-                    ": " + exception.Message,
-                    exception);
             }
 
             if (!File.Exists(target) || File.Exists(backup))

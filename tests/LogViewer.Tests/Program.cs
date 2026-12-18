@@ -75,13 +75,15 @@ internal static class Program
         Run("bluefolders modern never falls back to system32", BlueFoldersModernNoFallback);
         Run("bluefolders legacy dll backup wins on modern", BlueFoldersLegacyDllBackup);
         Run("bluefolders old windows uses system32", BlueFoldersOldWindows);
+        Run("bluefolders swap is one privileged command", BlueFoldersSwapIsSingleCommand);
+        Run("bluefolders restore is one privileged command", BlueFoldersRestoreIsSingleCommand);
         Run("single instance excludes current and log viewer", SingleInstanceFiltersProcesses);
         Run("two loggers do not interleave lines", TwoLoggersDoNotInterleaveLines);
         Run("quiet process run does not warn on nonzero exit", QuietProcessRunDoesNotWarn);
         Run("registry value convert accepts integers and numeric strings", RegistryValueConvertAcceptsNumbers);
         Run("registry value convert rejects invalid values", RegistryValueConvertRejectsInvalid);
         Run("update script writes utf8 bom", UpdateScriptWritesUtf8Bom);
-        Run("update script uses target process name", UpdateScriptUsesTargetProcessName);
+        Run("update script stops only the old parent pid", UpdateScriptStopsOnlyParentPid);
         Run("update script restores backup only when ready", UpdateScriptRestoresBackupOnlyWhenReady);
         Run("update script updates context copy", UpdateScriptUpdatesContextCopy);
         Run("update temp directory accepts trailing separator", UpdateTempDirectoryAcceptsTrailingSeparator);
@@ -1069,15 +1071,18 @@ internal static class Program
         AssertTrue(text.Contains("# проверка"), "utf8 script survives bom encode");
     }
 
-    private static void UpdateScriptUsesTargetProcessName()
+    private static void UpdateScriptStopsOnlyParentPid()
     {
         string script = UpdateInstallScript.Build(SampleUpdateScriptOptions("renamed-tool.exe"));
         AssertTrue(
-            script.Contains("Get-Process -Name 'renamed-tool'"),
-            "process name matches target executable");
+            script.Contains("Stop-Process -Id $parentPid"),
+            "stops only the old parent process by pid");
         AssertTrue(
-            !script.Contains("Get-Process -Name 'WOTBO'"),
-            "process name is not hardcoded");
+            !script.Contains("Get-Process -Name"),
+            "does not kill processes by image name");
+        AssertTrue(
+            !script.Contains("Stop-Process -Force -ErrorAction SilentlyContinue"),
+            "no broad force-stop pipeline remains");
     }
 
     private static void UpdateScriptRestoresBackupOnlyWhenReady()
@@ -1490,6 +1495,29 @@ internal static class Program
         public void Info(string category, string message) { }
         public void Warn(string category, string message) { Warns++; }
         public void Error(string category, string message, Exception exception = null) { Errors++; }
+    }
+
+    private static void BlueFoldersSwapIsSingleCommand()
+    {
+        string target = @"C:\Windows\SystemResources\imageres.dll.mun";
+        string backup = target + "_bak";
+        string staged = target + ".wotbo_new";
+        string command = BlueFoldersRecovery.BuildSwapCommand(target, backup, staged);
+        AssertTrue(command.Contains("ren \"" + target + "\""), "renames original");
+        AssertTrue(command.Contains("move /y"), "moves staged into place");
+        AssertTrue(command.IndexOf("ren ", StringComparison.Ordinal) < command.IndexOf("move /y", StringComparison.Ordinal), "rename before move");
+        AssertTrue(command.Contains("if exist \"" + backup + "\""), "moves only after backup exists");
+    }
+
+    private static void BlueFoldersRestoreIsSingleCommand()
+    {
+        string target = @"C:\Windows\SystemResources\imageres.dll.mun";
+        string backup = target + "_bak";
+        string command = BlueFoldersRecovery.BuildRestoreCommand(target, backup);
+        AssertTrue(command.Contains("del /f /q"), "deletes substituted file");
+        AssertTrue(command.Contains("if not exist"), "renames back only after delete");
+        AssertTrue(command.Contains("ren \"" + backup + "\""), "restores backup");
+        AssertTrue(command.IndexOf("del /f /q", StringComparison.Ordinal) < command.IndexOf("ren \"" + backup, StringComparison.Ordinal), "delete before rename");
     }
 
     private static void Cleanup(string path)

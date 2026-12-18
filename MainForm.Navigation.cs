@@ -314,7 +314,7 @@ namespace WOTBO
                 }
 
                 checkBox_directplay.Enabled = !directplay;
-                back_gpu_1.Visible = directplay;
+                back_gpu_1.Visible = directplay && !AppServices.Tweaks.IsExternalMatch("gpu.directplay");
                 Log.Info("Tweak:gpu.directplay", $"DirectPlay установлен: {directplay}");
             }
             catch (Exception exception)

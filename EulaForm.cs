@@ -1,9 +1,7 @@
 ﻿using Microsoft.Win32;
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Drawing;
-using System.Reflection;
 using System.Windows.Forms;
 using WOTBO.UI;
 using WOTBO.App;
@@ -12,8 +10,6 @@ namespace WOTBO
 {
     public partial class EulaForm : Form
     {
-        string exepath = Assembly.GetEntryAssembly().Location;
-        string exename = AppDomain.CurrentDomain.FriendlyName;
         public EulaForm()
         {
             InitializeComponent();
@@ -67,10 +63,6 @@ namespace WOTBO
         }
 
         int k = 0;
-        void hcmd(string line)
-        {
-            AppServices.Processes.StartDetached(line, true);
-        }
         private void EulaForm_Load(object sender, EventArgs e)
         {
             TopMost = true;
@@ -83,7 +75,6 @@ namespace WOTBO
             {
                 WotboMessageBox.Show("В версии 0.959 был изменён путь к реестру, будет выполнена очитска данных", "", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 AppServices.Registry.DeleteKey(RegistryHive.CurrentUser, @"Software\oixro\out");
-                hcmd($"taskkill /f /im \"{exename}\" & timeout /t 1 && \"{exepath}\"");
             }
             {
                 label1.Text = "Перед использованием WOTBO прочитайте это:\n\n" +
@@ -124,7 +115,10 @@ $"6. Если кнопка «{button1.Text}» не срабатывает — п
         /// <summary>«Выйти» и крестик делают одно и то же — закрывают программу.</summary>
         private void ExitApplication()
         {
-            hcmd($"taskkill /f /im \"{exename}\"");
+            // Закрываем только это окно: MainForm.Load увидит, что EULA не
+            // принята, и завершит приложение штатно, не убивая журнал и
+            // другие экземпляры по имени процесса.
+            Close();
         }
     }
 }

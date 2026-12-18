@@ -48,6 +48,12 @@ namespace WOTBO.Services.Tweaks
 
         public override void Rollback(TweakContext context)
         {
+            if (context.Store.IsExternalMatch(Id))
+            {
+                context.Log.Debug("Tweak:gpu.nvidia", "значение уже совпадало с Windows — откат пропущен");
+                return;
+            }
+
             context.Registry.DeleteValue(RegistryHive.CurrentUser, RegistryPaths.NvidiaColor, "NvCplUseColorCorrection");
             context.Registry.WriteValue(RegistryHive.LocalMachine, RegistryPaths.GraphicsDrivers, "PlatformSupportMiracast", "1", RegistryValueKind.String);
             context.Registry.DeleteValue(RegistryHive.LocalMachine, RegistryPaths.NvidiaTweaksPath, "DisplayPowerSaving");

@@ -506,6 +506,12 @@ namespace WOTBO.UI
         /// <summary>Штатный откат из обработчика стрелки.</summary>
         public void Rollback()
         {
+            if (AppServices.Tweaks.IsExternalMatch(_id))
+            {
+                Log.Warn("Tweak:" + _id, "значение уже совпадало с Windows — откат пропущен");
+                return;
+            }
+
             if (_onOperationStarted != null)
             {
                 _onOperationStarted();

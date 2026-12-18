@@ -110,6 +110,12 @@ namespace WOTBO.Services.Tweaks
 
         public override void Rollback(TweakContext context)
         {
+            if (context.Store.IsExternalMatch(Id))
+            {
+                context.Log.Debug("Tweak:main.mousefix", "значение уже совпадало с Windows — откат пропущен");
+                return;
+            }
+
             // Прежнее unmousefix.reg возвращал только стандартные кривые;
             // остальные значения восстановит TweakScope из бэкапа.
             context.Registry.WriteValue(RegistryHive.CurrentUser, MousePath, "SmoothMouseXCurve", DefaultXCurve, RegistryValueKind.Binary);
