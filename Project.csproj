@@ -136,6 +136,7 @@
     <Compile Include="Services\Registry\RegFileParser.cs" />
     <Compile Include="Services\Registry\RegFileImporter.cs" />
     <Compile Include="Services\Privileges\TrustedInstaller.cs" />
+    <Compile Include="Services\Privileges\Win32ErrorText.cs" />
     <Compile Include="Services\Privileges\NativeFile.cs" />
     <Compile Include="Services\Registry\RegistryValueConvert.cs" />
     <Compile Include="Services\Registry\RegistryValueSnapshot.cs" />
