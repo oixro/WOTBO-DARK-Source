@@ -11,6 +11,7 @@ namespace WOTBO
         public Win32PriorityForm()
         {
             InitializeComponent();
+            WOTBO.UI.WindowFade.Attach(this);
         }
         private async void button1_Click(object sender, EventArgs e)
         {

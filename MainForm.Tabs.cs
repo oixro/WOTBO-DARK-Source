@@ -630,7 +630,7 @@ namespace WOTBO
                 return;
             }
 
-            DialogResult answer = MessageBox.Show(
+            DialogResult answer = WotboMessageBox.Show(
                 "Удалить выбранные приложения: " + selected.Count + "?\n\n"
                     + "Приложения можно снова установить из Microsoft Store, но настройки и данные "
                     + "удалённого приложения будут потеряны. Откатить это действие нельзя.\n\n"
@@ -675,11 +675,11 @@ namespace WOTBO
 
             if (failed.Count == 0)
             {
-                MessageBox.Show("Удалено приложений: " + done + ".", "WOTBO");
+                WotboMessageBox.Show("Удалено приложений: " + done + ".", "WOTBO");
             }
             else
             {
-                MessageBox.Show(
+                WotboMessageBox.Show(
                     "Удалено: " + done + ".\nНе удалось удалить: " + failed.Count
                         + "\n\n" + string.Join("\n", failed.Take(8))
                         + (failed.Count > 8 ? "\n…" : string.Empty),
@@ -780,7 +780,7 @@ namespace WOTBO
                     list += "\n… и ещё " + (leftovers.Paths.Count - examples.Count);
                 }
 
-                DialogResult confirmLeftovers = MessageBox.Show(
+                DialogResult confirmLeftovers = WotboMessageBox.Show(
                     "Будут удалены целые папки из AppData, которые WOTBO счёл остатками программ:\n\n"
                     + list
                     + "\n\nПроверьте список: внутри могут быть данные пользователя или portable-программ.\nУдалить эти папки?",
@@ -798,7 +798,7 @@ namespace WOTBO
                 ? "\n\nDISM ResetBase необратим: после него нельзя удалить установленные обновления. Может занять 10–30 минут."
                 : string.Empty;
 
-            DialogResult answer = MessageBox.Show(
+            DialogResult answer = WotboMessageBox.Show(
                 "Очистить выбранные пункты (" + selected.Count + ")?\n\n"
                     + "Файлы будут удалены без корзины. Занятые файлы останутся на месте." + warning,
                 "WOTBO",
@@ -859,7 +859,7 @@ namespace WOTBO
 
             if (failed)
             {
-                MessageBox.Show(
+                WotboMessageBox.Show(
                     "Очистка завершилась ошибкой. Подробности — в логе.",
                     "WOTBO",
                     MessageBoxButtons.OK,
@@ -867,7 +867,7 @@ namespace WOTBO
                 return;
             }
 
-            MessageBox.Show(
+            WotboMessageBox.Show(
                 freed > 0
                     ? "Освобождено: " + CleanupService.FormatSize(freed) + "."
                     : "Очистка завершена.",

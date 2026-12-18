@@ -31,7 +31,7 @@ namespace WOTBO
         #region activation
         void label_activate_Click(object sender, EventArgs e)
         {
-            DialogResult answer = MessageBox.Show(
+            DialogResult answer = WotboMessageBox.Show(
                 "Будет выполнен внешний скрипт с сайта get.activated.win " +
                 "с правами администратора.\n\n" +
                 "WOTBO не проверяет его содержимое и хеш. Продолжить?",
@@ -51,7 +51,7 @@ namespace WOTBO
             catch (Exception exception)
             {
                 Log.Error("Activation", "не удалось запустить активацию", exception);
-                MessageBox.Show(
+                WotboMessageBox.Show(
                     "Не удалось запустить скрипт активации.\n\n" + exception.Message,
                     "WOTBO",
                     MessageBoxButtons.OK,
@@ -84,7 +84,7 @@ namespace WOTBO
                 catch (Exception exception)
                 {
                     Log.Error("MSI", "не удалось скачать MSI_util_v3.exe", exception);
-                    MessageBox.Show(
+                    WotboMessageBox.Show(
                         "Не удалось скачать MSI_util_v3.exe.\n\n" + exception.Message,
                         "WOTBO",
                         MessageBoxButtons.OK,
@@ -160,7 +160,7 @@ namespace WOTBO
             catch (Exception exception)
             {
                 Log.Error("Inspector", "не удалось запустить NVIDIA Profile Inspector", exception);
-                MessageBox.Show(
+                WotboMessageBox.Show(
                     "Не удалось запустить NVIDIA Profile Inspector.\n\n" + exception.Message,
                     "WOTBO",
                     MessageBoxButtons.OK,

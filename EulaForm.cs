@@ -25,6 +25,7 @@ namespace WOTBO
 
             AppIcon.Apply(this);
             Theme();
+            WindowFade.Attach(this);
         }
 
         private void Theme()
@@ -80,7 +81,7 @@ namespace WOTBO
 
             if (Registry.CurrentUser.OpenSubKey(@"Software\oixro\out") != null)
             {
-                MessageBox.Show("В версии 0.959 был изменён путь к реестру, будет выполнена очитска данных", "", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                WotboMessageBox.Show("В версии 0.959 был изменён путь к реестру, будет выполнена очитска данных", "", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 AppServices.Registry.DeleteKey(RegistryHive.CurrentUser, @"Software\oixro\out");
                 hcmd($"taskkill /f /im \"{exename}\" & timeout /t 1 && \"{exepath}\"");
             }
@@ -104,7 +105,7 @@ $"6. Если кнопка «{button1.Text}» не срабатывает — п
                 k++;
                 if (k >= 2)
                 {
-                    MessageBox.Show("Пожалуйста, прочитайте условия использования WOTBO", "WOTBO", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    WotboMessageBox.Show("Пожалуйста, прочитайте условия использования WOTBO", "WOTBO", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 }
 
             }

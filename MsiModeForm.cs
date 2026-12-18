@@ -11,6 +11,7 @@ namespace WOTBO
         {
             InitializeComponent();
             AppIcon.Apply(this);
+            WOTBO.UI.WindowFade.Attach(this);
         }
         void hcmd(string line)
         {

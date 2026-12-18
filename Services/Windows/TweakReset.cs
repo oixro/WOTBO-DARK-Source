@@ -6,6 +6,7 @@ using System.Windows.Forms;
 using WOTBO.App;
 using WOTBO.App.Logging;
 using WOTBO.Services.Tweaks;
+using WOTBO.UI;
 
 namespace WOTBO.Services.Windows
 {
@@ -98,7 +99,7 @@ namespace WOTBO.Services.Windows
             text.AppendLine("Перезагрузите компьютер. Если проводник после этого не ожил —");
             text.AppendLine("запустите в командной строке от администратора: sfc /scannow");
 
-            MessageBox.Show(
+            WotboMessageBox.Show(
                 text.ToString(),
                 "WOTBO — аварийный сброс",
                 MessageBoxButtons.OK,

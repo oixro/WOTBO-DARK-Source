@@ -94,7 +94,7 @@ namespace WOTBO
                         AnselTweak ansel = (AnselTweak)AppServices.TweakCatalog.Get("gpu.ansel");
                         if (ansel.Detect(AppServices.TweakContext) == TweakState.Unavailable)
                         {
-                            MessageBox.Show("Файл NvCameraEnable.exe не найден");
+                            WotboMessageBox.Show("Файл NvCameraEnable.exe не найден");
                         }
                         ansel.Apply(AppServices.TweakContext);
                         checkBox_ansel.Checked = false;

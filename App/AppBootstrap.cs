@@ -4,6 +4,7 @@ using System.Net;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using WOTBO.App.Logging;
+using WOTBO.UI;
 
 namespace WOTBO.App
 {
@@ -32,7 +33,7 @@ namespace WOTBO.App
             if (e.Exception is WebException webException &&
                 webException.Message.Contains("Соединение было неожиданно закрыто"))
             {
-                MessageBox.Show(
+                WotboMessageBox.Show(
                     "Ошибка: Соединение было неожиданно закрыто. Попробуйте позже.",
                     "Ошибка загрузки",
                     MessageBoxButtons.OK,
@@ -50,7 +51,7 @@ namespace WOTBO.App
             catch
             {
             }
-            MessageBox.Show(
+            WotboMessageBox.Show(
                 "Произошла непредвиденная ошибка в работе программы.\n" +
                 "Файл с подробностями ошибки был скопирован в буфер обмена.\n" +
                 "Пожалуйста, отправьте его в Telegram (@oixro) для устранения проблемы.",

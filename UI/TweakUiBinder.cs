@@ -456,7 +456,7 @@ namespace WOTBO.UI
                         ? exception.Message
                         : "Не удалось применить твик.\n\n" + exception.Message;
 
-                    MessageBox.Show(message, "WOTBO", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    WotboMessageBox.Show(message, "WOTBO", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return;
                 }
 
@@ -529,7 +529,7 @@ namespace WOTBO.UI
                     if (!IsDisposed())
                     {
                         bool hasBackup = AppServices.Tweaks.HasBackup(_id);
-                        MessageBox.Show(
+                        WotboMessageBox.Show(
                             "Не удалось полностью выполнить откат.\n\n" + exception.Message +
                             "\n\n" + (hasBackup
                                 ? "Бэкап сохранён — исправьте причину и повторите откат."

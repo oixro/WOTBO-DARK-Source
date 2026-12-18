@@ -365,7 +365,7 @@ namespace WOTBO
                 string question = wasBeta
                     ? "Проверить и установить свежую beta-сборку WOTBO?"
                     : "Скачать и установить beta-версию WOTBO?";
-                DialogResult answer = MessageBox.Show(
+                DialogResult answer = WotboMessageBox.Show(
                     question + "\n\n"
                     + "Будет загружена последняя сборка master из GitHub Actions.\n"
                     + "После установки WOTBO перезапустится. Beta может содержать ошибки.",
@@ -492,7 +492,7 @@ namespace WOTBO
             if (IsMutationInProgress)
             {
                 Log.Warn("Update", "beta-обновление отложено: идёт применение или откат твика");
-                MessageBox.Show(
+                WotboMessageBox.Show(
                     "Дождитесь завершения применения или отката твика и повторите обновление.",
                     title,
                     MessageBoxButtons.OK,
@@ -571,7 +571,7 @@ namespace WOTBO
                         UpdateBetaChannelUi();
                     }
 
-                    MessageBox.Show(
+                    WotboMessageBox.Show(
                         "Установлена последняя beta-версия.\n\nНовая сборка пока не готова.",
                         title,
                         MessageBoxButtons.OK,
@@ -602,7 +602,7 @@ namespace WOTBO
             catch (Exception exception)
             {
                 Log.Error("Update", "не удалось обновить beta-версию", exception);
-                MessageBox.Show(
+                WotboMessageBox.Show(
                     "Не удалось обновить beta-версию.\n\n"
                     + exception.Message
                     + "\n\nПроверьте подключение к интернету и попробуйте позже.",

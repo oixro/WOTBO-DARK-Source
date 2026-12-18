@@ -47,7 +47,7 @@ namespace WOTBO
                         AnselTweak ansel = (AnselTweak)AppServices.TweakCatalog.Get("gpu.ansel");
                         if (ansel.Detect(AppServices.TweakContext) == TweakState.Unavailable)
                         {
-                            MessageBox.Show("Файл NvCameraEnable.exe не найден");
+                            WotboMessageBox.Show("Файл NvCameraEnable.exe не найден");
                         }
                         ansel.Rollback(AppServices.TweakContext);
                         checkBox_ansel.Checked = false;
@@ -64,7 +64,7 @@ namespace WOTBO
             catch (Exception exception)
             {
                 Log.Error("Tweak:gpu.ansel", "откат не удался", exception);
-                MessageBox.Show(
+                WotboMessageBox.Show(
                     "Не удалось выполнить откат NVIDIA Ansel.\n\n" + exception.Message,
                     "WOTBO",
                     MessageBoxButtons.OK,

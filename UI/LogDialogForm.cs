@@ -68,6 +68,7 @@ namespace WOTBO.UI
 
             Resize += delegate { LayoutHeader(); };
             LayoutHeader();
+            WindowFade.Attach(this);
         }
 
         /// <summary>Верхняя координата содержимого под шапкой.</summary>

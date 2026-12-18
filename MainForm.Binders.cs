@@ -140,7 +140,7 @@ namespace WOTBO
         /// </summary>
         private static bool ConfirmKernelLatencyApply()
         {
-            DialogResult answer = MessageBox.Show(
+            DialogResult answer = WotboMessageBox.Show(
                 "Твик экспериментальный и меняет обработку DPC и прерываний в ядре.\n\n"
                 + "У части пользователей после него пропадал интернет (Ethernet/Wi-Fi) "
                 + "до перезагрузки, появлялись статтеры и фризы в играх.\n\n"
@@ -170,7 +170,7 @@ namespace WOTBO
                     ? "защита от подделки (Tamper Protection)"
                     : "защита в реальном времени (Real-time protection)";
 
-                MessageBox.Show(
+                WotboMessageBox.Show(
                     "Перед отключением Windows Defender нужно вручную выключить:\n" +
                     "• защиту от подделки (Tamper Protection);\n" +
                     "• защиту в реальном времени (Real-time protection).\n\n" +
@@ -195,7 +195,7 @@ namespace WOTBO
                 return false;
             }
 
-            DialogResult answer = MessageBox.Show(
+            DialogResult answer = WotboMessageBox.Show(
                 "Windows Defender будет отключён полностью:\n" +
                 "• защита в реальном времени, облачная защита и проверка загрузки;\n" +
                 "• службы и драйверы защитника, его задачи и политики;\n" +
@@ -222,7 +222,7 @@ namespace WOTBO
 
             if (DefenderStatus.IsBitLockerOn())
             {
-                DialogResult bitlocker = MessageBox.Show(
+                DialogResult bitlocker = WotboMessageBox.Show(
                     "На системном диске включён BitLocker.\n" +
                     "Перезагрузка в безопасный режим может запросить ключ восстановления.\n\n" +
                     "Продолжить?",
@@ -242,7 +242,7 @@ namespace WOTBO
 
         private bool ConfirmDefenderRollback()
         {
-            return MessageBox.Show(
+            return WotboMessageBox.Show(
                 "Восстановить Windows Defender?\n\n" +
                 "Файлы защитника вернутся из *.wotbo_bak, а службы, драйверы,\n" +
                 "задачи, брандмауэр и SmartScreen — в прежнее состояние.\n\n" +
@@ -318,7 +318,7 @@ namespace WOTBO
 
         private void OfferDefenderReboot(string text, bool forRollback, bool abortOnDecline = true)
         {
-            DialogResult answer = MessageBox.Show(
+            DialogResult answer = WotboMessageBox.Show(
                 text + "\n\nПерезагрузить сейчас?",
                 "WOTBO",
                 MessageBoxButtons.YesNo,
@@ -373,7 +373,7 @@ namespace WOTBO
                 details = "(подробностей нет)";
             }
 
-            MessageBox.Show(
+            WotboMessageBox.Show(
                 headline + "\n\n" +
                 details.Trim() + "\n\n" +
                 "Лог: " + DefenderPaths.LogDirectory + "\n" +
@@ -599,7 +599,7 @@ namespace WOTBO
             Bind("main.kbqueue", checkBox_kbqueue, back_main_19, "буфер ввода уменьшен");
             Bind("main.ipilatency", checkBox_ipilatency, back_main_20, "задержка IPI отключена");
             Bind("main.vbs", checkBox_vbs, back_main_21, "VBS/HVCI и гипервизор отключены",
-                confirmApply: () => MessageBox.Show(
+                confirmApply: () => WotboMessageBox.Show(
                     "Отключаются VBS/HVCI и запуск гипервизора Windows.\n\n" +
                     "Это может снизить накладные расходы и освободить память, но ослабит защиту ядра от эксплойтов.\n\n" +
                     "Перестанут работать: Hyper-V, WSL2, Docker Desktop, Windows Sandbox, эмуляторы Android и виртуальные машины.\n" +
@@ -617,7 +617,7 @@ namespace WOTBO
             Bind("gpu.gamebar", checkBox_gamebar, back_gpu_5, "окно Game Bar отключено");
             Bind("gpu.nvecc", checkBox_nvecc, back_gpu_6, "ECC и скрабберы отключены");
             Bind("gpu.nvpowerhard", checkBox_nvhard, back_gpu_8, "непроверенные параметры NVIDIA включены",
-                confirmApply: () => MessageBox.Show(
+                confirmApply: () => WotboMessageBox.Show(
                     "НЕПРОВЕРЕНО.\n\n" +
                     "ASPM, GC6, RTD3, ELPG и PLL отключаются напрямую в драйвере NVIDIA. " +
                     "На части видеокарт и версий драйвера это даёт чёрный экран или BSOD.\n\n" +
@@ -682,7 +682,7 @@ namespace WOTBO
                 uncheckOnDetect: true);
             Bind("pro.csrss", checkBox_CSRSS, back_dop_7, "csrss.exe priority был применён");
             Bind("pro.bufferbloat", checkBox_pro_12, back_pro_12, "bufferbloat был применён",
-                confirmApply: () => MessageBox.Show(
+                confirmApply: () => WotboMessageBox.Show(
                     "Bufferbloat - явление, когда чрезмерная буферизация вызывает увеличение времени прохождения пакетов (Ping) и разброса задержки пакетов (Packetloss)\n\n" +
                     "Рекомендуется использовать только если у вас нестабильное соединение!\n(Например мобильный интернет и т.д)\n" +
                     "!Твик может незначительно снизить скорость интернета!\n" +

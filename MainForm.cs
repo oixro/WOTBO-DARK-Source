@@ -709,7 +709,7 @@ namespace WOTBO
         {
             if (!AppServices.Processes.OpenUrl(url))
             {
-                MessageBox.Show($"Не удалось открыть ссылку. \nВозможно у вас не установлен браузер по умолчанию.", "WOTBO");
+                WotboMessageBox.Show($"Не удалось открыть ссылку. \nВозможно у вас не установлен браузер по умолчанию.", "WOTBO");
             }
         }
 
@@ -1043,7 +1043,7 @@ namespace WOTBO
                     && IsMutationInProgress
                     && !_closeConfirmed)
                 {
-                    DialogResult answer = MessageBox.Show(
+                    DialogResult answer = WotboMessageBox.Show(
                         this,
                         "Идёт процесс применения. Точно закрыть?",
                         "WOTBO",

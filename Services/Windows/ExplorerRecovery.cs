@@ -7,6 +7,7 @@ using Microsoft.Win32;
 using WOTBO.App;
 using WOTBO.App.Logging;
 using WOTBO.Services.Registry;
+using WOTBO.UI;
 
 namespace WOTBO.Services.Windows
 {
@@ -100,7 +101,7 @@ namespace WOTBO.Services.Windows
             text.AppendLine("«Базовые настройки Windows» и «Классическая шапка проводника» вручную,");
             text.AppendLine("затем перезагрузитесь.");
 
-            MessageBox.Show(
+            WotboMessageBox.Show(
                 text.ToString(),
                 "WOTBO — восстановление проводника",
                 MessageBoxButtons.OK,

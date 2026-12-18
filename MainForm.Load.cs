@@ -147,7 +147,7 @@ namespace WOTBO
                 else if (winVersion.IsOldWindows10)
                 {
                     Log.Info("Windows", $"Windows 10 <20H2 ");
-                    MessageBox.Show("Рекомендуется использовать Windows 10 20H2 и выше! \nЭффективность настройки не гарантирована",
+                    WotboMessageBox.Show("Рекомендуется использовать Windows 10 20H2 и выше! \nЭффективность настройки не гарантирована",
                         "Windows optimization tool by oixro (WOTBO)", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     label_winver.Text = $"(Old) Windows 10 {winVersion.DisplayVersion} Build:{winVersion.Build}";
                 }
@@ -159,7 +159,7 @@ namespace WOTBO
             }
             else
             {
-                MessageBox.Show("Не удалось получить информацию о версии Windows.", "Windows optimization tool by oixro (WOTBO)",
+                WotboMessageBox.Show("Не удалось получить информацию о версии Windows.", "Windows optimization tool by oixro (WOTBO)",
                     MessageBoxButtons.OK, MessageBoxIcon.Error);
                 Close();
             }
@@ -288,7 +288,7 @@ namespace WOTBO
             {
                 Log.Error("Startup", "FinishStartup", exception);
                 if (IsShuttingDown) return;
-                MessageBox.Show(
+                WotboMessageBox.Show(
                     "Не удалось завершить запуск WOTBO:\n" + exception.Message,
                     "WOTBO",
                     MessageBoxButtons.OK,
@@ -314,7 +314,7 @@ namespace WOTBO
                 return;
             }
 
-            MessageBox.Show(
+            WotboMessageBox.Show(
                 this,
                 "Не удалось установить обновление WOTBO.\n\n" + text,
                 "Обновление WOTBO",
@@ -1027,7 +1027,7 @@ namespace WOTBO
                         // недоступен, и скачать exe автоматически не выйдет.
                         if (update.FromMirror)
                         {
-                            MessageBox.Show(
+                            WotboMessageBox.Show(
                                 $"Текущая версия - {curver}\nДоступна новая - {update.RemoteVersion}\n\n"
                                 + "Автоматическое обновление недоступно: основной источник заблокирован.\n"
                                 + "Скачайте новую версию вручную: " + UpdateCoordinator.ManualDownloadUrl
@@ -1037,7 +1037,7 @@ namespace WOTBO
                             break;
                         }
 
-                        DialogResult install = MessageBox.Show(
+                        DialogResult install = WotboMessageBox.Show(
                             $"Текущая версия - {curver}\nДоступна новая - {update.RemoteVersion}\nУстановить обновление?"
                             + (changes.Length > 0 ? "\n\nСписок изменений:\n" + changes : string.Empty),
                             "Обновление WOTBO",
@@ -1051,7 +1051,7 @@ namespace WOTBO
                         if (IsMutationInProgress)
                         {
                             Log.Warn("Update", "установка отложена: идёт применение или откат твика");
-                            MessageBox.Show(
+                            WotboMessageBox.Show(
                                 "Дождитесь завершения применения или отката твика и повторите обновление.",
                                 "Обновление WOTBO",
                                 MessageBoxButtons.OK,
@@ -1070,7 +1070,7 @@ namespace WOTBO
                         {
                             Enabled = true;
                             Log.Error("Update", "не удалось установить обновление", ex);
-                            MessageBox.Show(
+                            WotboMessageBox.Show(
                                 this,
                                 "Не удалось скачать обновление.\nПроверьте подключение к интернету и попробуйте позже.\n\n"
                                 + "Скачать вручную: " + UpdateCoordinator.ManualDownloadUrl
