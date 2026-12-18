@@ -193,7 +193,7 @@ namespace WOTBO.Services.Registry
                     && RegistryElevation.TryWriteValue(_log, hive, path, valueName, value, kind))
                 {
                     _log.Info(Category, "запись " + Format(null, hive, path, valueName)
-                        + " выполнена через su.exe (было: " + DescribeBefore(before) + ")");
+                        + " выполнена через TrustedInstaller (было: " + DescribeBefore(before) + ")");
                     return;
                 }
 
@@ -232,7 +232,7 @@ namespace WOTBO.Services.Registry
                     && RegistryElevation.TryWriteValue(_log, hive, path, valueName, value, kind))
                 {
                     _log.Info(Category, "запись " + Format(null, hive, path, valueName)
-                        + " выполнена через su.exe (было: " + DescribeBefore(before) + ")");
+                        + " выполнена через TrustedInstaller (было: " + DescribeBefore(before) + ")");
                     return true;
                 }
 
@@ -269,7 +269,7 @@ namespace WOTBO.Services.Registry
                     && RegistryElevation.TryWriteValue(_log, hive, path, valueName, value, kind))
                 {
                     _log.Info(Category, "запись " + Format(null, hive, path, valueName)
-                        + " выполнена через su.exe (было: " + DescribeBefore(before) + ")");
+                        + " выполнена через TrustedInstaller (было: " + DescribeBefore(before) + ")");
                     return;
                 }
 
@@ -313,7 +313,7 @@ namespace WOTBO.Services.Registry
                     && RegistryElevation.TryDeleteValue(_log, hive, path, valueName))
                 {
                     _log.Info(Category, Format("удаление значения", hive, path, valueName)
-                        + " выполнено через su.exe (было: " + DescribeBefore(before) + ")");
+                        + " выполнено через TrustedInstaller (было: " + DescribeBefore(before) + ")");
                     return;
                 }
 
@@ -409,7 +409,7 @@ namespace WOTBO.Services.Registry
                     && RegistryElevation.TryDeleteValue(_log, hive, path, valueName))
                 {
                     _log.Info(Category, Format("удаление значения", hive, path, valueName)
-                        + " выполнено через su.exe (было: " + DescribeBefore(before) + ")");
+                        + " выполнено через TrustedInstaller (было: " + DescribeBefore(before) + ")");
                     return;
                 }
 
@@ -451,7 +451,7 @@ namespace WOTBO.Services.Registry
                     if (RegistryElevation.TryDeleteKey(_log, hive, path))
                     {
                         _log.Info(Category, "удаление ключа " + Format(null, hive, path, null)
-                            + " выполнено через su.exe");
+                            + " выполнено через TrustedInstaller");
                         return;
                     }
                 }

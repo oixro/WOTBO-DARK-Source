@@ -74,7 +74,7 @@ namespace WOTBO.Services.Tweaks
 
             // BackupRegFile сам сохраняет и ветку, и каждое значение из .reg.
             context.BackupRegFile(reg);
-            RegistryRegFile.Import(context.Processes, context.Log, "Tweak:ui.ffmpeg", reg);
+            RegistryRegFile.Import(context.Log, "Tweak:ui.ffmpeg", reg);
         }
 
         public override void Rollback(TweakContext context)

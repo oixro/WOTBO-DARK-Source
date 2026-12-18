@@ -638,13 +638,13 @@ namespace WOTBO.Services.State
         }
 
         /// <summary>
-        /// Импорт ветки из бэкапа. Обычный reg.exe не справится с ключами
-        /// TrustedInstaller, поэтому при ошибке доступа повторяем импорт через
-        /// su.exe по секциям. Если и это не удалось — бэкап остаётся для повтора.
+        /// Импорт ветки из бэкапа нативно через Win32. Защищённые секции
+        /// TrustedInstaller применяются под токеном TI; если импорт не удался —
+        /// бэкап остаётся для повтора.
         /// </summary>
         private void ImportRegFile(string path)
         {
-            RegistryRegFile.Import(AppServices.Processes, _log, LogCategory, path);
+            RegistryRegFile.Import(_log, LogCategory, path);
         }
 
         private bool RestoreFile(FileBackupEntry file)

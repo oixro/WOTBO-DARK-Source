@@ -101,7 +101,7 @@ namespace WOTBO.Services.Tweaks
 
         private static void RunRegedit(TweakContext context, string path)
         {
-            RegistryRegFile.Import(context.Processes, context.Log, "Tweak:ui.explorerdetails", path);
+            RegistryRegFile.Import(context.Log, "Tweak:ui.explorerdetails", path);
         }
 
         public static void RestartExplorer(TweakContext context)

@@ -1,7 +1,6 @@
 using System;
 using System.IO;
 using Microsoft.Win32;
-using WOTBO.Services.Privileges;
 using WOTBO.Services.Registry;
 
 namespace WOTBO.Services.Tweaks
@@ -43,14 +42,16 @@ namespace WOTBO.Services.Tweaks
             // Бэкап значений .reg до импорта: откат вернёт точные прежние
             // значения, включая AllowMultipleBackgroundTasks и InactivityTimeoutMs.
             context.BackupRegFile(reg);
-            if (!SuperUserProvider.EnsureAvailable(context.Log))
+            try
             {
-                throw new TweakApplyException("su.exe недоступен — не удалось применить аудио-твик.");
+                RegistryRegFile.Import(context.Log, "Tweak:main.audio", reg);
             }
-
-            context.Processes.RunSuper(
-                "regedit /s \"" + reg + "\"",
-                SuperUserProvider.ExecutablePath);
+            catch (Exception exception)
+            {
+                throw new TweakApplyException(
+                    "Не удалось применить аудио-твик: " + exception.Message,
+                    exception);
+            }
             context.Registry.WriteValue(RegistryHive.LocalMachine, RegistryPaths.Audio, "DisableSpatialOnComboEndpoints", 1, RegistryValueKind.DWord);
             context.Registry.WriteValue(RegistryHive.LocalMachine, RegistryPaths.Audio, "DisableProtectedAudioDG", 1, RegistryValueKind.DWord);
             context.Registry.WriteValue(RegistryHive.LocalMachine, RegistryPaths.Audio, "DisableProtectedAudio", 1, RegistryValueKind.DWord);
@@ -67,14 +68,16 @@ namespace WOTBO.Services.Tweaks
             string reg = Path.Combine(context.Workspace.Root, "Audio_Lantency_delete.reg");
             if (File.Exists(reg))
             {
-                if (!SuperUserProvider.EnsureAvailable(context.Log))
+                try
                 {
-                    throw new TweakApplyException("su.exe недоступен — не удалось откатить аудио-твик.");
+                    RegistryRegFile.Import(context.Log, "Tweak:main.audio", reg);
                 }
-
-                context.Processes.RunSuper(
-                    "regedit /s \"" + reg + "\"",
-                    SuperUserProvider.ExecutablePath);
+                catch (Exception exception)
+                {
+                    throw new TweakApplyException(
+                        "Не удалось откатить аудио-твик: " + exception.Message,
+                        exception);
+                }
             }
 
             context.Registry.WriteValue(RegistryHive.LocalMachine, RegistryPaths.Audio, "DisableSpatialOnComboEndpoints", 0, RegistryValueKind.DWord);

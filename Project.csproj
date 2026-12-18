@@ -131,8 +131,13 @@
     <Compile Include="Services\Registry\RegistryPaths.cs" />
     <Compile Include="Services\Registry\RegistryRegFile.cs" />
     <Compile Include="Services\Registry\RegistryService.cs" />
+    <Compile Include="Services\Registry\RegistryValueCodec.cs" />
+    <Compile Include="Services\Registry\NativeRegistry.cs" />
+    <Compile Include="Services\Registry\RegFileParser.cs" />
+    <Compile Include="Services\Registry\RegFileImporter.cs" />
     <Compile Include="Services\Privileges\SuperUserFile.cs" />
     <Compile Include="Services\Privileges\SuperUserProvider.cs" />
+    <Compile Include="Services\Privileges\TrustedInstaller.cs" />
     <Compile Include="Services\Registry\RegistryValueConvert.cs" />
     <Compile Include="Services\Registry\RegistryValueSnapshot.cs" />
     <Compile Include="Services\State\TweakBackup.cs" />

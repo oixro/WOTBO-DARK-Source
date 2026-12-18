@@ -6,7 +6,6 @@ using System.Windows.Forms;
 using Microsoft.Win32;
 using WOTBO.App;
 using WOTBO.App.Logging;
-using WOTBO.Services.Privileges;
 using WOTBO.Services.Registry;
 using WOTBO.Services.Tweaks;
 using WOTBO.UI;
@@ -157,50 +156,34 @@ namespace WOTBO.Services.Windows
                     return;
                 }
 
-                // Ветка CLSID принадлежит TrustedInstaller: обычной записи
-                // от админа не хватает, поэтому идём через su.exe (SYSTEM),
-                // как и сам твик.
-                bool fixedBySuper = false;
-                if (!SuperUserProvider.EnsureAvailable(Log.Instance))
-                {
-                    Log.Error(Category, "su.exe недоступен — InProcServer32 не восстановлен через суперпользователя", null);
-                }
-                else
-                {
-                    try
-                    {
-                        AppServices.Processes.RunSuper(
-                            "reg add \"HKCR\\" + InProcKey + "\" /v \"\" /t REG_SZ /d \"" + FileExplorerDll + "\" /f",
-                            SuperUserProvider.ExecutablePath);
-
-                        object check = AppServices.Registry.GetValue(
-                            RegistryHive.ClassesRoot, InProcKey, string.Empty);
-                        fixedBySuper = string.Equals(
-                            Convert.ToString(check),
-                            FileExplorerDll,
-                            StringComparison.OrdinalIgnoreCase);
-                    }
-                    catch (Exception exception)
-                    {
-                        Log.Error(Category, "su.exe не смог вернуть InProcServer32", exception);
-                    }
-                }
-
-                if (fixedBySuper)
-                {
-                    Log.Info(Category, "InProcServer32 возвращён на " + FileExplorerDll);
-                    return;
-                }
-
+                // Ветка CLSID принадлежит TrustedInstaller: обычная запись
+                // попробует путь администратора, а при отказе доступа
+                // RegistryService сам повторит её под токеном TI.
+                bool fixedByElevation = false;
                 try
                 {
                     AppServices.Registry.WriteValue(
                         RegistryHive.ClassesRoot, InProcKey, string.Empty, FileExplorerDll, RegistryValueKind.String);
+
+                    object check = AppServices.Registry.GetValue(
+                        RegistryHive.ClassesRoot, InProcKey, string.Empty);
+                    fixedByElevation = string.Equals(
+                        Convert.ToString(check),
+                        FileExplorerDll,
+                        StringComparison.OrdinalIgnoreCase);
                 }
                 catch (Exception exception)
                 {
                     Log.Error(Category, "InProcServer32 не восстановлен", exception);
                 }
+
+                if (fixedByElevation)
+                {
+                    Log.Info(Category, "InProcServer32 возвращён на " + FileExplorerDll);
+                    return;
+                }
+
+                Log.Error(Category, "InProcServer32 остался неверным после записи", null);
             }
             catch (Exception exception)
             {

@@ -92,7 +92,7 @@ namespace WOTBO.Services.Tweaks
             }
 
             context.BackupRegFile(path);
-            RegistryRegFile.Import(context.Processes, context.Log, "Tweak:main.regpack", path);
+            RegistryRegFile.Import(context.Log, "Tweak:main.regpack", path);
         }
 
     }
