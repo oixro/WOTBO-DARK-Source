@@ -11,6 +11,8 @@ HKCU\Software\oixro\wotbo\Backups\<tweak-id>
     version     REG_SZ       версия WOTBO
     data        REG_SZ       JSON с прежними значениями и файлами
     dataFile    REG_SZ       путь к JSON, если он больше ~900 КБ
+    external    REG_DWORD    1 — значение уже совпадало с Windows,
+                              WOTBO твик не применял
 ```
 
 Файловые копии:
@@ -52,7 +54,12 @@ HKCU\Software\oixro\wotbo\Backups\<tweak-id>
 `TweakUiBinder.Detect` при каждом старте сразу сверяет результат `Detect`
 с `TweakStateStore`:
 
-- `Detect == Applied`, а состояния нет → `MarkApplied`;
+- `Detect == Applied`, а состояния нет → для совпавшего с Windows значения
+  (например, `HideFileExt=0`, `Hidden=1`, `LongPathsEnabled=1`) пишется
+  `external=1` без `data` и без пустого бэкапа; стрелка отката скрыта,
+  значение пользователя не удаляется. Исключение — `ui.bluefolders`: её
+  откат восстанавливает файл из `_bak`, поэтому состояние `applied`
+  сохраняется и стрелка остаётся доступной;
 - `Detect != Applied`, а состояние или бэкап есть → `Remove` (устаревший
   бэкап удаляется, чтобы следующее применение сохранило актуальное «до»).
 
@@ -74,10 +81,15 @@ HKCU\Software\oixro\wotbo\Backups\<tweak-id>
 `mousefix`, `animations`, `usbpowersaving`, `bcdedit`, `defenderdisabled`,
 `buffer` и другие. При старте `TweakStateStore.MigrateLegacyFlags()`:
 
-- переносит каждый найденный флаг в `Backups\<id>\applied`;
-- удаляет старое значение.
+- проверяет само старое значение в корне (как `IsApplied`);
+- переносит флаг в `Backups\<id>\applied`, только если нового `applied`
+  ещё нет, и удаляет старое значение; уже применённые флаги просто удаляются;
+- пишет `старые флаги мигрированы: ...` один раз и только если что-то
+  действительно перенесено.
 
-Это одноразовая миграция. Новые твики старых флагов не пишут.
+Это одноразовая миграция. Новые твики старых флагов не пишут. `--reset-all`
+пропускает `external`-совпадения и не удаляет значения, которые были в
+Windows до WOTBO.
 
 ## Ограничения
 

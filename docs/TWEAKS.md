@@ -63,7 +63,7 @@ public interface ITweak
 | `pro.unlocker` | `C:\Windows\unlocker`, `HKCR\*\shell\Уничтожить`, `Directory\shell\Уничтожить` | Unlocker в контекстном меню |
 | `ui.mica` | `C:\Windows\ExplorerBlurMica.dll`, `config.ini` | прозрачный проводник, latest `Maplespe/ExplorerBlurMica` |
 | `ui.wotbocontext` | `HKCR\DesktopBackground\Shell\WOTBO`, `gear.ico`, `wotbo.exe` | пункт WOTBO в меню рабочего стола |
-| `ui.bluefolders` | `imageres.dll`, `imageres.dll.mun` | синие папки; `.mun` при наличии (Win10 1903+, Win11), иначе System32; w10 — `imageres.zip`, w11 — `BlueIcon_Minimal.zip` |
+| `ui.bluefolders` | `imageres.dll`, `imageres.dll.mun` | синие папки; staged-копия `.wotbo_new` с проверкой SHA-256, оригинал в `_bak`, восстановление `_bak` при сбое; `.mun` на Win11 и Win10 1903+ (никогда не подменяет System32-заглушку), иначе System32; w10 — `imageres.zip`, w11 — `BlueIcon_Minimal.zip` |
 | `ui.animations` | `HKCU\Software\oixro\wotbo` | `animationsEnabled=0`; анимация панелей WOTBO |
 | `pro.win32priority` | `HKLM\...\PriorityControl` | значение выбирает диалог `Win32Priority`, откат → `2` |
 | `main.mmagent` | prefetcher `.reg`, `smartctl`, `*-mmagent` | RAM/SSD-детект, `ApplicationPreLaunch`, `MC`/`PC`, `MOAF` |
@@ -106,6 +106,23 @@ Binder сам вызывает `TweakScope`, `Detect/Apply/Rollback` и обно
 `animation = false`) передаются колбэками. Исключения — `gpu.ansel`
 (ручная проверка `Unavailable`), `ui.contextmenu` (перезапуск проводника
 с задержкой) и `main.pagefile` (try/catch вокруг apply/rollback).
+
+Все привилегированные операции (`su.exe /wrs`) идут через
+`SuperUserProvider`: перед запуском он проверяет `su.exe` (PE-заголовок и
+совпадение со встроенным ресурсом) и при необходимости перераспаковывает
+его; при блокировке антивирусом ошибка понятна и система не меняется.
+
+### Синие папки (`ui.bluefolders`)
+
+Замена `imageres` идёт в три шага: сначала новый файл копируется рядом с
+целью как `imageres*.wotbo_new` и проверяется по SHA-256, затем оригинал
+переименовывается в `_bak`, и только после этого staged-файл встаёт на
+место цели. При любом сбое оригинал возвращается из `_bak`, а временный
+файл удаляется в `finally`. `Detect` при пропавшем `.mun` и наличии
+`imageres.dll.mun_bak` возвращает `Applied` (откат восстановит оригинал) и
+на современных системах не переключается на `System32\imageres.dll`.
+`--fix-explorer` и `--reset-all` вызывают то же восстановление даже без
+записи `applied`.
 
 Бэкапы и old → new по-прежнему делает `RegistryService` + `TweakScope`.
 Бэкапы ключей/файлов, которые раньше делались в `Form1`, перенесены в
