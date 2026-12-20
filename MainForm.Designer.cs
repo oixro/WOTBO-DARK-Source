@@ -1414,7 +1414,7 @@ namespace WOTBO
             this.checkBox_explorer.Size = new System.Drawing.Size(244, 17);
             this.checkBox_explorer.TabIndex = 22;
             this.checkBox_explorer.Tag = "";
-            this.checkBox_explorer.Text = "Перезапуск Explorer в меню";
+            this.checkBox_explorer.Text = "Пункт «Перезапустить проводник» в меню";
             this.checkBox_explorer.UseVisualStyleBackColor = false;
             this.checkBox_explorer.CheckedChanged += new System.EventHandler(this.CheckBox_CheckedChanged);
             // 
