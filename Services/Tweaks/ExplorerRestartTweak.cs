@@ -25,7 +25,7 @@ namespace WOTBO.Services.Tweaks
             context.BackupRegistryKey(RegistryHive.ClassesRoot, RegistryPaths.DesktopBackgroundExplorer);
             context.BackupFile(ExplorerBat);
             string key = RegistryPaths.DesktopBackgroundExplorer;
-            context.Registry.WriteValue(RegistryHive.ClassesRoot, key, string.Empty, "Restart explorer.exe", RegistryValueKind.String);
+            context.Registry.WriteValue(RegistryHive.ClassesRoot, key, string.Empty, "Перезапустить проводник", RegistryValueKind.String);
 
             bool win10 = context.WindowsVersion.Detect().IsWindows10;
             context.Registry.WriteValue(
