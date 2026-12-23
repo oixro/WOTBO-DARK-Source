@@ -327,6 +327,10 @@ namespace WOTBO
             _layoutReady = false;
             try
             {
+                // Сначала возвращаем прокрученные списки в начало в старом
+                // масштабе: их смещение не должно попасть под Control.Scale.
+                PanelScroller.ResetAll();
+
                 SuspendLayout();
                 try
                 {
@@ -355,7 +359,7 @@ namespace WOTBO
                 _layoutReady = true;
             }
 
-            PanelScroller.RefreshAll();
+            PanelScroller.ResetAll();
             if (pcInfo != null)
             {
                 pcInfo.Relayout();

@@ -106,12 +106,32 @@ namespace WOTBO.UI
             }
         }
 
-        /// <summary>Сбросить прокрутку всех панелей (например, после смены масштаба).</summary>
-        public static void RefreshAll()
+        /// <summary>
+        /// Сбросить прокрутку всех панелей перед сменой масштаба. Важно
+        /// сделать это до Control.Scale: иначе смещение строк в старом
+        /// масштабе пересчитается в новый с накопленной ошибкой.
+        /// </summary>
+        public static void ResetAll()
         {
             foreach (Panel panel in new List<Panel>(ByPanel.Keys))
             {
-                Refresh(panel);
+                PanelScroller scroller;
+                if (panel != null && ByPanel.TryGetValue(panel, out scroller))
+                {
+                    scroller.ResetForScale();
+                }
+            }
+        }
+
+        private void ResetForScale()
+        {
+            if (_offset != 0)
+            {
+                ApplyOffset(0);
+            }
+            else
+            {
+                UpdateThumb();
             }
         }
 
