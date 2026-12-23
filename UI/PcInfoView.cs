@@ -25,7 +25,7 @@ namespace WOTBO.UI
 
         private readonly Panel _host;
         private readonly Action<string> _copy;
-        private readonly Font _headerFont;
+        private Font _headerFont;
         private readonly List<Control> _items = new List<Control>();
         private string _text = string.Empty;
         private PcReport _report;
@@ -72,6 +72,7 @@ namespace WOTBO.UI
             _loading = null;
             _text = report.ToText();
             Clear();
+            RefreshHeaderFont();
 
             int y = Dpi.Scale(_host, Top);
 
@@ -90,6 +91,16 @@ namespace WOTBO.UI
 
             AddCopyLink(y + Dpi.Scale(_host, 4));
             PanelScroller.ResetContent(_host);
+        }
+
+        private void RefreshHeaderFont()
+        {
+            Font previous = _headerFont;
+            _headerFont = new Font(_host.Font, FontStyle.Bold);
+            if (previous != null)
+            {
+                previous.Dispose();
+            }
         }
 
         private int AddLabel(string text, Color color, Font font, int y)

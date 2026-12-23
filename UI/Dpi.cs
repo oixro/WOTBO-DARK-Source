@@ -67,8 +67,7 @@ namespace WOTBO.UI
 
         /// <summary>
         /// Пользовательский масштаб интерфейса из настроек (1.0 = 100 %).
-        /// Читается один раз при старте: новая настройка применяется после
-        /// перезапуска WOTBO.
+        /// Меняется на лету через <see cref="SetUserScale"/>.
         /// </summary>
         public static float UserScale
         {
@@ -81,6 +80,22 @@ namespace WOTBO.UI
 
                 return _userScale.Value;
             }
+        }
+
+        /// <summary>
+        /// Обновить пользовательский масштаб без перезапуска: сбрасывает
+        /// кэш итогового масштаба, чтобы дальнейшие Dpi.Px/GetFonts считались
+        /// уже по новому значению.
+        /// </summary>
+        public static void SetUserScale(float scale)
+        {
+            if (scale <= 0f)
+            {
+                scale = 1f;
+            }
+
+            _userScale = scale;
+            _screenFactor = null;
         }
 
         /// <summary>Размер шрифта в пунктах с учётом пользовательского масштаба.</summary>

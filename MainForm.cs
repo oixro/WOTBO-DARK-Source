@@ -282,7 +282,7 @@ namespace WOTBO
 
         private const int MinWindowWidth = 390;
         // Стандартная высота окна в единицах 96 DPI.
-        private const int DefaultWindowHeight = 550;
+        private const int DefaultWindowHeight = 395;
 
         public static class SysFolder
         {

@@ -106,6 +106,15 @@ namespace WOTBO.UI
             }
         }
 
+        /// <summary>Сбросить прокрутку всех панелей (например, после смены масштаба).</summary>
+        public static void RefreshAll()
+        {
+            foreach (Panel panel in new List<Panel>(ByPanel.Keys))
+            {
+                Refresh(panel);
+            }
+        }
+
         /// <summary>
         /// Сбросить прокрутку после замены содержимого. В отличие от
         /// <see cref="Refresh"/>, не сдвигает новые строки на старый offset:

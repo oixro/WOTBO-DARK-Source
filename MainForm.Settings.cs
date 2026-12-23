@@ -208,7 +208,7 @@ namespace WOTBO
                 Font = panel_ui_1.Font,
                 Location = new Point(Dpi.Px(20), Dpi.Px(320)),
                 Name = "settings_scale_label",
-                Text = "Масштаб интерфейса (после перезапуска):",
+                Text = "Масштаб интерфейса:",
             };
             panel_settings.Controls.Add(scaleLabel);
 
@@ -236,16 +236,10 @@ namespace WOTBO
                     scaleButton,
                     "Итоговый масштаб " + effective + "% (Windows "
                     + Dpi.SystemScalePercent + "% × " + percent
-                    + "% WOTBO); применится после перезапуска");
+                    + "% WOTBO); применяется сразу");
                 scaleButton.Click += delegate(object sender, EventArgs args)
                 {
-                    int selected = (int)((Button)sender).Tag;
-                    AppSettings.UiScalePercent = selected;
-                    Log.Info(
-                        "UI",
-                        "масштаб интерфейса: " + selected + "% от Windows, итог "
-                        + Dpi.EffectiveScalePercent(selected) + "% (после перезапуска)");
-                    UpdateScaleUi();
+                    ChangeUiScale((int)((Button)sender).Tag);
                 };
                 settingsScaleButtons[i] = scaleButton;
                 panel_settings.Controls.Add(scaleButton);
@@ -281,6 +275,111 @@ namespace WOTBO
                 "Update",
                 beta ? "включён beta-канал обновлений" : "включён стабильный канал обновлений");
             UpdateBetaChannelUi();
+        }
+
+        /// <summary>
+        /// Сменить пользовательский масштаб на лету: окно плавно затухает,
+        /// пока прозрачно пересчитываются контролы, шрифты и размер окна,
+        /// затем проявляется обратно. Без анимаций масштаб меняется сразу.
+        /// </summary>
+        private void ChangeUiScale(int percent)
+        {
+            if (themeFade != null && themeFade.IsRunning)
+            {
+                return;
+            }
+
+            int selected = AppSettings.NormalizeUiScale(percent);
+            float target = selected / 100f;
+            if (Math.Abs(target - Dpi.UserScale) < 0.0001f)
+            {
+                UpdateScaleUi();
+                return;
+            }
+
+            Action apply = delegate
+            {
+                AppSettings.UiScalePercent = selected;
+                ApplyUiScale(target);
+                UpdateScaleUi();
+                Log.Info(
+                    "UI",
+                    "масштаб интерфейса: " + selected + "% от Windows, итог "
+                    + Dpi.EffectiveScalePercent(selected) + "% (применён)");
+            };
+
+            if (themeFade != null)
+            {
+                themeFade.Start(apply);
+            }
+            else
+            {
+                apply();
+            }
+        }
+
+        /// <summary>Пересчитать уже созданные контролы под новый масштаб.</summary>
+        private void ApplyUiScale(float scale)
+        {
+            float current = Dpi.UserScale;
+            float ratio = current > 0f ? scale / current : 1f;
+
+            _layoutReady = false;
+            try
+            {
+                SuspendLayout();
+                try
+                {
+                    if (Math.Abs(ratio - 1f) > 0.0001f)
+                    {
+                        Scale(new SizeF(ratio, ratio));
+                        Dpi.ScaleFonts(this, ratio);
+                    }
+
+                    Dpi.SetUserScale(scale);
+                    if (PanelMain != null)
+                    {
+                        Dpi.Configure(PanelMain, 395f);
+                    }
+                }
+                finally
+                {
+                    ResumeLayout(false);
+                }
+
+                FormPainter.HeaderHeight = Dpi.Scale(this, 36);
+                ApplyWindowSize();
+            }
+            finally
+            {
+                _layoutReady = true;
+            }
+
+            PanelScroller.RefreshAll();
+            if (pcInfo != null)
+            {
+                pcInfo.Relayout();
+            }
+
+            if (navIndicator != null)
+            {
+                if (_activeNavLabel != null)
+                {
+                    navIndicator.PointTo(_activeNavLabel, false);
+                }
+                else
+                {
+                    navIndicator.Clear();
+                }
+            }
+
+            PerformLayout();
+            CenterToScreen();
+            Invalidate(true);
+            if (themeToggleButton != null)
+            {
+                themeToggleButton.Invalidate();
+            }
         }
 
         private void UpdateScaleUi()
