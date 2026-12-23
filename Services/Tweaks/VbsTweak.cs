@@ -22,6 +22,7 @@ namespace WOTBO.Services.Tweaks
         private const string HvciValue = "Enabled";
         private const string MarkerValue = "vbs.hypervisorlaunchtype";
         private const string AbsentMarker = "<absent>";
+        private const string UntouchedMarker = "<unchanged>";
         private const int BcdTimeout = 8000;
 
         public override string Id
@@ -39,6 +40,13 @@ namespace WOTBO.Services.Tweaks
             if (!RegistryOff(context))
             {
                 return TweakState.NotApplied;
+            }
+
+            // If VBS/HVCI were already disabled before applying, WOTBO only
+            // wrote the registry values and did not touch hypervisorlaunchtype.
+            if (context.Store.IsApplied(Id) && !TweakTouchedBcd(context))
+            {
+                return TweakState.Applied;
             }
 
             string launchType;
@@ -73,35 +81,42 @@ namespace WOTBO.Services.Tweaks
 
         public override void Apply(TweakContext context)
         {
-            string original;
-            bool present;
-            if (!TryReadLaunchType(context, out original, out present))
+            RegistryValueSnapshot vbsBefore = context.Registry.ReadValue(
+                RegistryHive.LocalMachine, DeviceGuard, VbsValue);
+            RegistryValueSnapshot hvciBefore = context.Registry.ReadValue(
+                RegistryHive.LocalMachine, Hvci, HvciValue);
+
+            bool securityActive = IsSecurityActive(vbsBefore) || IsSecurityActive(hvciBefore);
+
+            string original = null;
+            bool present = false;
+            if (securityActive && !TryReadLaunchType(context, out original, out present))
             {
                 throw new TweakApplyException(
                     "Не удалось прочитать режим запуска гипервизора (bcdedit).\n\n" +
                     "Запустите WOTBO от администратора и повторите попытку.");
             }
 
-            RegistryValueSnapshot vbsBefore = context.Registry.ReadValue(
-                RegistryHive.LocalMachine, DeviceGuard, VbsValue);
-            RegistryValueSnapshot hvciBefore = context.Registry.ReadValue(
-                RegistryHive.LocalMachine, Hvci, HvciValue);
-
             context.BackupRegistryKey(RegistryHive.LocalMachine, DeviceGuard);
             context.BackupRegistryKey(RegistryHive.LocalMachine, Hvci);
 
             // Исходный режим BCD храним в HKCU: TweakScope вернёт это значение
             // вместе с остальным бэкапом, а Rollback прочитает его до отката.
+            // Если VBS/HVCI уже выключены, BCD не трогаем и помечаем это
+            // отдельным значением, чтобы откат не менял hypervisorlaunchtype.
             context.Registry.WriteValue(
                 RegistryHive.CurrentUser,
                 RegistryPaths.AppRoot,
                 MarkerValue,
-                present ? original : AbsentMarker,
+                securityActive ? (present ? original : AbsentMarker) : UntouchedMarker,
                 RegistryValueKind.String);
 
             try
             {
-                SetLaunchType(context, "Off");
+                if (securityActive)
+                {
+                    SetLaunchType(context, "Off");
+                }
 
                 context.Registry.WriteValue(
                     RegistryHive.LocalMachine, DeviceGuard, VbsValue, 0, RegistryValueKind.DWord);
@@ -113,12 +128,23 @@ namespace WOTBO.Services.Tweaks
                 // Частичное применение не оставляем: возвращаем реестр и BCD.
                 RestoreValue(context, RegistryHive.LocalMachine, DeviceGuard, vbsBefore);
                 RestoreValue(context, RegistryHive.LocalMachine, Hvci, hvciBefore);
-                TryRestoreLaunchType(context, present, original);
+                if (securityActive)
+                {
+                    TryRestoreLaunchType(context, present, original);
+                }
+
                 DeleteMarker(context);
                 throw;
             }
 
-            context.Log.Info(LogName, "VBS/HVCI и запуск гипервизора отключены");
+            if (securityActive)
+            {
+                context.Log.Info(LogName, "VBS/HVCI и запуск гипервизора отключены");
+            }
+            else
+            {
+                context.Log.Info(LogName, "VBS/HVCI уже выключены; запуск гипервизора не изменялся");
+            }
         }
 
         public override void Rollback(TweakContext context)
@@ -129,6 +155,12 @@ namespace WOTBO.Services.Tweaks
             string marker = Convert.ToString(markerValue) ?? string.Empty;
             bool present;
             string original;
+
+            if (string.Equals(marker, UntouchedMarker, StringComparison.Ordinal))
+            {
+                context.Log.Info(LogName, "запуск гипервизора не изменялся — оставляем как есть");
+                return;
+            }
 
             if (marker.Length == 0)
             {
@@ -148,6 +180,25 @@ namespace WOTBO.Services.Tweaks
             }
 
             TryRestoreLaunchType(context, present, original);
+        }
+
+        private static bool IsSecurityActive(RegistryValueSnapshot snapshot)
+        {
+            if (snapshot == null || !snapshot.Exists)
+            {
+                return false;
+            }
+
+            int value;
+            return RegistryValueConvert.TryToInt32(snapshot.Data, out value) && value != 0;
+        }
+
+        private static bool TweakTouchedBcd(TweakContext context)
+        {
+            object marker = context.Registry.GetValue(
+                RegistryHive.CurrentUser, RegistryPaths.AppRoot, MarkerValue);
+            string text = Convert.ToString(marker) ?? string.Empty;
+            return !string.Equals(text, UntouchedMarker, StringComparison.Ordinal);
         }
 
         private static bool RegistryOff(TweakContext context)
@@ -250,7 +301,9 @@ namespace WOTBO.Services.Tweaks
 
             try
             {
-                if (context.Store.IsApplied("main.vbs") && RegistryOff(context))
+                if (context.Store.IsApplied("main.vbs")
+                    && RegistryOff(context)
+                    && TweakTouchedBcd(context))
                 {
                     SetLaunchType(context, "Off");
                     context.Log.Info(LogName, "hypervisorlaunchtype Off возвращён после DISM");

@@ -598,11 +598,11 @@ namespace WOTBO
             Bind("main.mmcss", checkBox_mmcss, back_main_18, "приоритет мультимедиа включён");
             Bind("main.kbqueue", checkBox_kbqueue, back_main_19, "буфер ввода уменьшен");
             Bind("main.ipilatency", checkBox_ipilatency, back_main_20, "задержка IPI отключена");
-            Bind("main.vbs", checkBox_vbs, back_main_21, "VBS/HVCI и гипервизор отключены",
+            Bind("main.vbs", checkBox_vbs, back_main_21, "VBS/HVCI отключены",
                 confirmApply: () => WotboMessageBox.Show(
-                    "Отключаются VBS/HVCI и запуск гипервизора Windows.\n\n" +
-                    "Это может снизить накладные расходы и освободить память, но ослабит защиту ядра от эксплойтов.\n\n" +
-                    "Перестанут работать: Hyper-V, WSL2, Docker Desktop, Windows Sandbox, эмуляторы Android и виртуальные машины.\n" +
+                    "Отключаются VBS/HVCI. Если виртуализация безопасности активна, дополнительно отключается запуск гипервизора Windows; если VBS/HVCI уже выключены, запуск гипервизора не изменяется.\n\n" +
+                    "При отключении гипервизора это может снизить накладные расходы и освободить память, но ослабит защиту ядра от эксплойтов.\n\n" +
+                    "Если гипервизор будет отключён, перестанут работать: Hyper-V, WSL2, Docker Desktop, Windows Sandbox, эмуляторы Android и виртуальные машины.\n" +
                     "Совместимость с античитами проверьте отдельно: требования у игр меняются.\n\n" +
                     "Полный эффект — после перезагрузки.\n\n" +
                     "Применить?",
