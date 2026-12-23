@@ -349,12 +349,25 @@ namespace WOTBO.Services.Tweaks
         private static void DeleteLaunchType(TweakContext context)
         {
             ProcessOutput output = RunBcd(context, "/deletevalue hypervisorlaunchtype");
-            if (!output.Ok)
+            if (output.Ok)
             {
-                throw new TweakApplyException(
-                    "bcdedit не смог удалить настройку гипервизора.\n\n" +
-                    "Код " + output.ExitCode + ". " + output.Text.Trim());
+                return;
             }
+
+            // bcdedit возвращает код 1 «Element not found», если значения уже
+            // нет. Это нормальная ситуация при восстановлении снимка «<не
+            // задан>» после DISM или откате: удалять нечего — не считаем ошибкой.
+            string current;
+            bool present;
+            if (TryReadLaunchType(context, out current, out present) && !present)
+            {
+                context.Log.Debug(LogName, "hypervisorlaunchtype уже отсутствует — удаление не требуется");
+                return;
+            }
+
+            throw new TweakApplyException(
+                "bcdedit не смог удалить настройку гипервизора.\n\n" +
+                "Код " + output.ExitCode + ". " + output.Text.Trim());
         }
 
         private static ProcessOutput RunBcd(TweakContext context, string arguments)
