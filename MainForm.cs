@@ -698,11 +698,9 @@ namespace WOTBO
 
             // В режиме съёмки скриншотов анимация только мешает.
             // «Автозагрузка» запускает показ сама, когда список загружен;
-            // «Приложения» и «Очистка» — тоже, если список ещё не готов.
-            if (!ScreenshotMode
-                && NewPanel != panel_startup
-                && !(NewPanel == panel_apps && appsBusy)
-                && !(NewPanel == panel_cleanup && cleanupBusy))
+            // «Приложения» и «Очистка» анимируют шапку и загрузку сразу,
+            // а строки — когда список готов (RevealContentAsync).
+            if (!ScreenshotMode && NewPanel != panel_startup)
             {
                 panelReveal.Play(NewPanel);
             }

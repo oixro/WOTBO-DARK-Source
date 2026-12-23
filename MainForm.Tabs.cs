@@ -531,15 +531,57 @@ namespace WOTBO
             }
             finally
             {
-                appsLoading.Visible = false;
                 appsBusy = false;
                 appsRefresh.Enabled = true;
                 UpdateAppsButtons();
+            }
 
-                if (readyToReveal && panel_apps.Visible && !ScreenshotMode)
+            if (readyToReveal)
+            {
+                await RevealContentAsync(panel_apps, appsContent, appsLoading);
+            }
+            else
+            {
+                appsLoading.Visible = false;
+            }
+        }
+
+        /// <summary>
+        /// Показать готовые строки списка после загрузки или сканирования.
+        /// Ждёт окончания анимации шапки, чтобы не оборвать её, и анимирует
+        /// только содержимое: шапка, кнопки и статус уже на месте.
+        /// </summary>
+        private async Task RevealContentAsync(Panel panel, ScrollPanel content, Control loading)
+        {
+            while (panelReveal.IsPlaying)
+            {
+                if (IsDisposed || Disposing)
                 {
-                    panelReveal.Play(panel_apps);
+                    return;
                 }
+
+                await Task.Delay(20);
+            }
+
+            if (IsDisposed || Disposing)
+            {
+                return;
+            }
+
+            if (loading != null && !loading.IsDisposed)
+            {
+                loading.Visible = false;
+            }
+
+            if (content == null || content.IsDisposed)
+            {
+                return;
+            }
+
+            content.Visible = true;
+            if (panel != null && panel.Visible && !ScreenshotMode)
+            {
+                panelReveal.Play(content);
             }
         }
 
@@ -710,6 +752,7 @@ namespace WOTBO
             cleanupClean.Enabled = false;
             cleanupSelectAll.Enabled = false;
             ClearRows(cleanupContent);
+            cleanupContent.Visible = false;
             cleanupStatus.Text = "Считаем размеры…";
             bool readyToReveal = false;
 
@@ -759,11 +802,15 @@ namespace WOTBO
                 cleanupBusy = false;
                 cleanupRefresh.Enabled = true;
                 UpdateCleanupButtons();
+            }
 
-                if (readyToReveal && panel_cleanup.Visible && !ScreenshotMode)
-                {
-                    panelReveal.Play(panel_cleanup);
-                }
+            if (readyToReveal)
+            {
+                await RevealContentAsync(panel_cleanup, cleanupContent, null);
+            }
+            else
+            {
+                cleanupContent.Visible = true;
             }
         }
 
