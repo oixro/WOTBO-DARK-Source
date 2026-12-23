@@ -6,7 +6,7 @@
 Лёгкая утилита на WinForms / .NET Framework 4.8 x64
 
 [![Сайт](https://img.shields.io/badge/сайт-wotbo.pro-2EA043?style=for-the-badge&logo=googlechrome&logoColor=white)](https://wotbo.pro/)
-[![Версия](https://img.shields.io/badge/версия-2.34.3%20beta-1F6FEB?style=for-the-badge)](CHANGELOG.md)
+[![Версия](https://img.shields.io/badge/версия-2.34.4%20beta-1F6FEB?style=for-the-badge)](CHANGELOG.md)
 [![Платформа](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D4?style=for-the-badge&logo=windows11&logoColor=white)](https://github.com/oixro/WOTBO)
 [![.NET](https://img.shields.io/badge/.NET%20Framework-4.8-512BD4?style=for-the-badge&logo=dotnet&logoColor=white)](https://github.com/oixro/WOTBO-DARK-Source)
 [![CI](https://img.shields.io/github/actions/workflow/status/oixro/WOTBO-DARK-Source/build.yml?branch=master&style=for-the-badge&logo=githubactions&logoColor=white)](https://github.com/oixro/WOTBO-DARK-Source/actions/workflows/build.yml)
@@ -41,7 +41,7 @@ Windows 10 и 11 прячут немало полезных настроек з�
 | **Платформа** | Windows 10 / Windows 11 x64 |
 | **Стек** | C# · WinForms · .NET Framework 4.8 |
 | **Дистрибутив** | один `WOTBO.exe`, без установки |
-| **Версия** | 2.34.2 beta · стабильная 2.34.1 |
+| **Версия** | 2.34.4 beta · стабильная 2.34.3 |
 | **Интерфейс** | русский, тёмная тема, масштаб 100–150 % |
 | **Обновления** | стабильный канал `oixro/WOTBO` и beta-сборки из `master` GitHub Actions |
 
