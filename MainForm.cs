@@ -791,17 +791,20 @@ namespace WOTBO
             if (PanelMain == null) return;
 
             int minWidth = Dpi.Scale(this, MinWindowWidth);
-            int minHeight = Dpi.Scale(this, DefaultWindowHeight);
+            int defaultHeight = Dpi.Scale(this, DefaultWindowHeight);
 
             // Ширина фиксирована: окно тянется только по вертикали.
             int width = Math.Max(minWidth, PanelMain.Right);
+
+            // При минимальной высоте окно квадратное: она равна ширине.
+            int minHeight = width;
 
             MinimumSize = new Size(width, minHeight);
             MaximumSize = new Size(width, Screen.FromControl(this).WorkingArea.Height);
 
             // Высоту запоминаем между запусками: пользователь мог растянуть
-            // окно под длинный список.
-            int height = Math.Max(minHeight, PanelMain.Bottom);
+            // окно под длинный список или сжать до минимального размера.
+            int height = Math.Max(Math.Max(defaultHeight, minHeight), PanelMain.Bottom);
             int saved = AppSettings.WindowHeight;
             if (saved > 0)
             {
@@ -831,7 +834,9 @@ namespace WOTBO
             float scale = Dpi.Factor(this);
             if (scale <= 0f) scale = 1f;
             int logical = (int)Math.Round(ClientSize.Height / scale);
-            AppSettings.WindowHeight = logical > DefaultWindowHeight ? logical : 0;
+            AppSettings.WindowHeight = logical == DefaultWindowHeight
+                ? 0
+                : Math.Max(1, logical);
         }
 
         /// <summary>Границы панели вкладки для текущего размера окна.</summary>
