@@ -67,6 +67,7 @@ namespace WOTBO.UI
             {
                 OnPanelResize();
             };
+            _panel.Disposed += OnPanelDisposed;
 
             Active.Add(this);
             ByPanel[panel] = this;
@@ -76,6 +77,23 @@ namespace WOTBO.UI
                 Application.AddMessageFilter(new WheelRouter());
                 _filterInstalled = true;
             }
+        }
+
+        /// <summary>
+        /// Панель закрытого диалога больше не должна оставаться в общем
+        /// реестре: иначе колесо мыши на главном окне натыкается на неё
+        /// в <see cref="WheelRouter"/> и падает с ObjectDisposedException.
+        /// </summary>
+        private void OnPanelDisposed(object sender, EventArgs e)
+        {
+            _panel.Disposed -= OnPanelDisposed;
+            Active.Remove(this);
+            PanelScroller registered;
+            if (ByPanel.TryGetValue(_panel, out registered) && ReferenceEquals(registered, this))
+            {
+                ByPanel.Remove(_panel);
+            }
+            Locked.Remove(_panel);
         }
 
         /// <summary>Высота содержимого: самая нижняя строка плюс отступ.</summary>
@@ -328,11 +346,23 @@ namespace WOTBO.UI
                 Point point = Cursor.Position;
                 int delta = (short)((long)message.WParam >> 16);
 
-                foreach (PanelScroller scroller in Active)
+                // Копия списка: обработка колеса не должна зависеть от
+                // изменений реестра во время обхода.
+                var active = new List<PanelScroller>(Active);
+                foreach (PanelScroller scroller in active)
                 {
-                    if (!scroller._panel.Visible || scroller.IsLocked) continue;
+                    Panel panel = scroller._panel;
+                    if (panel == null
+                        || panel.IsDisposed
+                        || panel.Disposing
+                        || !panel.IsHandleCreated
+                        || !panel.Visible
+                        || scroller.IsLocked)
+                    {
+                        continue;
+                    }
 
-                    Rectangle bounds = scroller._panel.RectangleToScreen(scroller._panel.ClientRectangle);
+                    Rectangle bounds = panel.RectangleToScreen(panel.ClientRectangle);
                     if (!bounds.Contains(point)) continue;
 
                     scroller.ScrollBy(-delta * WheelStep / 120);
