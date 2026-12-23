@@ -51,8 +51,24 @@ namespace WOTBO.Services.Tweaks
 
             bool bcdOff = present
                 && string.Equals(launchType, "Off", StringComparison.OrdinalIgnoreCase);
+            if (bcdOff)
+            {
+                return TweakState.Applied;
+            }
 
-            return bcdOff ? TweakState.Applied : TweakState.NotApplied;
+            // If WOTBO already saved a backup, the BCD value could have been
+            // reset (for example by Windows or another tool). Keep reporting
+            // the tweak as applied so the backup is not deleted and the user
+            // can still roll back the registry part.
+            if (context.Store.IsApplied(Id))
+            {
+                context.Log.Warn(
+                    LogName,
+                    "в BCD не найден hypervisorlaunchtype Off, но бэкап WOTBO есть — разрешаем откат");
+                return TweakState.Applied;
+            }
+
+            return TweakState.NotApplied;
         }
 
         public override void Apply(TweakContext context)
@@ -191,6 +207,79 @@ namespace WOTBO.Services.Tweaks
 
             // Строки нет: значение не задано, Windows использует Auto.
             return true;
+        }
+
+        /// <summary>Снимок hypervisorlaunchtype до операции DISM.</summary>
+        public sealed class LaunchTypeState
+        {
+            public bool Present { get; set; }
+            public string Value { get; set; }
+        }
+
+        /// <summary>
+        /// Запомнить текущее значение hypervisorlaunchtype перед DISM:
+        /// DISM при изменении компонентов Windows может удалить его из BCD.
+        /// </summary>
+        public static LaunchTypeState CaptureLaunchType(TweakContext context)
+        {
+            if (context == null)
+            {
+                return null;
+            }
+
+            string value;
+            bool present;
+            if (!TryReadLaunchType(context, out value, out present))
+            {
+                return null;
+            }
+
+            return new LaunchTypeState { Present = present, Value = value };
+        }
+
+        /// <summary>
+        /// Вернуть hypervisorlaunchtype после DISM. Если VBS-твик всё ещё
+        /// применён WOTBO — снова Off; иначе восстанавливаем снимок до DISM.
+        /// </summary>
+        public static void RestoreLaunchTypeAfterDism(TweakContext context, LaunchTypeState before)
+        {
+            if (context == null)
+            {
+                return;
+            }
+
+            try
+            {
+                if (context.Store.IsApplied("main.vbs") && RegistryOff(context))
+                {
+                    SetLaunchType(context, "Off");
+                    context.Log.Info(LogName, "hypervisorlaunchtype Off возвращён после DISM");
+                    return;
+                }
+
+                if (before == null)
+                {
+                    return;
+                }
+
+                if (before.Present)
+                {
+                    SetLaunchType(context, NormalizeLaunchType(before.Value));
+                    context.Log.Info(LogName, "режим гипервизора восстановлен после DISM: " + NormalizeLaunchType(before.Value));
+                }
+                else
+                {
+                    DeleteLaunchType(context);
+                    context.Log.Info(LogName, "hypervisorlaunchtype удалён после DISM (как было до операции)");
+                }
+            }
+            catch (Exception exception)
+            {
+                context.Log.Error(LogName, "не удалось вернуть настройку запуска гипервизора после DISM", exception);
+                throw new TweakApplyException(
+                    "DISM сбросил настройку запуска гипервизора, и WOTBO не смог вернуть её обратно.\n\n"
+                    + exception.Message, exception);
+            }
         }
 
         private static void SetLaunchType(TweakContext context, string value)

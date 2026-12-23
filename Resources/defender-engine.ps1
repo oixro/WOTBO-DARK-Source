@@ -532,14 +532,20 @@ function Disable-DefenderServices {
 }
 
 function Disable-DefenderTasks($Journal) {
+    $ok = $true
     foreach ($entry in @($Journal.tasks)) {
         if (-not $entry.existed) { continue }
+        if ($entry.PSObject.Properties.Name -contains 'disabled' -and $entry.disabled) { continue }
         $code = Exec 'schtasks.exe' @('/change', '/tn', $entry.name, '/disable')
         if ($code -eq 0) {
             $entry.disabled = $true
             Write-Log ('task disabled: ' + $entry.name)
+        } else {
+            $ok = $false
+            Write-Log ('task disable failed: ' + $entry.name + ' code=' + [string]$code)
         }
     }
+    return $ok
 }
 
 function Set-RegValue([string]$Key, [string]$Name, [object]$Value, [string]$Kind) {
@@ -575,10 +581,38 @@ function Apply-DefenderPolicies {
 }
 
 function Disable-Firewall($Journal) {
-    Exec 'netsh.exe' @('advfirewall', 'set', 'allprofiles', 'state', 'off') | Out-Null
+    $ok = $true
+    foreach ($profile in @('DomainProfile', 'StandardProfile', 'PublicProfile')) {
+        $keyPath = 'HKLM\SYSTEM\CurrentControlSet\Services\SharedAccess\Parameters\FirewallPolicy\' + $profile
+        $key = $null
+        try {
+            $key = Open-RegistryKey $keyPath $true
+            if (-not $key) { throw 'firewall profile key is missing' }
+            $key.SetValue('EnableFirewall', 0, [Microsoft.Win32.RegistryValueKind]::DWord)
+            Write-Log ('firewall profile disabled: ' + $profile + ' EnableFirewall=0')
+        } catch {
+            $ok = $false
+            Write-Log ('firewall profile disable failed: ' + $profile + ' :: ' + $_.Exception.Message)
+        } finally {
+            if ($key) { $key.Close() }
+        }
+    }
+
+    # In safe mode MpsSvc is not running, so netsh cannot contact it. The
+    # registry values above still disable the profiles after the reboot.
+    $netshCode = Exec 'netsh.exe' @('advfirewall', 'set', 'allprofiles', 'state', 'off')
+    if ($netshCode -ne 0) {
+        Write-Log ('firewall live update failed: netsh exit=' + [string]$netshCode)
+    }
+
     $Journal.firewall = $true
     Save-Journal $Journal
-    Write-Log 'firewall profiles disabled'
+    if ($ok) {
+        Write-Log 'firewall profiles disabled'
+    } else {
+        Write-Log 'firewall profile disable incomplete'
+    }
+    return $ok
 }
 
 function Remove-EppHandlers {
@@ -832,6 +866,16 @@ function Invoke-Apply {
         if ($journal.stage -ne 'applied' -and $journal.stage -ne 'restored') {
             Write-State 'blocked' 'blocked' 'not booted in safe mode'
         }
+        # Task Scheduler is unavailable in safe mode; finish disabling the
+        # Defender tasks now that the normal boot is running.
+        if ($journal.stage -eq 'applied') {
+            if (Disable-DefenderTasks $journal) {
+                Write-Log 'deferred defender tasks disabled after reboot'
+            } else {
+                Write-Log 'deferred defender task disable incomplete'
+            }
+            Save-Journal $journal
+        }
         # Задача/служба могли остаться после аварийного завершения в safe mode.
         # В обычной загрузке они больше не нужны — снимаем хвосты и safeboot.
         Remove-SafeBoot | Out-Null
@@ -875,15 +919,18 @@ function Invoke-Apply {
         Start-Sleep -Seconds 4
         $services = Disable-DefenderServices
     }
-    Disable-DefenderTasks $journal
+    $tasksOk = Disable-DefenderTasks $journal
+    if (-not $tasksOk) {
+        Write-Log 'defender task disable incomplete; if Task Scheduler is unavailable it will be retried after reboot'
+    }
     Apply-DefenderPolicies
-    Disable-Firewall $journal
+    $firewallOk = Disable-Firewall $journal
     Remove-EppHandlers
     Remove-SecurityHealthRun
 
     Save-Journal $journal
 
-    if (-not $renamed -or -not $services) {
+    if (-not $renamed -or -not $services -or -not $firewallOk) {
         Save-Journal $journal
         if (-not $SafeMode) {
             Write-State 'blocked' 'blocked' 'files or services are locked'
@@ -893,7 +940,7 @@ function Invoke-Apply {
         # Safe mode stage failed: do not claim success.
         Write-State 'failed' 'error' 'files or services are locked in safe mode'
         if (Remove-SafeBoot) {
-            Remove-StageTasks
+            if ($tasksOk) { Remove-StageTasks }
             Remove-ArmedHelpers
         }
         Register-ResultLauncher 'apply'
@@ -911,7 +958,11 @@ function Invoke-Apply {
             return
         }
         Remove-ArmedHelpers
-        Remove-StageTasks
+        if ($tasksOk) {
+            Remove-StageTasks
+        } else {
+            Write-Log 'stage task kept for normal-mode defender task cleanup'
+        }
         Register-ResultLauncher 'apply'
         Write-Log 'rebooting to normal mode'
         Start-Sleep -Seconds 2

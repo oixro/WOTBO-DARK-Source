@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using WOTBO.App;
+using WOTBO.Services.Processes;
 
 namespace WOTBO.Services.Tweaks
 {
@@ -34,7 +35,22 @@ namespace WOTBO.Services.Tweaks
 
         public override void Apply(TweakContext context)
         {
-            context.Processes.StartCaptured("dism /online /Enable-Feature /FeatureName:DirectPlay /All");
+            VbsTweak.LaunchTypeState launchType = VbsTweak.CaptureLaunchType(context);
+            ProcessOutput result = context.Processes
+                .RunAsync("dism.exe", "/online /Enable-Feature /FeatureName:DirectPlay /All", 300000, null)
+                .GetAwaiter()
+                .GetResult();
+
+            if (!result.Ok)
+            {
+                VbsTweak.RestoreLaunchTypeAfterDism(context, launchType);
+                throw new TweakApplyException(
+                    "DISM не смог включить DirectPlay (код 0x"
+                    + ((uint)result.ExitCode).ToString("X8") + ").\n\n" + Tail(result.Text));
+            }
+
+            context.Log.Info("Tweak:gpu.directplay", "DISM включил DirectPlay: " + Tail(result.Text));
+            VbsTweak.RestoreLaunchTypeAfterDism(context, launchType);
         }
 
         public override void Rollback(TweakContext context)
@@ -45,7 +61,28 @@ namespace WOTBO.Services.Tweaks
                 return;
             }
 
-            context.Processes.StartCaptured("Dism /online /Disable-Feature /FeatureName:DirectPlay");
+            VbsTweak.LaunchTypeState launchType = VbsTweak.CaptureLaunchType(context);
+            ProcessOutput result = context.Processes
+                .RunAsync("dism.exe", "/online /Disable-Feature /FeatureName:DirectPlay", 300000, null)
+                .GetAwaiter()
+                .GetResult();
+
+            if (!result.Ok)
+            {
+                VbsTweak.RestoreLaunchTypeAfterDism(context, launchType);
+                throw new TweakApplyException(
+                    "DISM не смог отключить DirectPlay (код 0x"
+                    + ((uint)result.ExitCode).ToString("X8") + ").\n\n" + Tail(result.Text));
+            }
+
+            context.Log.Info("Tweak:gpu.directplay", "DISM отключил DirectPlay: " + Tail(result.Text));
+            VbsTweak.RestoreLaunchTypeAfterDism(context, launchType);
+        }
+
+        private static string Tail(string text)
+        {
+            string line = (text ?? string.Empty).Replace("\r", string.Empty).Trim();
+            return line.Length <= 400 ? line : line.Substring(line.Length - 400);
         }
     }
 }

@@ -33,6 +33,7 @@ namespace WOTBO.Services.Tweaks
             // Раньше команда уходила «в никуда»: если DISM отказывался, твик
             // всё равно помечался применённым. Теперь ждём результат и
             // проверяем код возврата.
+            VbsTweak.LaunchTypeState launchType = VbsTweak.CaptureLaunchType(context);
             ProcessOutput result = RunDism(context, "/Online /Set-ReservedStorageState /State:Disabled", 180000);
 
             if (!result.Ok)
@@ -40,10 +41,12 @@ namespace WOTBO.Services.Tweaks
                 context.Log.Error(LogCategory, "DISM не смог отключить зарезервированное хранилище (код 0x"
                     + ((uint)result.ExitCode).ToString("X8") + "):\n" + result.Text);
 
+                VbsTweak.RestoreLaunchTypeAfterDism(context, launchType);
                 throw new TweakApplyException(DescribeFailure(result, "отключить"), null);
             }
 
             context.Log.Info(LogCategory, "DISM: " + Tail(result.Text));
+            VbsTweak.RestoreLaunchTypeAfterDism(context, launchType);
 
             string state = RunDism(context, "/Online /Get-ReservedStorageState", 60000).Text;
 
@@ -63,6 +66,7 @@ namespace WOTBO.Services.Tweaks
                 return;
             }
 
+            VbsTweak.LaunchTypeState launchType = VbsTweak.CaptureLaunchType(context);
             ProcessOutput result = RunDism(context, "/Online /Set-ReservedStorageState /State:Enabled", 180000);
 
             if (!result.Ok)
@@ -70,8 +74,11 @@ namespace WOTBO.Services.Tweaks
                 context.Log.Error(LogCategory, "DISM не смог вернуть зарезервированное хранилище (код 0x"
                     + ((uint)result.ExitCode).ToString("X8") + "):\n" + result.Text);
 
+                VbsTweak.RestoreLaunchTypeAfterDism(context, launchType);
                 throw new TweakApplyException(DescribeFailure(result, "вернуть"), null);
             }
+
+            VbsTweak.RestoreLaunchTypeAfterDism(context, launchType);
         }
 
         private static ProcessOutput RunDism(TweakContext context, string arguments, int timeoutMs)
