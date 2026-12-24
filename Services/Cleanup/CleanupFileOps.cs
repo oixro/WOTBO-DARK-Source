@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
 
 namespace WOTBO.Services.Cleanup
 {
@@ -244,96 +245,25 @@ namespace WOTBO.Services.Cleanup
                     return result;
                 }
 
-                var files = new List<string>();
-                var directories = new List<string>();
-                IntPtr buffer = Marshal.AllocHGlobal(Win32FindDataSize);
-                try
+                using (SafeFileSystem.RelativeTreeDeleter deleter =
+                    SafeFileSystem.RelativeTreeDeleter.Open(root))
                 {
-                    var stack = new Stack<string>();
-                    stack.Push(root);
-                    while (stack.Count > 0)
+                    if (deleter == null)
                     {
-                        string directory = stack.Pop();
-                        IntPtr handle = OpenFind(directory, buffer);
-                        if (handle == InvalidFindHandle)
-                        {
-                            continue;
-                        }
-
-                        try
-                        {
-                            while (true)
-                            {
-                                uint attributes = (uint)Marshal.ReadInt32(buffer, OffsetFileAttributes);
-                                if ((attributes & FileAttributeReparsePoint) == 0)
-                                {
-                                    string name = ReadName(buffer);
-                                    if (name != "." && name != "..")
-                                    {
-                                        string child = AppendPath(directory, name);
-                                        if ((attributes & FileAttributeDirectory) != 0)
-                                        {
-                                            directories.Add(child);
-                                            stack.Push(child);
-                                        }
-                                        else
-                                        {
-                                            files.Add(child);
-                                        }
-                                    }
-                                }
-
-                                if (!FindNextFileW(handle, buffer))
-                                {
-                                    break;
-                                }
-                            }
-                        }
-                        finally
-                        {
-                            FindClose(handle);
-                        }
+                        return result;
                     }
-                }
-                finally
-                {
-                    Marshal.FreeHGlobal(buffer);
-                }
 
-                foreach (string filePath in files)
-                {
+                    long cutoffFileTime = minAge.HasValue ? cutoff.ToFileTimeUtc() : long.MaxValue;
+                    IntPtr buffer = Marshal.AllocHGlobal(Win32FindDataSize);
                     try
                     {
-                        var file = new FileInfo(filePath);
-                        if (file.LastWriteTimeUtc > cutoff)
-                        {
-                            continue;
-                        }
-
-                        long length = file.Length;
-                        if (SafeFileSystem.Delete(filePath, root))
-                        {
-                            result.Freed += length;
-                            result.Files++;
-                        }
-                        else
-                        {
-                            result.Skipped++;
-                        }
+                        DeleteDirectoryContents(
+                            deleter, deleter.Root, root, cutoffFileTime, buffer, ref result, false);
                     }
-                    catch
+                    finally
                     {
-                        // файл занят — пропускаем
-                        result.Skipped++;
+                        Marshal.FreeHGlobal(buffer);
                     }
-                }
-
-                // Пустые подпапки, начиная с самых глубоких. Сам root не удаляем.
-                foreach (string directory in directories
-                    .OrderByDescending(value => value.Length)
-                    .ToList())
-                {
-                    SafeFileSystem.Delete(directory, root);
                 }
             }
             catch
@@ -343,6 +273,100 @@ namespace WOTBO.Services.Cleanup
             }
 
             return result;
+        }
+
+        private struct DeleteEntry
+        {
+            public string Name;
+            public long Size;
+        }
+
+        private static void DeleteDirectoryContents(
+            SafeFileSystem.RelativeTreeDeleter deleter,
+            SafeFileHandle directory,
+            string directoryPath,
+            long cutoffFileTime,
+            IntPtr findBuffer,
+            ref CleanupDeleteResult result,
+            bool deleteSelf)
+        {
+            var files = new List<DeleteEntry>();
+            var subdirectories = new List<string>();
+            IntPtr find = OpenFind(directoryPath, findBuffer);
+            if (find != InvalidFindHandle)
+            {
+                try
+                {
+                    while (true)
+                    {
+                        uint attributes = (uint)Marshal.ReadInt32(findBuffer, OffsetFileAttributes);
+                        if ((attributes & FileAttributeReparsePoint) == 0)
+                        {
+                            string name = ReadName(findBuffer);
+                            if (name != "." && name != "..")
+                            {
+                                if ((attributes & FileAttributeDirectory) != 0)
+                                {
+                                    subdirectories.Add(name);
+                                }
+                                else if (ReadFileTime(findBuffer, OffsetLastWriteLow) <= cutoffFileTime)
+                                {
+                                    files.Add(new DeleteEntry
+                                    {
+                                        Name = name,
+                                        Size = ReadFileSize(findBuffer),
+                                    });
+                                }
+                            }
+                        }
+
+                        if (!FindNextFileW(find, findBuffer))
+                        {
+                            break;
+                        }
+                    }
+                }
+                finally
+                {
+                    FindClose(find);
+                }
+            }
+
+            foreach (DeleteEntry file in files)
+            {
+                if (deleter.DeleteFile(directory, file.Name))
+                {
+                    result.Freed += file.Size;
+                    result.Files++;
+                }
+                else
+                {
+                    result.Skipped++;
+                }
+            }
+
+            foreach (string name in subdirectories)
+            {
+                using (SafeFileHandle child = deleter.OpenChildDirectory(directory, name))
+                {
+                    if (child != null)
+                    {
+                        DeleteDirectoryContents(
+                            deleter,
+                            child,
+                            AppendPath(directoryPath, name),
+                            cutoffFileTime,
+                            findBuffer,
+                            ref result,
+                            true);
+                    }
+                }
+            }
+
+            if (deleteSelf)
+            {
+                deleter.DeleteDirectory(directory);
+            }
         }
 
         /// <summary>Удаляет папку, если после очистки она пуста. Защищённые корни не трогает.</summary>
