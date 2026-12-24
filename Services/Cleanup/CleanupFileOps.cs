@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 
 namespace WOTBO.Services.Cleanup
 {
@@ -29,6 +30,20 @@ namespace WOTBO.Services.Cleanup
     /// </summary>
     internal static class CleanupFileOps
     {
+        private const int FindExInfoBasic = 1;
+        private const int FindExSearchNameMatch = 0;
+        private const int FindFirstExLargeFetch = 2;
+        private const int Win32FindDataSize = 592;
+        private const int OffsetFileAttributes = 0;
+        private const int OffsetLastWriteLow = 20;
+        private const int OffsetFileSizeHigh = 28;
+        private const int OffsetFileSizeLow = 32;
+        private const int OffsetFileName = 44;
+        private const uint FileAttributeDirectory = 0x10;
+        private const uint FileAttributeReparsePoint = 0x400;
+
+        private static readonly IntPtr InvalidFindHandle = new IntPtr(-1);
+
         private static readonly string[] Protected =
             new[]
         {
@@ -54,6 +69,21 @@ namespace WOTBO.Services.Cleanup
         .Select(Normalize)
         .Distinct(StringComparer.OrdinalIgnoreCase)
         .ToArray();
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern IntPtr FindFirstFileExW(
+            string name,
+            int infoLevel,
+            IntPtr findData,
+            int searchOp,
+            IntPtr searchFilter,
+            int flags);
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern bool FindNextFileW(IntPtr findHandle, IntPtr findData);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool FindClose(IntPtr findHandle);
 
         public static bool Exists(string path)
         {
@@ -95,23 +125,61 @@ namespace WOTBO.Services.Cleanup
                     return result;
                 }
 
-                foreach (string filePath in EnumerateFiles(root))
+                // Размер и время файла берём из данных каталога FindFirstFileEx,
+                // без открытия и без дополнительных запросов атрибутов на каждый
+                // файл: сотни тысяч файлов читаются как метаданные, не содержимое.
+                long cutoffFileTime = minAge.HasValue ? cutoff.ToFileTimeUtc() : long.MaxValue;
+                IntPtr buffer = Marshal.AllocHGlobal(Win32FindDataSize);
+                try
                 {
-                    try
+                    var stack = new Stack<string>();
+                    stack.Push(root);
+                    while (stack.Count > 0)
                     {
-                        var file = new FileInfo(filePath);
-                        if (file.LastWriteTimeUtc > cutoff)
+                        string directory = stack.Pop();
+                        IntPtr handle = OpenFind(directory, buffer);
+                        if (handle == InvalidFindHandle)
                         {
                             continue;
                         }
 
-                        result.Bytes += file.Length;
-                        result.Files++;
+                        try
+                        {
+                            while (true)
+                            {
+                                uint attributes = (uint)Marshal.ReadInt32(buffer, OffsetFileAttributes);
+                                if ((attributes & FileAttributeReparsePoint) == 0)
+                                {
+                                    if ((attributes & FileAttributeDirectory) != 0)
+                                    {
+                                        string name = ReadName(buffer);
+                                        if (name != "." && name != "..")
+                                        {
+                                            stack.Push(AppendPath(directory, name));
+                                        }
+                                    }
+                                    else if (ReadFileTime(buffer, OffsetLastWriteLow) <= cutoffFileTime)
+                                    {
+                                        result.Bytes += ReadFileSize(buffer);
+                                        result.Files++;
+                                    }
+                                }
+
+                                if (!FindNextFileW(handle, buffer))
+                                {
+                                    break;
+                                }
+                            }
+                        }
+                        finally
+                        {
+                            FindClose(handle);
+                        }
                     }
-                    catch
-                    {
-                        // занятый или исчезнувший файл
-                    }
+                }
+                finally
+                {
+                    Marshal.FreeHGlobal(buffer);
                 }
             }
             catch
@@ -176,7 +244,63 @@ namespace WOTBO.Services.Cleanup
                     return result;
                 }
 
-                foreach (string filePath in EnumerateFiles(root).ToList())
+                var files = new List<string>();
+                var directories = new List<string>();
+                IntPtr buffer = Marshal.AllocHGlobal(Win32FindDataSize);
+                try
+                {
+                    var stack = new Stack<string>();
+                    stack.Push(root);
+                    while (stack.Count > 0)
+                    {
+                        string directory = stack.Pop();
+                        IntPtr handle = OpenFind(directory, buffer);
+                        if (handle == InvalidFindHandle)
+                        {
+                            continue;
+                        }
+
+                        try
+                        {
+                            while (true)
+                            {
+                                uint attributes = (uint)Marshal.ReadInt32(buffer, OffsetFileAttributes);
+                                if ((attributes & FileAttributeReparsePoint) == 0)
+                                {
+                                    string name = ReadName(buffer);
+                                    if (name != "." && name != "..")
+                                    {
+                                        string child = AppendPath(directory, name);
+                                        if ((attributes & FileAttributeDirectory) != 0)
+                                        {
+                                            directories.Add(child);
+                                            stack.Push(child);
+                                        }
+                                        else
+                                        {
+                                            files.Add(child);
+                                        }
+                                    }
+                                }
+
+                                if (!FindNextFileW(handle, buffer))
+                                {
+                                    break;
+                                }
+                            }
+                        }
+                        finally
+                        {
+                            FindClose(handle);
+                        }
+                    }
+                }
+                finally
+                {
+                    Marshal.FreeHGlobal(buffer);
+                }
+
+                foreach (string filePath in files)
                 {
                     try
                     {
@@ -205,7 +329,7 @@ namespace WOTBO.Services.Cleanup
                 }
 
                 // Пустые подпапки, начиная с самых глубоких. Сам root не удаляем.
-                foreach (string directory in EnumerateDirectories(root)
+                foreach (string directory in directories
                     .OrderByDescending(value => value.Length)
                     .ToList())
                 {
@@ -242,78 +366,54 @@ namespace WOTBO.Services.Cleanup
             SafeFileSystem.Delete(real, real);
         }
 
+        private static IntPtr OpenFind(string directory, IntPtr buffer)
+        {
+            string pattern = directory.EndsWith("\\", StringComparison.Ordinal)
+                ? directory + "*"
+                : directory + "\\*";
+            if (pattern.Length >= 260 && !pattern.StartsWith(@"\\?\", StringComparison.Ordinal))
+            {
+                pattern = @"\\?\" + pattern;
+            }
+
+            return FindFirstFileExW(
+                pattern,
+                FindExInfoBasic,
+                buffer,
+                FindExSearchNameMatch,
+                IntPtr.Zero,
+                FindFirstExLargeFetch);
+        }
+
+        private static string ReadName(IntPtr buffer)
+        {
+            return Marshal.PtrToStringUni(IntPtr.Add(buffer, OffsetFileName)) ?? string.Empty;
+        }
+
+        private static long ReadFileTime(IntPtr buffer, int offset)
+        {
+            long low = (uint)Marshal.ReadInt32(buffer, offset);
+            long high = (uint)Marshal.ReadInt32(buffer, offset + 4);
+            return (high << 32) | low;
+        }
+
+        private static long ReadFileSize(IntPtr buffer)
+        {
+            long high = (uint)Marshal.ReadInt32(buffer, OffsetFileSizeHigh);
+            long low = (uint)Marshal.ReadInt32(buffer, OffsetFileSizeLow);
+            return (high << 32) | low;
+        }
+
+        private static string AppendPath(string directory, string name)
+        {
+            return directory.EndsWith("\\", StringComparison.Ordinal)
+                ? directory + name
+                : directory + "\\" + name;
+        }
+
         private static DateTime Cutoff(TimeSpan? minAge)
         {
             return minAge.HasValue ? DateTime.UtcNow - minAge.Value : DateTime.MaxValue;
-        }
-
-        private static IEnumerable<string> EnumerateFiles(string root)
-        {
-            foreach (string entry in EnumerateEntries(root))
-            {
-                if (!Directory.Exists(entry))
-                {
-                    yield return entry;
-                }
-            }
-        }
-
-        private static IEnumerable<string> EnumerateDirectories(string root)
-        {
-            foreach (string entry in EnumerateEntries(root))
-            {
-                if (Directory.Exists(entry))
-                {
-                    yield return entry;
-                }
-            }
-        }
-
-        /// <summary>Обход без ссылок: junction/symlink не раскрываем.</summary>
-        private static IEnumerable<string> EnumerateEntries(string root)
-        {
-            var stack = new Stack<string>();
-            stack.Push(root);
-
-            while (stack.Count > 0)
-            {
-                string directory = stack.Pop();
-                IEnumerable<string> entries;
-                try
-                {
-                    entries = Directory.EnumerateFileSystemEntries(directory).ToList();
-                }
-                catch
-                {
-                    continue;
-                }
-
-                foreach (string entry in entries)
-                {
-                    FileAttributes attributes;
-                    try
-                    {
-                        attributes = File.GetAttributes(entry);
-                    }
-                    catch
-                    {
-                        continue;
-                    }
-
-                    if ((attributes & FileAttributes.ReparsePoint) != 0)
-                    {
-                        continue;
-                    }
-
-                    if ((attributes & FileAttributes.Directory) != 0)
-                    {
-                        stack.Push(entry);
-                        continue;
-                    }
-
-                    yield return entry;
-                }
-            }
         }
 
         private static string Normalize(string path)
