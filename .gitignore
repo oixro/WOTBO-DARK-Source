@@ -364,3 +364,9 @@ FodyWeavers.xsd
 # macOS
 .DS_Store
 ._*
+
+# Local-only build tooling and AI/dev artifacts — never publish to GitHub
+/build/
+/.superpowers/
+/docs/superpowers/
+/docs/screenshots/
