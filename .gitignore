@@ -365,8 +365,8 @@ FodyWeavers.xsd
 .DS_Store
 ._*
 
-# Local-only build tooling and AI/dev artifacts — never publish to GitHub
+# Local-only build tooling, dev docs, VM/bridge stuff and AI artifacts — never publish to GitHub
 /build/
+/docs/
+/.vscode/
 /.superpowers/
-/docs/superpowers/
-/docs/screenshots/
