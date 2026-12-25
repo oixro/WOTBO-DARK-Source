@@ -15,7 +15,7 @@
 <br>
 
 <a href="https://wotbo.pro/">
-  <img src="./docs/screenshot-welcome.png" alt="Стартовый экран WOTBO 2.34.2" width="391">
+  <img src="./docs/screenshot-welcome.png" alt="Стартовый экран WOTBO 2.34.4" width="391">
 </a>
 
 [**Скачать**](https://github.com/oixro/WOTBO) · [**Сайт**](https://wotbo.pro/) · [**Changelog**](CHANGELOG.md) · [**Документация**](docs/)

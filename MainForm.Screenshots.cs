@@ -56,6 +56,10 @@ namespace WOTBO
             // в FinishStartup: дожидаемся их, иначе снимать нечего.
             WaitFor(() => appsContent != null && cleanupContent != null && startupContent != null, 15000);
 
+            // Не снимаем до конца стартовой проверки: иначе на картинках
+            // кнопка «Ожидайте…» вместо «Применить» и недоступные галочки.
+            WaitFor(() => _detectionPhaseCompleted && !_detectionInProgress, 60000);
+
             var sections = new List<KeyValuePair<string, Panel>>();
             sections.Add(new KeyValuePair<string, Panel>("00-welcome", null));
             sections.Add(new KeyValuePair<string, Panel>("01-main", panel1));
@@ -67,6 +71,7 @@ namespace WOTBO
             sections.Add(new KeyValuePair<string, Panel>("07-startup", panel_startup));
             sections.Add(new KeyValuePair<string, Panel>("08-downloads", panel_sorry));
             sections.Add(new KeyValuePair<string, Panel>("09-pc-info", panel_5));
+            sections.Add(new KeyValuePair<string, Panel>("10-settings", panel_settings));
 
             foreach (KeyValuePair<string, Panel> section in sections)
             {
