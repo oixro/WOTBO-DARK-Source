@@ -11,6 +11,7 @@
   <ItemGroup>
     <Compile Include="Program.cs" />
     <Compile Include="../../App/CommandLineHelp.cs" Link="App/CommandLineHelp.cs" />
+    <Compile Include="../../App/SizeText.cs" Link="App/SizeText.cs" />
     <Compile Include="../../App/Logging/LogLevel.cs" Link="App/Logging/LogLevel.cs" />
     <Compile Include="../../App/Logging/IAppLogger.cs" Link="App/Logging/IAppLogger.cs" />
     <Compile Include="../../App/Logging/AppLogger.cs" Link="App/Logging/AppLogger.cs" />

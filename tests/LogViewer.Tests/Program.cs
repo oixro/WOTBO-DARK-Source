@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Globalization;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -90,6 +91,7 @@ internal static class Program
         Run("checkbox glyph scales with ui scale", CheckBoxGlyphScalesWithUiScale);
         Run("command line help detects -? and aliases", CommandLineHelpDetectsHelp);
         Run("command line help lists available commands", CommandLineHelpListsCommands);
+        Run("size text formats bytes as Б КБ МБ ГБ", SizeTextFormatsBytes);
         Run("registry value codec encodes dword little endian", RegistryValueCodecEncodesDword);
         Run("registry value codec encodes qword little endian", RegistryValueCodecEncodesQword);
         Run("registry value codec encodes strings", RegistryValueCodecEncodesStrings);
@@ -1611,6 +1613,30 @@ internal static class Program
         string described = Win32ErrorText.Describe(new Win32Exception(5));
         AssertTrue(described.IndexOf("код 5", StringComparison.Ordinal) >= 0, "describe code");
         AssertEqual("plain failure", Win32ErrorText.Describe(new InvalidOperationException("plain failure")), "describe plain");
+    }
+
+    private static void SizeTextFormatsBytes()
+    {
+        CultureInfo previous = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("ru-RU");
+            AssertEqual("0 Б", SizeText.Format(0), "zero");
+            AssertEqual("1 Б", SizeText.Format(1), "byte");
+            AssertEqual("1023 Б", SizeText.Format(1023), "below kb");
+            AssertEqual("1 КБ", SizeText.Format(1024), "kb boundary");
+            AssertEqual("2 КБ", SizeText.Format(2048), "kb");
+            AssertEqual("1 МБ", SizeText.Format(1024L * 1024L), "mb boundary");
+            AssertEqual("3 МБ", SizeText.Format(3L * 1024L * 1024L), "mb");
+            AssertEqual("1,0 ГБ", SizeText.Format(1024L * 1024L * 1024L), "gb boundary");
+            AssertEqual("1,5 ГБ", SizeText.Format(1610612736L), "gb fraction");
+            AssertEqual("3,0 ГБ", SizeText.Format(3234495146L), "spotify size");
+            AssertEqual("-5 Б", SizeText.Format(-5), "negative");
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = previous;
+        }
     }
 
     private static void TrustedInstallerServiceStatesMap()

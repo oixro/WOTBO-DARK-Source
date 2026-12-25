@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using Microsoft.Win32;
+using WOTBO.App;
 using WOTBO.App.Logging;
 using WOTBO.Services.Privileges;
 
@@ -288,7 +289,8 @@ namespace WOTBO.Services.Registry
                             category,
                             elevated,
                             prefix + "запись " + valueTarget + " (" + KindName(operation.Type)
-                            + ", " + operation.Data.Length + " байт, " + watch.ElapsedMilliseconds + " мс)");
+                            + ", " + SizeText.Format(operation.Data.Length) + ", "
+                            + watch.ElapsedMilliseconds + " мс)");
                     }
                 }
                 catch (Win32Exception exception)

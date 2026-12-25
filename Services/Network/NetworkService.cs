@@ -6,6 +6,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text;
 using System.Threading.Tasks;
+using WOTBO.App;
 using WOTBO.App.Logging;
 
 namespace WOTBO.Services.Network
@@ -345,11 +346,11 @@ namespace WOTBO.Services.Network
             try
             {
                 var info = new FileInfo(path);
-                return info.Exists ? info.Length + " байт" : "? байт";
+                return info.Exists ? SizeText.Format(info.Length) : "?";
             }
             catch
             {
-                return "? байт";
+                return "?";
             }
         }
     }

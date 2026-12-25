@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Net;
 using System.Windows.Forms;
+using WOTBO.App;
 using WOTBO.UI;
 
 namespace WOTBO.Services.Tweaks
@@ -84,11 +85,11 @@ namespace WOTBO.Services.Tweaks
             try
             {
                 var info = new FileInfo(path);
-                return info.Exists ? info.Length + " байт" : "? байт";
+                return info.Exists ? SizeText.Format(info.Length) : "?";
             }
             catch
             {
-                return "? байт";
+                return "?";
             }
         }
 

@@ -9,6 +9,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Microsoft.Win32;
+using WOTBO.App;
 using WOTBO.App.Logging;
 using WOTBO.Services.Processes;
 
@@ -203,7 +204,7 @@ namespace WOTBO.Services.Cleanup
 
                 _log.Debug(
                     Category,
-                    "размер: " + item.Name + " = " + item.Size + " байт, файлов "
+                    "размер: " + item.Name + " = " + FormatSize(item.Size) + ", файлов "
                     + item.Files + " за " + watch.ElapsedMilliseconds + " мс");
 
                 return item;
@@ -218,7 +219,7 @@ namespace WOTBO.Services.Cleanup
                 _log.Info(
                     Category,
                     "очистка: " + item.Name + ", действие " + item.Action
-                    + ", ожидается " + item.Size + " байт");
+                    + ", ожидается " + FormatSize(item.Size));
 
                 long freed = 0;
 
@@ -259,7 +260,7 @@ namespace WOTBO.Services.Cleanup
 
                 _log.Info(
                     Category,
-                    "очистка: " + item.Name + " = " + freed + " байт за "
+                    "очистка: " + item.Name + " = " + FormatSize(freed) + " за "
                     + watch.ElapsedMilliseconds + " мс");
 
                 return freed;
@@ -268,22 +269,7 @@ namespace WOTBO.Services.Cleanup
 
         public static string FormatSize(long bytes)
         {
-            if (bytes >= 1024L * 1024L * 1024L)
-            {
-                return (bytes / (1024d * 1024d * 1024d)).ToString("0.0", CultureInfo.CurrentCulture) + " ГБ";
-            }
-
-            if (bytes >= 1024L * 1024L)
-            {
-                return (bytes / (1024d * 1024d)).ToString("0", CultureInfo.CurrentCulture) + " МБ";
-            }
-
-            if (bytes >= 1024L)
-            {
-                return (bytes / 1024d).ToString("0", CultureInfo.CurrentCulture) + " КБ";
-            }
-
-            return bytes.ToString(CultureInfo.CurrentCulture) + " Б";
+            return SizeText.Format(bytes);
         }
 
         private static string PluralFiles(int count)
