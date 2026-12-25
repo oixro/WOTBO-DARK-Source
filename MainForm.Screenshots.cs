@@ -37,18 +37,6 @@ namespace WOTBO
                 scale = 1f;
             }
 
-            if (Math.Abs(scale - 1f) > 0.01f)
-            {
-                SuspendLayout();
-                Scale(new SizeF(scale, scale));
-                ResumeLayout(true);
-            }
-
-            // Ставим окно в левый верхний угол, чтобы при съёме экрана
-            // ничего не обрезалось краем монитора.
-            StartPosition = FormStartPosition.Manual;
-            Location = new Point(0, 0);
-
             // На картинках для сайта показываем обычную версию, без префикса beta.
             label_ver.Text = version;
 
@@ -59,6 +47,20 @@ namespace WOTBO
             // Не снимаем до конца стартовой проверки: иначе на картинках
             // кнопка «Ожидайте…» вместо «Применить» и недоступные галочки.
             WaitFor(() => _detectionPhaseCompleted && !_detectionInProgress, 60000);
+
+            // Масштаб для съёмки применяем тем же путём, что и смена масштаба
+            // в настройках: с пересчётом шрифтов, Dpi и размера окна. Сырой
+            // Control.Scale ломает раскладку динамических списков.
+            if (Math.Abs(scale - Dpi.UserScale) > 0.01f)
+            {
+                ApplyUiScale(scale);
+                Pump(200);
+            }
+
+            // Ставим окно в левый верхний угол, чтобы при съёме экрана
+            // ничего не обрезалось краем монитора.
+            StartPosition = FormStartPosition.Manual;
+            Location = new Point(0, 0);
 
             var sections = new List<KeyValuePair<string, Panel>>();
             sections.Add(new KeyValuePair<string, Panel>("00-welcome", null));
